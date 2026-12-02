@@ -133,6 +133,11 @@ final class AppPreferences {
       defaults.set(exportNoFlow, forKey: Keys.exportNoFlow)
     }
   }
+  var exportNoCache: Bool {
+    didSet {
+      defaults.set(exportNoCache, forKey: Keys.exportNoCache)
+    }
+  }
   var showResourceIcons: Bool {
     didSet {
       defaults.set(showResourceIcons, forKey: Keys.showResourceIcons)
@@ -162,7 +167,8 @@ final class AppPreferences {
     SubscriptionDownloadOptions(
       includeUnsupportedProxy: exportIncludeUnsupportedProxy,
       prettyYaml: exportPrettyYaml,
-      noFlow: exportNoFlow
+      noFlow: exportNoFlow,
+      noCache: exportNoCache
     )
   }
 
@@ -200,6 +206,8 @@ final class AppPreferences {
       defaults.object(forKey: Keys.exportPrettyYaml) as? Bool ?? false
     exportNoFlow =
       defaults.object(forKey: Keys.exportNoFlow) as? Bool ?? false
+    exportNoCache =
+      defaults.object(forKey: Keys.exportNoCache) as? Bool ?? false
     showResourceIcons =
       defaults.object(forKey: Keys.showResourceIcons) as? Bool ?? true
     defaultResourceIconColor =
@@ -270,6 +278,7 @@ final class AppPreferences {
     static let exportIncludeUnsupportedProxy = "app.export.include-unsupported-proxy"
     static let exportPrettyYaml = "app.export.pretty-yaml"
     static let exportNoFlow = "app.export.no-flow"
+    static let exportNoCache = "app.export.no-cache"
     static let showResourceIcons = "app.show-resource-icons"
     static let defaultResourceIconColor = "app.default-resource-icon-color"
     static let defaultResourceIconFit = "app.default-resource-icon-fit"

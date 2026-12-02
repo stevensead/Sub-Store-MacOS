@@ -22,6 +22,9 @@ struct AppCommands: Commands {
         .keyboardShortcut("7", modifiers: .command)
       Button("图标库") { coordinator.select(.iconLibrary) }
         .keyboardShortcut("8", modifiers: .command)
+      Divider()
+      Button("管理后端…") { coordinator.send(.manageBackends) }
+        .keyboardShortcut("b", modifiers: [.command, .shift])
     }
 
     CommandGroup(replacing: .newItem) {

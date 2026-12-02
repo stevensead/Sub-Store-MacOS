@@ -11,8 +11,8 @@ struct SubStoreMacApp: App {
 
   var body: some Scene {
     WindowGroup("Sub-Store") {
-      MacRootPlaceholderView()
-        .frame(minWidth: 880, minHeight: 580)
+      MacRootView()
+        .frame(minWidth: 920, minHeight: 600)
         .environment(appState)
         .environment(preferences)
         .environment(coordinator)
@@ -29,16 +29,19 @@ struct SubStoreMacApp: App {
           await appState.bootstrap()
         }
     }
-    .defaultSize(width: 1120, height: 740)
+    .defaultSize(width: 1180, height: 760)
     .commands {
       AppCommands(coordinator: coordinator)
     }
 
     Settings {
-      MacSettingsPlaceholderView()
+      MacSettingsWindowView()
         .environment(appState)
         .environment(preferences)
+        .environment(coordinator)
         .environment(notifications)
+        .environment(syncBus)
+        .environment(tabStores)
         .preferredColorScheme(preferences.appearance.colorScheme)
         .environment(\.locale, preferences.language.locale)
     }

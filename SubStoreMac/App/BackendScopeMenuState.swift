@@ -14,6 +14,7 @@ final class BackendScopeMenuState {
   var anchor: CGRect = .zero
   var pressed: Row?
   var showsBackendManagement = false
+  var showsAddBackend = false
   @ObservationIgnored var frames: [Row: CGRect] = [:]
 
   func row(at point: CGPoint) -> Row? {

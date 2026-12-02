@@ -4,6 +4,7 @@ import Observation
 enum NavigationCommandKind: Equatable, Sendable {
   case create
   case refresh
+  case manageBackends
 }
 
 struct NavigationCommand: Equatable, Sendable {

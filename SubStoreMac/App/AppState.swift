@@ -216,6 +216,20 @@ final class AppState {
     }
   }
 
+  /// 探测后端连通性并返回往返延迟（毫秒）与运行环境详情。
+  func testBackendDetailed(_ profile: BackendProfile) async -> BackendProbeReport {
+    let clock = ContinuousClock()
+    let startedAt = clock.now
+    let result = await testBackend(profile)
+    let elapsed = startedAt.duration(to: clock.now)
+    let millis = max(
+      1,
+      Int(elapsed.components.seconds * 1_000)
+        + Int(elapsed.components.attoseconds / 1_000_000_000_000_000)
+    )
+    return BackendProbeReport(result: result, latencyMilliseconds: millis)
+  }
+
   func refreshEnvironment() async throws -> BackendEnvironment {
     guard let profile = currentProfile else {
       throw AppStateError.missingBackend
@@ -497,6 +511,12 @@ final class AppState {
 enum BackendProbeResult: Equatable, Sendable {
   case succeeded(BackendEnvironment)
   case failed(String)
+}
+
+/// 后端连通性探测详细报告（包含延迟与运行环境）。
+struct BackendProbeReport: Equatable, Sendable {
+  let result: BackendProbeResult
+  let latencyMilliseconds: Int
 }
 
 enum AppStateError: LocalizedError {

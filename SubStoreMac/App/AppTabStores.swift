@@ -13,6 +13,25 @@ final class AppTabStores {
   let artifacts = ArtifactsStore()
   let settings = SettingsStore()
 
+  /// 切换或初始化后端连接上下文时统一隔离全部业务 Store 缓存，防止多后端串数据。
+  func bindContext(
+    _ contextID: String,
+    client: any APIClient,
+    profile: BackendProfile?
+  ) {
+    let baseURL = profile?.baseURL
+    subscriptions.bindContext(contextID, client: client, baseURL: baseURL)
+    files.bindContext(contextID, client: client, baseURL: baseURL)
+    shares.bindContext(contextID, client: client, baseURL: baseURL)
+    artifacts.bindContext(contextID, client: client, baseURL: baseURL)
+    settings.bindContext(
+      contextID,
+      client: client,
+      baseURL: baseURL,
+      profileID: profile?.id
+    )
+  }
+
   /// 响应 `ResourceSyncBus` 变更：仅按依赖关系标脏，待用户切回对应 Tab 时静默刷新。
   func handleSubscriptionsChanged(source: ResourceSyncSource?) {
     if source != .subscriptions {

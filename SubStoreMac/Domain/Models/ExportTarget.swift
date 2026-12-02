@@ -130,15 +130,18 @@ nonisolated struct SubscriptionDownloadOptions: Equatable, Hashable, Sendable {
   var includeUnsupportedProxy: Bool
   var prettyYaml: Bool
   var noFlow: Bool
+  var noCache: Bool
 
   init(
     includeUnsupportedProxy: Bool = false,
     prettyYaml: Bool = false,
-    noFlow: Bool = false
+    noFlow: Bool = false,
+    noCache: Bool = false
   ) {
     self.includeUnsupportedProxy = includeUnsupportedProxy
     self.prettyYaml = prettyYaml
     self.noFlow = noFlow
+    self.noCache = noCache
   }
 
   /// 生成请求查询参数数组（严格保持确定顺序，便于测试与缓存命中）。
@@ -155,6 +158,9 @@ nonisolated struct SubscriptionDownloadOptions: Equatable, Hashable, Sendable {
     }
     if noFlow {
       items.append(URLQueryItem(name: "noFlow", value: "1"))
+    }
+    if noCache {
+      items.append(URLQueryItem(name: "noCache", value: "1"))
     }
     return items
   }
