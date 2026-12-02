@@ -150,6 +150,11 @@ struct FileListView: View {
         .environment(appState)
         .environment(notifications)
         .environment(syncBus)
+      case .createShare(let fileName):
+        CreateShareFromResourceView(type: .file, name: fileName)
+          .environment(appState)
+          .environment(notifications)
+          .environment(syncBus)
       }
     }
     .sheet(item: $previewPresentation) { presentation in
@@ -465,6 +470,9 @@ struct FileListView: View {
     Button("复制原始下载链接", systemImage: "doc.on.doc") {
       copyDirectLink(for: file)
     }
+    Button("创建公开分享…", systemImage: "paperplane") {
+      activeSheet = .createShare(file.name)
+    }
     Divider()
     Button("一键克隆文件", systemImage: "plus.square.on.square") {
       Task {
@@ -680,11 +688,13 @@ struct FileListView: View {
 private enum ActiveSheet: Identifiable {
   case createType
   case editor(FilesRoute)
+  case createShare(String)
 
   var id: String {
     switch self {
     case .createType: "createType"
     case .editor(let route): "editor-\(route)"
+    case .createShare(let name): "createShare-\(name)"
     }
   }
 }

@@ -36,6 +36,7 @@ struct FileEditorView: View {
   @State private var validationMessage: String?
   @State private var showsTagPicker = false
   @State private var showsSourcePicker = false
+  @State private var showsIconLibrary = false
   @State private var expandsAdvanced = false
   @State private var isGeneratingAgeKey = false
 
@@ -178,6 +179,11 @@ struct FileEditorView: View {
     .sheet(isPresented: $showsTagPicker) {
       ResourceTagPickerSheet(tagsText: $draft.tags, suggestions: store.tags, title: "选择文件标签")
     }
+    .sheet(isPresented: $showsIconLibrary) {
+      IconLibraryPickerSheet(iconURL: $draft.icon)
+        .environment(appState)
+        .environment(notifications)
+    }
     .sheet(isPresented: $showsSourcePicker) {
       ResourceSourcePickerSheet(
         title: "选择 Mihomo 来源",
@@ -233,15 +239,21 @@ struct FileEditorView: View {
 
   private var topHeaderBar: some View {
     HStack(spacing: 12) {
-      ResourceIconView(
-        urlString: draft.icon,
-        name: previewDisplayTitle,
-        isIconColor: draft.isIconColor,
-        iconFit: draft.iconFit ?? .contain,
-        fallbackSystemImage: draft.kind == .mihomo ? "slider.horizontal.3" : "doc.text",
-        size: 36,
-        cornerRadius: 10
-      )
+      Button {
+        showsIconLibrary = true
+      } label: {
+        ResourceIconView(
+          urlString: draft.icon,
+          name: previewDisplayTitle,
+          isIconColor: draft.isIconColor,
+          iconFit: draft.iconFit ?? .contain,
+          fallbackSystemImage: draft.kind == .mihomo ? "slider.horizontal.3" : "doc.text",
+          size: 36,
+          cornerRadius: 10
+        )
+      }
+      .buttonStyle(.plain)
+      .help("从在线图标库选择图标")
 
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 8) {
@@ -389,12 +401,19 @@ struct FileEditorView: View {
             .textFieldStyle(.roundedBorder)
             .autocorrectionDisabled()
             .accessibilityIdentifier("图标链接")
+          Button {
+            showsIconLibrary = true
+          } label: {
+            Label("图标库", systemImage: "square.grid.2x2")
+          }
+          .buttonStyle(.secondary(.small))
+          .accessibilityIdentifier("打开图标仓库")
           if !draft.icon.isEmpty {
             Button("清除") { draft.icon = "" }
               .buttonStyle(.quiet(.small))
           }
         }
-        .frame(maxWidth: 420)
+        .frame(maxWidth: 460)
       }
 
       Toggle("原色显示图标", isOn: $draft.isIconColor)

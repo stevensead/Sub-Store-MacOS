@@ -212,6 +212,30 @@ final class SettingsStore {
     }
   }
 
+  struct BackupPayload: Equatable, Sendable {
+    let filename: String
+    let data: Data
+  }
+
+  /// 获取完整后端备份二进制负载（供 macOS `NSSavePanel` 原生保存对话框写入用户选定路径）。
+  func exportBackupPayload() async -> BackupPayload? {
+    writeState = .submitting("正在导出完整备份")
+    do {
+      guard let baseURL, let service else {
+        throw SettingsStoreError.missingConnection
+      }
+      let file = try await service.downloadStorage(baseURL: baseURL)
+      let filename = sanitizedFilename(
+        file.suggestedFilename ?? "sub-store-backup-\(timestamp).json"
+      )
+      writeState = .succeeded("完整备份已就绪")
+      return BackupPayload(filename: filename, data: file.data)
+    } catch {
+      writeState = .failed(error.localizedDescription)
+      return nil
+    }
+  }
+
   func downloadBackup() async -> URL? {
     writeState = .submitting("正在导出完整备份")
     do {

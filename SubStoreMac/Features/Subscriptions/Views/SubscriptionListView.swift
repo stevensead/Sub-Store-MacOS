@@ -45,7 +45,7 @@ struct SubscriptionListView: View {
   @State private var activeEditorSheet: SubscriptionEditorSheet?
   @State private var pendingCreateEditor: (route: SubscriptionsRoute, source: SubscriptionSource)?
   @State private var pendingImportAfterWizard = false
-  @State private var shareNoticeMessage: String?
+  @State private var createShareTarget: ShareSourceRoute?
 
   private var visibleSubscriptions: [Subscription] {
     categoryScope == .collections ? [] : store.filteredSubscriptions
@@ -197,16 +197,11 @@ struct SubscriptionListView: View {
     } message: {
       Text(previewError ?? "")
     }
-    .alert(
-      "公开分享规划中",
-      isPresented: Binding(
-        get: { shareNoticeMessage != nil },
-        set: { if !$0 { shareNoticeMessage = nil } }
-      )
-    ) {
-      Button("好") { shareNoticeMessage = nil }
-    } message: {
-      Text(shareNoticeMessage ?? "")
+    .sheet(item: $createShareTarget) { target in
+      CreateShareFromResourceView(type: target.type, name: target.name)
+        .environment(appState)
+        .environment(notifications)
+        .environment(syncBus)
     }
     .onChange(of: store.writeState) { _, state in
       if case .succeeded(let message) = state, message == "已移到归档" {
@@ -612,7 +607,7 @@ struct SubscriptionListView: View {
       )
     }
     Button("创建公开分享…", systemImage: "paperplane") {
-      shareNoticeMessage = "公开分享令牌管理将在下一阶段完整接入。"
+      createShareTarget = ShareSourceRoute(type: .subscription, name: subscription.name)
     }
     Button("克隆配置", systemImage: "plus.square.on.square") {
       Task {
@@ -683,7 +678,7 @@ struct SubscriptionListView: View {
       )
     }
     Button("创建公开分享…", systemImage: "paperplane") {
-      shareNoticeMessage = "公开分享令牌管理将在下一阶段完整接入。"
+      createShareTarget = ShareSourceRoute(type: .collection, name: collection.name)
     }
     Button("克隆配置", systemImage: "plus.square.on.square") {
       Task {

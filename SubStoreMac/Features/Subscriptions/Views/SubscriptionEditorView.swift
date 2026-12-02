@@ -37,6 +37,7 @@ struct SubscriptionEditorView: View {
   @State private var showsTagPicker = false
   @State private var showsSubscriptionTagPicker = false
   @State private var showsLocalContentEditor = false
+  @State private var showsIconLibrary = false
   @State private var expandsAdvanced = false
   @State private var isGeneratingAgeKey = false
 
@@ -188,6 +189,11 @@ struct SubscriptionEditorView: View {
         content: $draft.content
       )
     }
+    .sheet(isPresented: $showsIconLibrary) {
+      IconLibraryPickerSheet(iconURL: $draft.icon)
+        .environment(appState)
+        .environment(notifications)
+    }
     .onDisappear {
       previewTask?.cancel()
     }
@@ -197,17 +203,23 @@ struct SubscriptionEditorView: View {
 
   private var topHeaderBar: some View {
     HStack(spacing: 12) {
-      ResourceIconView(
-        urlString: draft.icon,
-        name: previewDisplayTitle,
-        isIconColor: draft.isIconColor,
-        iconFit: draft.iconFit ?? .contain,
-        fallbackSystemImage: draft.kind == .collection
-          ? "square.stack.3d.up"
-          : (draft.source == .remote ? "link" : "doc.plaintext"),
-        size: 36,
-        cornerRadius: 10
-      )
+      Button {
+        showsIconLibrary = true
+      } label: {
+        ResourceIconView(
+          urlString: draft.icon,
+          name: previewDisplayTitle,
+          isIconColor: draft.isIconColor,
+          iconFit: draft.iconFit ?? .contain,
+          fallbackSystemImage: draft.kind == .collection
+            ? "square.stack.3d.up"
+            : (draft.source == .remote ? "link" : "doc.plaintext"),
+          size: 36,
+          cornerRadius: 10
+        )
+      }
+      .buttonStyle(.plain)
+      .help("从在线图标库选择图标")
 
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 8) {
@@ -350,6 +362,13 @@ struct SubscriptionEditorView: View {
             .textFieldStyle(.roundedBorder)
             .autocorrectionDisabled()
             .accessibilityIdentifier("图标链接")
+          Button {
+            showsIconLibrary = true
+          } label: {
+            Label("图标库", systemImage: "square.grid.2x2")
+          }
+          .buttonStyle(.secondary(.small))
+          .accessibilityIdentifier("打开图标仓库")
           if !draft.icon.isEmpty {
             Button("清除") {
               draft.icon = ""
@@ -357,7 +376,7 @@ struct SubscriptionEditorView: View {
             .buttonStyle(.quiet(.small))
           }
         }
-        .frame(maxWidth: 420)
+        .frame(maxWidth: 460)
       }
 
       Toggle("原色显示图标", isOn: $draft.isIconColor)

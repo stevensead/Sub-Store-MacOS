@@ -207,8 +207,18 @@ struct MacRootView: View {
         SubscriptionListView()
       case .files:
         FileListView()
-      case .artifacts, .shares, .archives, .logs, .ageKeys, .iconLibrary:
-        MacModulePlaceholderView(section: coordinator.selectedSection)
+      case .artifacts:
+        ArtifactListView()
+      case .shares:
+        ShareListView()
+      case .archives:
+        ArchiveListView()
+      case .logs:
+        LogsView()
+      case .ageKeys:
+        AgeKeyWorkspaceView()
+      case .iconLibrary:
+        IconLibraryWorkspaceView()
       }
     }
     .safeAreaInset(edge: .top, spacing: 0) {
@@ -222,157 +232,6 @@ struct MacRootView: View {
         .background(SubStorePalette.app)
       }
     }
-  }
-}
-
-/// Phase 3 / Phase 4 待落地模块的统一桌面风格占位视图（带快捷键与里程碑说明）。
-struct MacModulePlaceholderView: View {
-  let section: AppSection
-
-  @Environment(AppState.self) private var appState
-  @Environment(NavigationCoordinator.self) private var coordinator
-  @Environment(AppNotificationCenter.self) private var notifications
-  @Environment(\.openSettings) private var openSettings
-
-  private var milestoneBadge: String {
-    switch section {
-    case .files, .artifacts, .shares:
-      "Phase 3 规划"
-    case .archives, .logs, .ageKeys, .iconLibrary:
-      "Phase 4 规划"
-    case .subscriptions:
-      "Phase 2 已就绪"
-    }
-  }
-
-  private var moduleDescription: String {
-    switch section {
-    case .files:
-      "将提供本地/远程配置与脚本文件管理、内置 AppKit 语法高亮编辑器及直链导出。"
-    case .artifacts:
-      "将提供云端同步产物管理、一键触发 Gist 同步任务与构建状态追踪。"
-    case .shares:
-      "将提供公开分享令牌管理、到期时间控制、二维码与独立分享域名支持。"
-    case .archives:
-      "将提供订阅/组合/文件归档回收站浏览、一键恢复与永久清理能力。"
-    case .logs:
-      "将提供后端实时日志流检索、级别筛选与一键导出排查报告。"
-    case .ageKeys:
-      "将提供 Age 公私钥生成与密钥对管理，辅助加密订阅链路配置。"
-    case .iconLibrary:
-      "将提供官方图标仓库浏览、关键词检索与一键回填至订阅/文件图标。"
-    case .subscriptions:
-      "订阅与组合工作台已完整可用。"
-    }
-  }
-
-  var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 18) {
-        HStack(spacing: 14) {
-          SubStoreTile(systemImage: section.systemImage, tone: .blue, size: .large)
-
-          VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-              Text(section.title)
-                .font(SubStoreTypography.hello)
-                .foregroundStyle(SubStorePalette.ink)
-              StatusPill(Text(verbatim: milestoneBadge), tone: .blue)
-            }
-            Text(verbatim: moduleDescription)
-              .font(SubStoreTypography.banner)
-              .foregroundStyle(SubStorePalette.ink2)
-          }
-          Spacer()
-        }
-        .subStoreCard(padding: 20)
-
-        VStack(alignment: .leading, spacing: 12) {
-          Text("桌面快捷导航与常用操作")
-            .font(SubStoreTypography.section)
-            .foregroundStyle(SubStorePalette.ink3)
-
-          SubStoreFlowLayout(horizontalSpacing: 10, verticalSpacing: 10) {
-            shortcutPill("⌘1 ~ ⌘8", label: "切换侧边栏分区")
-            shortcutPill("⌘N", label: "新建资源")
-            shortcutPill("⌘R", label: "刷新列表")
-            shortcutPill("⇧⌘B", label: "后端管理")
-            shortcutPill("⌘,", label: "偏好设置")
-          }
-
-          HStack(spacing: 10) {
-            Button {
-              coordinator.select(.subscriptions)
-            } label: {
-              Label("返回订阅工作台", systemImage: "rectangle.stack")
-            }
-            .buttonStyle(.primary(.regular))
-
-            Button {
-              appState.backendMenu.showsBackendManagement = true
-            } label: {
-              Label("管理后端", systemImage: "server.rack")
-            }
-            .buttonStyle(.secondary(.regular))
-
-            Button {
-              openSettings()
-            } label: {
-              Label("打开设置", systemImage: "gearshape")
-            }
-            .buttonStyle(.quiet(.regular))
-          }
-          .padding(.top, 4)
-        }
-        .subStoreCard(padding: 20)
-      }
-      .padding(24)
-      .frame(maxWidth: 820, alignment: .leading)
-      .frame(maxWidth: .infinity, alignment: .center)
-    }
-    .background(SubStorePalette.desk)
-    .navigationTitle(section.title)
-    .onChange(of: coordinator.command) { _, command in
-      guard let command, coordinator.isActive(section: section) else { return }
-      switch command.kind {
-      case .create, .refresh:
-        coordinator.consumeCommand(command.id)
-        notifications.show(
-          title: "该模块将在 \(milestoneBadge) 阶段接入完整读写能力",
-          kind: .information,
-          channel: "module.placeholder"
-        )
-      case .manageBackends:
-        break
-      }
-    }
-  }
-
-  private func shortcutPill(_ shortcut: String, label: String) -> some View {
-    HStack(spacing: 6) {
-      Text(verbatim: shortcut)
-        .font(SubStoreTypography.code)
-        .foregroundStyle(SubStorePalette.ink)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .background(
-          SubStorePalette.card,
-          in: RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.tag, style: .continuous)
-        )
-        .overlay {
-          RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.tag, style: .continuous)
-            .strokeBorder(SubStorePalette.lineStrong, lineWidth: SubStoreMetrics.Size.hairline)
-        }
-      Text(verbatim: label)
-        .font(SubStoreTypography.facts)
-        .foregroundStyle(SubStorePalette.ink2)
-    }
-    .padding(.horizontal, 10)
-    .padding(.vertical, 6)
-    .background(
-      SubStorePalette.subtle,
-      in: RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.smallButton, style: .continuous)
-    )
   }
 }
 
