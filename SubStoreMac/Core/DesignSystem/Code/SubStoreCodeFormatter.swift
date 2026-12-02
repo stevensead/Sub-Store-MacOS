@@ -1,0 +1,476 @@
+import Foundation
+
+/// 语法校验结果。
+nonisolated struct CodeValidationResult: Equatable, Sendable {
+  let isValid: Bool
+  let message: String
+  let line: Int?
+}
+
+/// 格式化结果。
+nonisolated struct CodeFormatResult: Equatable, Sendable {
+  let formatted: String
+  let message: String
+  let didChange: Bool
+}
+
+nonisolated enum CodeFormatError: LocalizedError, Equatable, Sendable {
+  case invalidJSON(message: String, line: Int?)
+
+  var errorDescription: String? {
+    switch self {
+    case .invalidJSON(let message, let line):
+      if let line {
+        return "JSON 语法错误（第 \(line) 行）：\(message)"
+      }
+      return "JSON 语法错误：\(message)"
+    }
+  }
+}
+
+/// 纯 Swift 零依赖代码格式化与语法校验器（覆盖 JSON / YAML / JS / TS）。
+nonisolated enum SubStoreCodeFormatter {
+  /// 格式化代码并返回可读结果。
+  static func format(
+    _ text: String,
+    language: SubStoreCodeLanguage
+  ) throws -> CodeFormatResult {
+    switch language {
+    case .json:
+      return try formatJSON(text)
+    case .yaml:
+      return formatYAML(text)
+    case .javascript, .typescript:
+      let normalized = normalizeTrailingWhitespace(text)
+      let validation = validateBrackets(normalized)
+      let message =
+        validation.isValid
+        ? (normalized == text ? "代码已规整，括号与引号平衡" : "已清理行尾空白，语法检查通过")
+        : validation.message
+      return CodeFormatResult(
+        formatted: normalized,
+        message: message,
+        didChange: normalized != text
+      )
+    case .plainText:
+      let normalized = normalizeTrailingWhitespace(text)
+      return CodeFormatResult(
+        formatted: normalized,
+        message: normalized == text ? "文本无需调整" : "已清理行尾空白与换行符",
+        didChange: normalized != text
+      )
+    }
+  }
+
+  /// 执行语法校验（不修改原文本）。
+  static func validate(
+    _ text: String,
+    language: SubStoreCodeLanguage
+  ) -> CodeValidationResult {
+    switch language {
+    case .json:
+      return validateJSON(text)
+    case .yaml:
+      return validateYAML(text)
+    case .javascript, .typescript:
+      return validateBrackets(text)
+    case .plainText:
+      let info = SubStoreSyntaxHighlighter.metrics(for: text)
+      return CodeValidationResult(
+        isValid: true,
+        message: "纯文本 · 共 \(info.lines) 行",
+        line: nil
+      )
+    }
+  }
+
+  // MARK: - JSON 格式化与校验（精确 2 空格缩进 + 无斜杠转义）
+
+  private static func formatJSON(_ text: String) throws -> CodeFormatResult {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else {
+      return CodeFormatResult(formatted: "", message: "内容为空", didChange: false)
+    }
+    do {
+      let data = Data(trimmed.utf8)
+      let object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
+      let formatted = serializeJSON(object, indentLevel: 0)
+      return CodeFormatResult(
+        formatted: formatted,
+        message: formatted == text ? "JSON 格式已规范" : "已按 2 空格格式化 JSON",
+        didChange: formatted != text
+      )
+    } catch let error as NSError {
+      let detail = extractJSONErrorDetail(error, in: text)
+      throw CodeFormatError.invalidJSON(message: detail.message, line: detail.line)
+    }
+  }
+
+  private static func validateJSON(_ text: String) -> CodeValidationResult {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else {
+      return CodeValidationResult(isValid: false, message: "JSON 内容不能为空", line: 1)
+    }
+    do {
+      _ = try JSONSerialization.jsonObject(with: Data(trimmed.utf8), options: [.fragmentsAllowed])
+      return CodeValidationResult(isValid: true, message: "JSON 语法校验通过", line: nil)
+    } catch let error as NSError {
+      let detail = extractJSONErrorDetail(error, in: text)
+      let lineSuffix = detail.line.map { "（第 \($0) 行）" } ?? ""
+      return CodeValidationResult(
+        isValid: false,
+        message: "JSON 语法错误\(lineSuffix)：\(detail.message)",
+        line: detail.line
+      )
+    }
+  }
+
+  private static func extractJSONErrorDetail(
+    _ error: NSError,
+    in source: String
+  ) -> (message: String, line: Int?) {
+    let debug =
+      (error.userInfo[NSDebugDescriptionErrorKey] as? String) ?? error.localizedDescription
+    if let range = debug.range(of: "line "),
+      let lineNumber = Int(debug[range.upperBound...].prefix(while: \.isNumber))
+    {
+      return (debug, lineNumber)
+    }
+    if let range = debug.range(of: "around character "),
+      let offset = Int(debug[range.upperBound...].prefix(while: \.isNumber))
+    {
+      let prefix = source.prefix(min(offset, source.count))
+      let line = prefix.filter { $0 == "\n" }.count + 1
+      return (debug, line)
+    }
+    return (debug, nil)
+  }
+
+  private static func serializeJSON(_ value: Any, indentLevel: Int) -> String {
+    let indent = String(repeating: "  ", count: indentLevel)
+    let childIndent = String(repeating: "  ", count: indentLevel + 1)
+
+    if value is NSNull {
+      return "null"
+    }
+    if let number = value as? NSNumber {
+      // 区分 Bool 与普通数字
+      if CFGetTypeID(number) == CFBooleanGetTypeID() {
+        return number.boolValue ? "true" : "false"
+      }
+      return number.stringValue
+    }
+    if let string = value as? String {
+      return escapeJSONString(string)
+    }
+    if let array = value as? [Any] {
+      if array.isEmpty { return "[]" }
+      let items = array.map { "\(childIndent)\(serializeJSON($0, indentLevel: indentLevel + 1))" }
+      return "[\n\(items.joined(separator: ",\n"))\n\(indent)]"
+    }
+    if let dict = value as? [String: Any] {
+      if dict.isEmpty { return "{}" }
+      let keys = dict.keys.sorted()
+      let entries = keys.map { key -> String in
+        let rendered = serializeJSON(dict[key] ?? NSNull(), indentLevel: indentLevel + 1)
+        return "\(childIndent)\(escapeJSONString(key)): \(rendered)"
+      }
+      return "{\n\(entries.joined(separator: ",\n"))\n\(indent)}"
+    }
+    return "null"
+  }
+
+  private static func escapeJSONString(_ value: String) -> String {
+    var result = "\""
+    result.reserveCapacity(value.count + 2)
+    for scalar in value.unicodeScalars {
+      switch scalar.value {
+      case 0x22: result.append("\\\"")
+      case 0x5C: result.append("\\\\")
+      case 0x08: result.append("\\b")
+      case 0x0C: result.append("\\f")
+      case 0x0A: result.append("\\n")
+      case 0x0D: result.append("\\r")
+      case 0x09: result.append("\\t")
+      case 0x00..<0x20:
+        result.append(String(format: "\\u%04x", scalar.value))
+      default:
+        result.unicodeScalars.append(scalar)
+      }
+    }
+    result.append("\"")
+    return result
+  }
+
+  // MARK: - YAML 规范化与基础校验
+
+  private static func formatYAML(_ text: String) -> CodeFormatResult {
+    let unified = text.replacingOccurrences(of: "\r\n", with: "\n")
+      .replacingOccurrences(of: "\r", with: "\n")
+    let rawLines = unified.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+    var replacedTabs = 0
+    var trimmedLines = 0
+
+    let cleanedLines = rawLines.map { line -> String in
+      var current = line
+      // 仅将前导制表符替换为 2 个空格（YAML 规范严禁缩进使用 Tab）
+      var leadingTabs = 0
+      var index = current.startIndex
+      while index < current.endIndex && (current[index] == "\t" || current[index] == " ") {
+        if current[index] == "\t" { leadingTabs += 1 }
+        index = current.index(after: index)
+      }
+      if leadingTabs > 0 {
+        replacedTabs += leadingTabs
+        let prefix = current[..<index].replacingOccurrences(of: "\t", with: "  ")
+        current = prefix + current[index...]
+      }
+      let trimmed = trimTrailingSpaces(current)
+      if trimmed != current { trimmedLines += 1 }
+      return trimmed
+    }
+
+    let formatted = cleanedLines.joined(separator: "\n")
+    let validation = validateYAML(formatted)
+    if !validation.isValid {
+      return CodeFormatResult(
+        formatted: formatted,
+        message: "已清理格式，但仍存在问题：\(validation.message)",
+        didChange: formatted != text
+      )
+    }
+
+    var notes: [String] = []
+    if replacedTabs > 0 { notes.append("已转换 \(replacedTabs) 处缩进 Tab") }
+    if trimmedLines > 0 { notes.append("已清理 \(trimmedLines) 行尾空白") }
+    let message = notes.isEmpty ? "YAML 格式规范，未发现语法问题" : notes.joined(separator: "，")
+    return CodeFormatResult(formatted: formatted, message: message, didChange: formatted != text)
+  }
+
+  private static func validateYAML(_ text: String) -> CodeValidationResult {
+    let lines = text.replacingOccurrences(of: "\r\n", with: "\n")
+      .split(separator: "\n", omittingEmptySubsequences: false)
+    var trailingSpaceCount = 0
+
+    for (idx, rawLine) in lines.enumerated() {
+      let lineNumber = idx + 1
+      let line = String(rawLine)
+      if line.hasSuffix(" ") || line.hasSuffix("\t") {
+        trailingSpaceCount += 1
+      }
+
+      // 检查前导 Tab
+      for ch in line {
+        if ch == "\t" {
+          return CodeValidationResult(
+            isValid: false,
+            message: "第 \(lineNumber) 行缩进包含制表符 (Tab)，YAML 仅允许使用空格缩进",
+            line: lineNumber
+          )
+        }
+        if ch != " " { break }
+      }
+
+      // 忽略纯注释行
+      let trimmed = line.trimmingCharacters(in: .whitespaces)
+      if trimmed.isEmpty || trimmed.hasPrefix("#") { continue }
+
+      // 检查单双引号是否闭合（排除 # 后注释）
+      if let unclosedQuote = findUnclosedYAMLQuote(in: line) {
+        return CodeValidationResult(
+          isValid: false,
+          message: "第 \(lineNumber) 行存在未闭合的 \(unclosedQuote) 引号",
+          line: lineNumber
+        )
+      }
+    }
+
+    if trailingSpaceCount > 0 {
+      return CodeValidationResult(
+        isValid: true,
+        message: "YAML 校验通过（提示：有 \(trailingSpaceCount) 行含行尾空白，可用格式化清理）",
+        line: nil
+      )
+    }
+    return CodeValidationResult(isValid: true, message: "YAML 基础语法校验通过", line: nil)
+  }
+
+  private static func findUnclosedYAMLQuote(in line: String) -> String? {
+    var activeQuote: Character?
+    var escaped = false
+    var prevWasSpace = true
+
+    for ch in line {
+      if let quote = activeQuote {
+        if quote == "\"", escaped {
+          escaped = false
+          continue
+        }
+        if quote == "\"", ch == "\\" {
+          escaped = true
+          continue
+        }
+        if ch == quote {
+          activeQuote = nil
+        }
+        continue
+      }
+
+      if ch == "#", prevWasSpace {
+        break
+      }
+      if ch == "\"" || ch == "'" {
+        activeQuote = ch
+      }
+      prevWasSpace = (ch == " " || ch == "\t" || ch == ":" || ch == "[" || ch == "{" || ch == ",")
+    }
+
+    return activeQuote.map(String.init)
+  }
+
+  // MARK: - JavaScript / TypeScript 括号与引号平衡检查
+
+  private static func validateBrackets(_ text: String) -> CodeValidationResult {
+    struct OpenToken {
+      let char: Character
+      let line: Int
+    }
+
+    var stack: [OpenToken] = []
+    let chars = Array(text)
+    let count = chars.count
+    var i = 0
+    var line = 1
+
+    while i < count {
+      let ch = chars[i]
+      if ch == "\n" {
+        line += 1
+        i += 1
+        continue
+      }
+
+      // 注释跳过
+      if ch == "/", i + 1 < count {
+        if chars[i + 1] == "/" {
+          i += 2
+          while i < count && chars[i] != "\n" { i += 1 }
+          continue
+        }
+        if chars[i + 1] == "*" {
+          let commentStartLine = line
+          i += 2
+          var closed = false
+          while i + 1 < count {
+            if chars[i] == "\n" { line += 1 }
+            if chars[i] == "*" && chars[i + 1] == "/" {
+              i += 2
+              closed = true
+              break
+            }
+            i += 1
+          }
+          if !closed {
+            return CodeValidationResult(
+              isValid: false,
+              message: "第 \(commentStartLine) 行的块注释 /* 未闭合",
+              line: commentStartLine
+            )
+          }
+          continue
+        }
+      }
+
+      // 字符串 / 模板字符串
+      if ch == "\"" || ch == "'" || ch == "`" {
+        let quote = ch
+        let quoteLine = line
+        i += 1
+        var closed = false
+        while i < count {
+          if chars[i] == "\\" {
+            i += 2
+            continue
+          }
+          if chars[i] == "\n" {
+            if quote != "`" { break }
+            line += 1
+          }
+          if chars[i] == quote {
+            i += 1
+            closed = true
+            break
+          }
+          i += 1
+        }
+        if !closed {
+          return CodeValidationResult(
+            isValid: false,
+            message: "第 \(quoteLine) 行存在未闭合的字符串 \(quote)",
+            line: quoteLine
+          )
+        }
+        continue
+      }
+
+      // 括号配对
+      if ch == "(" || ch == "[" || ch == "{" {
+        stack.append(OpenToken(char: ch, line: line))
+      } else if ch == ")" || ch == "]" || ch == "}" {
+        guard let last = stack.popLast() else {
+          return CodeValidationResult(
+            isValid: false,
+            message: "第 \(line) 行出现多余的闭合符号 '\(ch)'",
+            line: line
+          )
+        }
+        let expected: Character =
+          switch last.char {
+          case "(": ")"
+          case "[": "]"
+          default: "}"
+          }
+        if ch != expected {
+          return CodeValidationResult(
+            isValid: false,
+            message: "第 \(line) 行符号 '\(ch)' 与第 \(last.line) 行的 '\(last.char)' 不匹配",
+            line: line
+          )
+        }
+      }
+
+      i += 1
+    }
+
+    if let unclosed = stack.last {
+      return CodeValidationResult(
+        isValid: false,
+        message: "第 \(unclosed.line) 行的 '\(unclosed.char)' 未闭合",
+        line: unclosed.line
+      )
+    }
+
+    return CodeValidationResult(isValid: true, message: "括号与引号平衡检查通过", line: nil)
+  }
+
+  private static func normalizeTrailingWhitespace(_ text: String) -> String {
+    text.replacingOccurrences(of: "\r\n", with: "\n")
+      .replacingOccurrences(of: "\r", with: "\n")
+      .split(separator: "\n", omittingEmptySubsequences: false)
+      .map { trimTrailingSpaces(String($0)) }
+      .joined(separator: "\n")
+  }
+
+  private static func trimTrailingSpaces(_ line: String) -> String {
+    var end = line.endIndex
+    while end > line.startIndex {
+      let prev = line.index(before: end)
+      if line[prev] == " " || line[prev] == "\t" {
+        end = prev
+      } else {
+        break
+      }
+    }
+    return String(line[..<end])
+  }
+}

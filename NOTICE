@@ -1,0 +1,42 @@
+Sub-Store Native iOS (SubStoreNative)
+=====================================
+
+本软件「Sub-Store Native iOS」（`SubStoreNative`）是由社区维护的**非官方原生 iOS 客户端**，并非 Sub-Store 官方出品，以 **GNU General Public License v3.0 (GPL-3.0)** 开源发布。完整协议正文见本仓库根目录 `LICENSE` 文件。
+
+This software ("Sub-Store Native iOS" / `SubStoreNative`) is an unofficial, community-maintained native iOS client for Sub-Store. It is licensed under the GNU General Public License v3.0 (GPL-3.0). See the `LICENSE` file in the repository root for the full license text.
+
+---
+
+## 上游项目致谢与开源协议 / Upstream Projects & Attributions
+
+1. **Sub-Store**
+   - 仓库 / Repository: https://github.com/sub-store-org/Sub-Store
+   - 协议 / License: GNU Affero General Public License v3.0 (AGPL-3.0)
+   - 说明 / Notes: 提供 Sub-Store 后端服务、核心订阅处理能力与 API 协议规范。
+
+2. **Sub-Store-Front-End**
+   - 仓库 / Repository: https://github.com/sub-store-org/Sub-Store-Front-End
+   - 协议 / License: GNU General Public License v3.0 (GPL-3.0)
+   - 说明 / Notes: 提供官方 Web 前端交互参考，本项目复用了其中的多客户端导出目标彩色图标素材，并遵循 GPL-3.0 协议保持一致开源。
+
+---
+
+## 第三方商标与图标归属声明 / Third-Party Trademarks & Icons
+
+本应用内出现或展示的所有第三方代理/网络客户端名称、标识及彩色图标素材，包括但不限于：
+
+- Surge
+- Stash
+- mihomo / Clash Meta
+- Clash
+- Egern
+- Surfboard
+- Loon
+- Shadowrocket
+- Quantumult X
+- sing-box
+- V2Ray
+
+其名称、商标、标识及图标版权均归其各自合法权利人所有。在本项目中引用上述名称与图标**仅用于标识对应的订阅配置导出格式**，不代表本项目与上述任何项目或权利人存在官方合作、授权、关联或背书关系。
+
+All third-party client names, trademarks, logos, and icons displayed in this application (including but not limited to Surge, Stash, mihomo / Clash Meta, Clash, Egern, Surfboard, Loon, Shadowrocket, Quantumult X, sing-box, and V2Ray) are the property of their respective owners. They are used solely to identify subscription export target formats and do not imply any affiliation with or endorsement by their respective rights holders.

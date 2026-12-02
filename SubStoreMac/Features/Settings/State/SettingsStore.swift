@@ -1,0 +1,434 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class SettingsStore {
+  enum LoadState: Equatable {
+    case idle
+    case loading
+    case loaded
+    case refreshing
+    case failed(String)
+  }
+
+  enum WriteState: Equatable {
+    case ready
+    case submitting(String)
+    case succeeded(String)
+    case failed(String)
+  }
+
+  private(set) var loadState: LoadState = .idle
+  private(set) var writeState: WriteState = .ready
+  private(set) var settings = RemoteSettings()
+  private(set) var draft = SettingsDraft()
+  private(set) var derivedAgePublicKey = ""
+  private(set) var archiveCount: Int?
+  private(set) var loadedContextID: String?
+  private(set) var needsReload = false
+  private(set) var archiveCountNeedsReload = false
+
+  @ObservationIgnored private var service: SettingsService?
+  @ObservationIgnored private var ageService: AgeService?
+  @ObservationIgnored private var archiveService: ArchiveService?
+  @ObservationIgnored private var baseURL: URL?
+  @ObservationIgnored private var profileID: UUID?
+  @ObservationIgnored private var secureStore: any SecureStoring = KeychainStore()
+  @ObservationIgnored private var currentContextID: String?
+
+  func configure(
+    client: any APIClient,
+    baseURL: URL?,
+    profileID: UUID?,
+    secureStore: (any SecureStoring)? = nil
+  ) {
+    settings = RemoteSettings()
+    draft = SettingsDraft()
+    derivedAgePublicKey = ""
+    archiveCount = nil
+    loadState = .idle
+    writeState = .ready
+    loadedContextID = nil
+    currentContextID = nil
+    needsReload = false
+    archiveCountNeedsReload = false
+    self.baseURL = baseURL
+    self.profileID = profileID
+    service = SettingsService(client: client)
+    ageService = AgeService(client: client)
+    archiveService = ArchiveService(client: client)
+    if let secureStore {
+      self.secureStore = secureStore
+    }
+  }
+
+  func bindContext(
+    _ contextID: String,
+    client: any APIClient,
+    baseURL: URL?,
+    profileID: UUID?,
+    secureStore: (any SecureStoring)? = nil
+  ) {
+    if currentContextID == contextID {
+      self.baseURL = baseURL
+      self.profileID = profileID
+      service = SettingsService(client: client)
+      ageService = AgeService(client: client)
+      archiveService = ArchiveService(client: client)
+      if let secureStore {
+        self.secureStore = secureStore
+      }
+      return
+    }
+    configure(
+      client: client,
+      baseURL: baseURL,
+      profileID: profileID,
+      secureStore: secureStore
+    )
+    currentContextID = contextID
+  }
+
+  func markNeedsReload() {
+    needsReload = true
+    archiveCountNeedsReload = true
+  }
+
+  func markArchiveCountNeedsReload() {
+    archiveCountNeedsReload = true
+  }
+
+  func loadIfNeeded() async {
+    let hasCachedResult = loadState == .loaded
+    if let currentContextID,
+      loadedContextID == currentContextID,
+      hasCachedResult
+    {
+      if needsReload {
+        await load(force: true, silent: true)
+      }
+      if archiveCountNeedsReload || archiveCount == nil {
+        await loadArchiveCount()
+      }
+      return
+    }
+    await load(force: true, silent: false)
+    await loadArchiveCount()
+  }
+
+  func load(force: Bool = false, silent: Bool = false) async {
+    guard force || loadState == .idle || isFailed else { return }
+    let hadLoadedBefore = loadState == .loaded || loadState == .refreshing
+    guard let baseURL, let service else {
+      loadState = .failed("尚未连接后端")
+      return
+    }
+    loadState = (silent || hadLoadedBefore) ? .refreshing : .loading
+    do {
+      settings = try await service.get(baseURL: baseURL)
+      draft = SettingsDraft(settings: settings)
+      try persistSecrets()
+      loadedContextID = currentContextID
+      needsReload = false
+      loadState = .loaded
+    } catch is CancellationError {
+      if hadLoadedBefore {
+        loadState = .loaded
+      }
+      return
+    } catch {
+      if silent && hadLoadedBefore {
+        loadState = .loaded
+      } else {
+        loadState = .failed(error.localizedDescription)
+      }
+    }
+  }
+
+  /// 独立拉取归档数量供设置中心工具箱徽标展示，不影响核心设置加载链路。
+  func loadArchiveCount() async {
+    archiveCountNeedsReload = false
+    guard let baseURL, let archiveService else { return }
+    archiveCount = (try? await archiveService.list(baseURL: baseURL))?.count
+  }
+
+  func saveGitHub(_ updated: SettingsDraft) async -> Bool {
+    guard updated.isGitHubValid else {
+      writeState = .failed("GitHub／Gist 参数无效，请检查超时、批次和 age 私钥")
+      return false
+    }
+    return await save(updated, patch: updated.githubPatch, section: "GitHub／Gist")
+  }
+
+  func saveRequest(_ updated: SettingsDraft) async -> Bool {
+    guard updated.isRequestValid else {
+      writeState = .failed("请求配置无效：超时和并发数必须符合范围")
+      return false
+    }
+    return await save(updated, patch: updated.requestPatch, section: "请求")
+  }
+
+  func saveCache(_ updated: SettingsDraft) async -> Bool {
+    guard updated.isCacheValid else {
+      writeState = .failed("缓存配置无效：TTL 必须为正数，日志上限不能为负数")
+      return false
+    }
+    return await save(updated, patch: updated.cachePatch, section: "缓存与日志")
+  }
+
+  func saveAppearance(_ updated: SettingsDraft) async -> Bool {
+    await save(updated, patch: updated.appearancePatch, section: "前端外观")
+  }
+
+  func syncGist(
+    action: GistSyncAction,
+    tokenStrategy: GistDownloadTokenStrategy? = nil
+  ) async {
+    guard !draft.gistToken.isEmpty else {
+      writeState = .failed("请先配置 Gist Token")
+      return
+    }
+    if draft.gistUpload == .age, draft.ageSecretKey.isEmpty {
+      writeState = .failed("age 备份需要先配置私钥")
+      return
+    }
+    writeState = .submitting(action == .upload ? "正在上传 Gist 备份" : "正在下载 Gist 备份")
+    guard let baseURL, let service else {
+      writeState = .failed("尚未连接后端")
+      return
+    }
+    do {
+      try await service.syncGist(
+        action: action,
+        encode: draft.gistUpload,
+        tokenStrategy: tokenStrategy,
+        baseURL: baseURL
+      )
+      await load(force: true)
+      writeState = .succeeded(action == .upload ? "Gist 备份上传成功" : "Gist 备份下载成功")
+    } catch {
+      writeState = .failed(error.localizedDescription)
+    }
+  }
+
+  func downloadBackup() async -> URL? {
+    writeState = .submitting("正在导出完整备份")
+    do {
+      guard let baseURL, let service else {
+        throw SettingsStoreError.missingConnection
+      }
+      let file = try await service.downloadStorage(baseURL: baseURL)
+      let filename = sanitizedFilename(
+        file.suggestedFilename ?? "sub-store-backup-\(timestamp).json"
+      )
+      let url = FileManager.default.temporaryDirectory.appending(path: filename)
+      try file.data.write(to: url, options: .atomic)
+      writeState = .succeeded("完整备份已导出")
+      return url
+    } catch {
+      writeState = .failed(error.localizedDescription)
+      return nil
+    }
+  }
+
+  func restoreBackup(data: Data) async -> Bool {
+    do {
+      let content = try validatedBackupContent(data)
+      writeState = .submitting("正在恢复完整备份")
+      guard let baseURL, let service else {
+        throw SettingsStoreError.missingConnection
+      }
+      try await service.restoreStorage(content: content, baseURL: baseURL)
+      writeState = .succeeded("完整备份恢复成功，请刷新各资源列表")
+      return true
+    } catch {
+      writeState = .failed(error.localizedDescription)
+      return false
+    }
+  }
+
+  func refreshCache() async {
+    writeState = .submitting("正在清理后端缓存")
+    guard let baseURL, let service else {
+      writeState = .failed("尚未连接后端")
+      return
+    }
+    do {
+      try await service.refresh(baseURL: baseURL)
+      writeState = .succeeded("Artifact Store 已刷新，资源缓存已清理")
+    } catch {
+      writeState = .failed(error.localizedDescription)
+    }
+  }
+
+  func clearBackendData() async -> Bool {
+    writeState = .submitting("正在清理后端全部数据")
+    let emptyStorage =
+      #"{"settings":{"istabBar2":false,"istabBar3":false}}"#
+    guard let baseURL, let service else {
+      writeState = .failed("尚未连接后端")
+      return false
+    }
+    do {
+      try await service.restoreStorage(content: emptyStorage, baseURL: baseURL)
+      settings = RemoteSettings()
+      draft = SettingsDraft()
+      try persistSecrets()
+      writeState = .succeeded("后端全部数据已清理，请重新加载各资源列表")
+      return true
+    } catch {
+      writeState = .failed(error.localizedDescription)
+      return false
+    }
+  }
+
+  func generateAgeKey(type: AgeKeyType) async -> String? {
+    writeState = .submitting("正在生成 age 密钥")
+    do {
+      guard let baseURL, let ageService else {
+        throw SettingsStoreError.missingConnection
+      }
+      let pair = try await ageService.generateKeyPair(type: type, baseURL: baseURL)
+      draft.ageSecretKey = pair.secretKey
+      derivedAgePublicKey = pair.publicKey
+      try persistSecrets()
+      writeState = .succeeded("age 密钥已生成，私钥已写入系统钥匙串")
+      return pair.secretKey
+    } catch {
+      writeState = .failed(error.localizedDescription)
+      return nil
+    }
+  }
+
+  func deriveAgePublicKey(secretKey: String) async -> String? {
+    guard !secretKey.isEmpty else { return nil }
+    writeState = .submitting("正在派生 age 公钥")
+    do {
+      guard let baseURL, let ageService else {
+        throw SettingsStoreError.missingConnection
+      }
+      let key = try await ageService.derivePublicKey(
+        secretKey: secretKey,
+        baseURL: baseURL
+      ).publicKey
+      derivedAgePublicKey = key
+      writeState = .succeeded("age 公钥已派生")
+      return key
+    } catch {
+      writeState = .failed(error.localizedDescription)
+      return nil
+    }
+  }
+
+  func clearWriteState() {
+    writeState = .ready
+  }
+
+  private var isFailed: Bool {
+    if case .failed = loadState { return true }
+    return false
+  }
+
+  private func save(
+    _ updated: SettingsDraft,
+    patch: [String: JSONValue],
+    section: String
+  ) async -> Bool {
+    writeState = .submitting("正在保存\(section)配置")
+    guard let baseURL, let service else {
+      writeState = .failed("尚未连接后端")
+      return false
+    }
+    do {
+      settings = try await service.update(patch, baseURL: baseURL)
+      draft = SettingsDraft(settings: settings)
+      try persistSecrets()
+      writeState = .succeeded("\(section)配置已保存")
+      return true
+    } catch {
+      writeState = .failed(error.localizedDescription)
+      return false
+    }
+  }
+
+  private func persistSecrets() throws {
+    guard let profileID else { return }
+    try persist(draft.gistToken, key: "settings.\(profileID).gist-token")
+    try persist(draft.ageSecretKey, key: "settings.\(profileID).age-secret-key")
+  }
+
+  private func persist(_ value: String, key: String) throws {
+    if value.isEmpty {
+      try secureStore.removeValue(for: key)
+    } else {
+      try secureStore.set(Data(value.utf8), for: key)
+    }
+  }
+
+  private func validatedBackupContent(_ data: Data) throws -> String {
+    guard data.count <= 20 * 1_024 * 1_024 else {
+      throw SettingsStoreError.backupTooLarge
+    }
+    guard let content = String(data: data, encoding: .utf8) else {
+      throw SettingsStoreError.invalidBackup
+    }
+    if Self.isJSONObject(data) {
+      return content
+    }
+    guard
+      let decoded = Data(base64Encoded: content),
+      decoded.count <= 20 * 1_024 * 1_024,
+      Self.isJSONObject(decoded)
+    else {
+      throw SettingsStoreError.invalidBackup
+    }
+    return content
+  }
+
+  private static func isJSONObject(_ data: Data) -> Bool {
+    guard
+      let object = try? JSONSerialization.jsonObject(with: data),
+      object is [String: Any]
+    else {
+      return false
+    }
+    return true
+  }
+
+  private func sanitizedFilename(_ name: String) -> String {
+    let safe = name.replacingOccurrences(
+      of: #"[/\\:\u{0000}-\u{001F}]"#,
+      with: "-",
+      options: .regularExpression
+    )
+    return safe.isEmpty ? "sub-store-backup.json" : safe
+  }
+
+  private var timestamp: String {
+    Date.now.formatted(
+      .iso8601
+        .year()
+        .month()
+        .day()
+        .timeZone(separator: .omitted)
+    )
+  }
+}
+
+enum SettingsStoreError: LocalizedError {
+  case missingConnection
+  case invalidBackup
+  case backupTooLarge
+
+  var errorDescription: String? {
+    switch self {
+    case .missingConnection:
+      "尚未连接后端"
+    case .invalidBackup:
+      "备份必须是有效的 JSON 对象或 Base64 JSON"
+    case .backupTooLarge:
+      "备份文件超过 20 MB 安全上限"
+    }
+  }
+}

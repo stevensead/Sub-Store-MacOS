@@ -1,0 +1,511 @@
+import Foundation
+import Observation
+import SwiftUI
+
+@MainActor
+@Observable
+final class AppState {
+  enum Phase: Equatable {
+    case booting
+    case needsConnection
+    case connecting
+    case connected
+    case failed(message: String)
+  }
+
+  private(set) var phase: Phase = .booting
+  private(set) var currentProfile: BackendProfile?
+  private(set) var environment: BackendEnvironment?
+  private(set) var securityWarning: String?
+  private(set) var profiles: [BackendProfile] = []
+  private(set) var connectionContextID = UUID()
+  private(set) var switchingProfileID: UUID?
+  var hasAvailableUpdate = false
+  let backendMenu = BackendScopeMenuState()
+
+  /// 当前是否正处于平滑切换后端探测中。
+  var isSwitchingBackend: Bool {
+    switchingProfileID != nil
+  }
+
+  /// 当前正在切换的目标后端（供顶栏胶囊呈现切换中目标名称）。
+  var switchingProfile: BackendProfile? {
+    guard let switchingProfileID else { return nil }
+    return profiles.first { $0.id == switchingProfileID }
+  }
+
+  private let profileStore: BackendProfileStore
+  private let environmentService: EnvironmentService
+  @ObservationIgnored
+  let apiClient: any APIClient
+  @ObservationIgnored
+  private var connectionTask: Task<Void, Never>?
+  @ObservationIgnored
+  private weak var attachedNotifications: AppNotificationCenter?
+
+  func attachNotifications(_ center: AppNotificationCenter) {
+    attachedNotifications = center
+  }
+
+  static func resolvedBackendName(_ name: String?, fallbackURL url: URL) -> String {
+    let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+    return (trimmed?.isEmpty == false ? trimmed : nil) ?? (url.host ?? "Sub Store")
+  }
+
+  init(
+    profileStore: BackendProfileStore? = nil,
+    environmentService: EnvironmentService? = nil,
+    apiClient: (any APIClient)? = nil
+  ) {
+    let client = apiClient ?? URLSessionAPIClient()
+    self.apiClient = client
+    self.profileStore = profileStore ?? BackendProfileStore()
+    self.environmentService = environmentService ?? EnvironmentService(client: client)
+    self.profiles = self.profileStore.profiles()
+  }
+
+  func bootstrap() async {
+    guard phase == .booting else { return }
+
+    if ProcessInfo.processInfo.arguments.contains("--ui-testing-connection") {
+      phase = .needsConnection
+      return
+    }
+
+    guard let profile = profileStore.currentProfile() else {
+      phase = .needsConnection
+      return
+    }
+    await probe(profile: profile, persist: false)
+  }
+
+  func connect(address: String, name: String? = nil, shareBaseAddress: String? = nil) {
+    connectionTask?.cancel()
+    switchingProfileID = nil
+    connectionTask = Task {
+      do {
+        let url = try BackendProfile.normalizedURL(from: address)
+        let profile = BackendProfile(
+          id: UUID(),
+          name: Self.resolvedBackendName(name, fallbackURL: url),
+          baseURL: url,
+          shareBaseURL: try normalizedOptionalURL(shareBaseAddress),
+          createdAt: .now
+        )
+        await probe(profile: profile, persist: true)
+      } catch is CancellationError {
+        phase = .needsConnection
+      } catch {
+        phase = .failed(message: error.localizedDescription)
+      }
+    }
+  }
+
+  func cancelConnection() {
+    connectionTask?.cancel()
+    connectionTask = nil
+    phase = .needsConnection
+  }
+
+  func retry() {
+    guard let currentProfile else {
+      phase = .needsConnection
+      return
+    }
+    connectionTask?.cancel()
+    connectionTask = Task {
+      await probe(profile: currentProfile, persist: false)
+    }
+  }
+
+  func showConnectionSetup() {
+    connectionTask?.cancel()
+    backendMenu.close()
+    backendMenu.showsBackendManagement = false
+    phase = .needsConnection
+  }
+
+  func dismissConnectionSetup() {
+    connectionTask?.cancel()
+    connectionTask = nil
+    if currentProfile != nil, environment != nil {
+      phase = .connected
+    } else if let fallbackProfile = currentProfile ?? profiles.first {
+      switchBackend(to: fallbackProfile)
+    } else {
+      phase = .needsConnection
+    }
+  }
+
+  /// 在已有连接状态下新增后端并探测连通性：
+  /// 探测期间不修改 `phase` 与 `currentProfile`，避免底层 `RootView` 卸载当前页面或弹窗；
+  /// 探测成功后持久化保存、更新 `profiles` 并切换至新后端。
+  @discardableResult
+  func addAndConnectBackend(
+    address: String,
+    name: String? = nil,
+    shareBaseAddress: String? = nil
+  ) async throws -> BackendProfile {
+    let url = try BackendProfile.normalizedURL(from: address)
+    let profile = BackendProfile(
+      id: UUID(),
+      name: Self.resolvedBackendName(name, fallbackURL: url),
+      baseURL: url,
+      shareBaseURL: try normalizedOptionalURL(shareBaseAddress),
+      createdAt: .now
+    )
+    let probedEnvironment = try await environmentService.probe(baseURL: profile.baseURL)
+    try Task.checkCancellation()
+    try profileStore.save(profile)
+    profiles = profileStore.profiles()
+    currentProfile = profile
+    environment = probedEnvironment
+    securityWarning =
+      profile.usesInsecureHTTP
+      ? "当前后端使用未加密 HTTP。请仅在可信局域网、VPN 或受保护网关中使用。"
+      : nil
+    switchingProfileID = nil
+    connectionContextID = UUID()
+    phase = .connected
+    return profile
+  }
+
+  func switchBackend(
+    to profile: BackendProfile,
+    notifications: AppNotificationCenter? = nil,
+    force: Bool = false
+  ) {
+    if !force, currentProfile?.id == profile.id, phase == .connected {
+      if switchingProfileID != nil {
+        connectionTask?.cancel()
+        connectionTask = nil
+        switchingProfileID = nil
+      }
+      return
+    }
+
+    let activeNotifications = notifications ?? attachedNotifications
+
+    if phase == .connected {
+      connectionTask?.cancel()
+      switchingProfileID = profile.id
+      connectionTask = Task {
+        await smoothSwitch(
+          to: profile,
+          notifications: activeNotifications,
+          fallbackToFailureOnError: false
+        )
+      }
+      return
+    }
+
+    connectionTask?.cancel()
+    switchingProfileID = nil
+    profileStore.select(profile.id)
+    connectionTask = Task {
+      await probe(profile: profile, persist: false)
+    }
+  }
+
+  func testBackend(_ profile: BackendProfile) async -> BackendProbeResult {
+    do {
+      let environment = try await environmentService.probe(baseURL: profile.baseURL)
+      return .succeeded(environment)
+    } catch {
+      return .failed(error.localizedDescription)
+    }
+  }
+
+  func refreshEnvironment() async throws -> BackendEnvironment {
+    guard let profile = currentProfile else {
+      throw AppStateError.missingBackend
+    }
+    let profileID = profile.id
+    let environment = try await environmentService.probe(baseURL: profile.baseURL)
+    try Task.checkCancellation()
+    guard currentProfile?.id == profileID else {
+      throw CancellationError()
+    }
+    self.environment = environment
+    return environment
+  }
+
+  /// 调用后端 `GET /api/utils/refresh` 清理缓存。
+  func refreshBackendCache() async throws {
+    guard let profile = currentProfile else {
+      throw AppStateError.missingBackend
+    }
+    try await environmentService.refreshCache(baseURL: profile.baseURL)
+  }
+
+  /// 顶栏后端胶囊主显示名。
+  var backendDisplayTitle: String {
+    if let profile = currentProfile {
+      let trimmed = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
+      return trimmed.isEmpty ? (profile.baseURL.host ?? "Sub Store") : trimmed
+    }
+    return "未连接"
+  }
+
+  /// 顶栏菜单副标题（脱敏 host）。
+  var backendSummarySubtitle: String {
+    if let profile = currentProfile {
+      return Self.redactedHostSummary(for: profile.baseURL)
+    }
+    return "点击管理后端"
+  }
+
+  /// 顶栏菜单 Header 展示的后端运行环境信息（如 `Node v2.34.6`）。
+  var backendEnvironmentSummary: String {
+    if let environment {
+      if let version = environment.version, !version.isEmpty {
+        return "\(environment.backend) v\(version)"
+      }
+      return environment.backend
+    }
+    return "Sub Store"
+  }
+
+  /// 顶栏胶囊 8pt 连接状态圆点语义色。
+  var backendStatusColor: Color {
+    if isSwitchingBackend {
+      return SubStorePalette.attentionDot
+    }
+    return switch phase {
+    case .connected: SubStorePalette.online
+    case .connecting, .booting: SubStorePalette.attentionDot
+    case .failed, .needsConnection: SubStorePalette.dangerStrong
+    }
+  }
+
+  static func redactedHostSummary(for url: URL) -> String {
+    guard let host = url.host, !host.isEmpty else {
+      return url.scheme ?? "后端"
+    }
+    if let port = url.port {
+      return "\(host):\(port)"
+    }
+    return host
+  }
+
+  func removeBackend(
+    _ profile: BackendProfile,
+    notifications: AppNotificationCenter? = nil
+  ) {
+    let activeNotifications = notifications ?? attachedNotifications
+    do {
+      try profileStore.remove(profile.id)
+      profiles = profileStore.profiles()
+
+      if switchingProfileID == profile.id {
+        connectionTask?.cancel()
+        connectionTask = nil
+        switchingProfileID = nil
+      }
+
+      activeNotifications?.show(
+        title: "已删除后端“\(profile.name)”",
+        kind: .success,
+        channel: "backend.delete"
+      )
+
+      if currentProfile?.id == profile.id {
+        if let fallbackProfile = profiles.first {
+          profileStore.select(fallbackProfile.id)
+          if phase == .connected {
+            connectionTask?.cancel()
+            switchingProfileID = fallbackProfile.id
+            connectionTask = Task {
+              await smoothSwitch(
+                to: fallbackProfile,
+                notifications: activeNotifications,
+                fallbackToFailureOnError: true
+              )
+            }
+          } else {
+            switchBackend(to: fallbackProfile, notifications: activeNotifications)
+          }
+        } else {
+          connectionTask?.cancel()
+          connectionTask = nil
+          switchingProfileID = nil
+          currentProfile = nil
+          environment = nil
+          securityWarning = nil
+          backendMenu.close()
+          backendMenu.showsBackendManagement = false
+          connectionContextID = UUID()
+          phase = .needsConnection
+        }
+      }
+    } catch {
+      phase = .failed(message: error.localizedDescription)
+    }
+  }
+
+  func updateBackend(
+    _ profile: BackendProfile,
+    name: String,
+    address: String,
+    shareBaseAddress: String
+  ) -> String? {
+    do {
+      let updated = BackendProfile(
+        id: profile.id,
+        name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+        baseURL: try BackendProfile.normalizedURL(from: address),
+        shareBaseURL: try normalizedOptionalURL(shareBaseAddress),
+        createdAt: profile.createdAt
+      )
+      guard !updated.name.isEmpty else {
+        return "后端名称不能为空"
+      }
+      try profileStore.save(
+        updated,
+        makeCurrent: currentProfile?.id == profile.id
+      )
+      profiles = profileStore.profiles()
+      if currentProfile?.id == profile.id {
+        switchBackend(to: updated, force: true)
+      }
+      return nil
+    } catch {
+      return error.localizedDescription
+    }
+  }
+
+  /// 在主界面已挂载（`.connected`）时执行无闪烁后台探测与 `WindowCrossFade` 原子切换。
+  private func smoothSwitch(
+    to profile: BackendProfile,
+    notifications: AppNotificationCenter?,
+    fallbackToFailureOnError: Bool
+  ) async {
+    let targetID = profile.id
+    do {
+      let probedEnvironment = try await environmentService.probe(baseURL: profile.baseURL)
+      try Task.checkCancellation()
+      profileStore.select(profile.id)
+      let warning: String? =
+        profile.usesInsecureHTTP
+        ? "当前后端使用未加密 HTTP。请仅在可信局域网、VPN 或受保护网关中使用。"
+        : nil
+
+      WindowCrossFade.perform(duration: 0.24) {
+        self.currentProfile = profile
+        self.environment = probedEnvironment
+        self.securityWarning = warning
+        self.connectionContextID = UUID()
+        self.phase = .connected
+        self.switchingProfileID = nil
+      }
+
+      notifications?.show(
+        title: "已切换至 \(profile.name)",
+        kind: .success,
+        channel: "backend.switch"
+      )
+    } catch let error as NetworkError where error == .canceled {
+      if switchingProfileID == targetID {
+        switchingProfileID = nil
+      }
+    } catch is CancellationError {
+      if switchingProfileID == targetID {
+        switchingProfileID = nil
+      }
+    } catch {
+      if switchingProfileID == targetID {
+        switchingProfileID = nil
+      }
+      notifications?.show(
+        title: "切换至“\(profile.name)”失败：\(error.localizedDescription)",
+        kind: .error,
+        channel: "backend.switch"
+      )
+      if fallbackToFailureOnError {
+        currentProfile = profile
+        environment = nil
+        securityWarning =
+          profile.usesInsecureHTTP
+          ? "当前后端使用未加密 HTTP。请仅在可信局域网、VPN 或受保护网关中使用。"
+          : nil
+        connectionContextID = UUID()
+        phase = .failed(message: error.localizedDescription)
+      }
+    }
+  }
+
+  private func probe(profile: BackendProfile, persist: Bool) async {
+    let previousProfile = currentProfile
+    let previousEnvironment = environment
+    let previousWarning = securityWarning
+    phase = .connecting
+    if !persist || previousProfile == nil {
+      currentProfile = profile
+      securityWarning =
+        profile.usesInsecureHTTP
+        ? "当前后端使用未加密 HTTP。请仅在可信局域网、VPN 或受保护网关中使用。"
+        : nil
+    }
+
+    do {
+      let environment = try await environmentService.probe(baseURL: profile.baseURL)
+      try Task.checkCancellation()
+      if persist {
+        try profileStore.save(profile)
+        profiles = profileStore.profiles()
+      }
+      self.currentProfile = profile
+      self.securityWarning =
+        profile.usesInsecureHTTP
+        ? "当前后端使用未加密 HTTP。请仅在可信局域网、VPN 或受保护网关中使用。"
+        : nil
+      self.environment = environment
+      connectionContextID = UUID()
+      phase = .connected
+    } catch let error as NetworkError where error == .canceled {
+      if persist, previousProfile != nil {
+        self.currentProfile = previousProfile
+        self.environment = previousEnvironment
+        self.securityWarning = previousWarning
+      }
+      phase = .needsConnection
+    } catch is CancellationError {
+      if persist, previousProfile != nil {
+        self.currentProfile = previousProfile
+        self.environment = previousEnvironment
+        self.securityWarning = previousWarning
+      }
+      phase = .needsConnection
+    } catch {
+      if persist, previousProfile != nil {
+        self.currentProfile = previousProfile
+        self.environment = previousEnvironment
+        self.securityWarning = previousWarning
+      }
+      phase = .failed(message: error.localizedDescription)
+    }
+  }
+
+  private func normalizedOptionalURL(_ input: String?) throws -> URL? {
+    guard let input, !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      return nil
+    }
+    return try BackendProfile.normalizedURL(from: input)
+  }
+}
+
+enum BackendProbeResult: Equatable, Sendable {
+  case succeeded(BackendEnvironment)
+  case failed(String)
+}
+
+enum AppStateError: LocalizedError {
+  case missingBackend
+
+  var errorDescription: String? {
+    switch self {
+    case .missingBackend:
+      "尚未连接后端"
+    }
+  }
+}

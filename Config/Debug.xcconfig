@@ -1,0 +1,6 @@
+#include "Shared.xcconfig"
+
+// Debug 配置保留调试符号并启用 Swift 测试能力
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG
+DEBUG_INFORMATION_FORMAT = dwarf
+ENABLE_TESTABILITY = YES
