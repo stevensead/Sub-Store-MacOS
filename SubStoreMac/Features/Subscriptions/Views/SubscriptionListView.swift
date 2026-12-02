@@ -42,8 +42,10 @@ struct SubscriptionListView: View {
   @State private var previewError: String?
   @State private var previewTask: Task<Void, Never>?
   @State private var showsImporter = false
-  @State private var showsCreateNoticeSheet = false
-  @State private var phase3NoticeMessage: String?
+  @State private var activeEditorSheet: SubscriptionEditorSheet?
+  @State private var pendingCreateEditor: (route: SubscriptionsRoute, source: SubscriptionSource)?
+  @State private var pendingImportAfterWizard = false
+  @State private var shareNoticeMessage: String?
 
   private var visibleSubscriptions: [Subscription] {
     categoryScope == .collections ? [] : store.filteredSubscriptions
@@ -140,13 +142,42 @@ struct SubscriptionListView: View {
         }
       )
     }
-    .sheet(isPresented: $showsCreateNoticeSheet) {
-      CreateSubscriptionPhase2Sheet(
-        onImportJSON: {
-          showsCreateNoticeSheet = false
+    .sheet(
+      item: $activeEditorSheet,
+      onDismiss: {
+        if let pending = pendingCreateEditor {
+          pendingCreateEditor = nil
+          activeEditorSheet = .editor(route: pending.route, initialSource: pending.source)
+        } else if pendingImportAfterWizard {
+          pendingImportAfterWizard = false
           showsImporter = true
         }
-      )
+      }
+    ) { sheet in
+      switch sheet {
+      case .newTypeWizard:
+        NewSubscriptionTypeSheet(
+          onSelect: { route, source in
+            pendingCreateEditor = (route, source)
+            activeEditorSheet = nil
+          },
+          onImport: {
+            pendingImportAfterWizard = true
+            activeEditorSheet = nil
+          }
+        )
+      case .editor(let route, let initialSource):
+        SubscriptionEditorView(
+          route: route,
+          initialSource: initialSource,
+          store: store,
+          onClose: { activeEditorSheet = nil },
+          onDidMutate: { syncBus.notifySubscriptionsChanged(source: .subscriptions) }
+        )
+        .environment(appState)
+        .environment(notifications)
+        .environment(syncBus)
+      }
     }
     .fileImporter(
       isPresented: $showsImporter,
@@ -167,15 +198,15 @@ struct SubscriptionListView: View {
       Text(previewError ?? "")
     }
     .alert(
-      "功能即将上线",
+      "公开分享规划中",
       isPresented: Binding(
-        get: { phase3NoticeMessage != nil },
-        set: { if !$0 { phase3NoticeMessage = nil } }
+        get: { shareNoticeMessage != nil },
+        set: { if !$0 { shareNoticeMessage = nil } }
       )
     ) {
-      Button("好") { phase3NoticeMessage = nil }
+      Button("好") { shareNoticeMessage = nil }
     } message: {
-      Text(phase3NoticeMessage ?? "")
+      Text(shareNoticeMessage ?? "")
     }
     .onChange(of: store.writeState) { _, state in
       if case .succeeded(let message) = state, message == "已移到归档" {
@@ -245,11 +276,21 @@ struct SubscriptionListView: View {
       .help("重新加载订阅与组合列表 (⌘R)")
 
       Menu {
+        Button("新建单条远程订阅…", systemImage: "link") {
+          activeEditorSheet = .editor(route: .create(.subscription), initialSource: .remote)
+        }
+        Button("新建单条本地订阅…", systemImage: "doc.plaintext") {
+          activeEditorSheet = .editor(route: .create(.subscription), initialSource: .local)
+        }
+        Button("新建组合订阅…", systemImage: "square.stack.3d.up") {
+          activeEditorSheet = .editor(route: .create(.collection), initialSource: .remote)
+        }
+        Divider()
         Button("导入 Sub-Store JSON 定义…", systemImage: "square.and.arrow.down") {
           showsImporter = true
         }
-        Button("新建单条 / 组合订阅…", systemImage: "plus.rectangle.on.rectangle") {
-          showsCreateNoticeSheet = true
+        Button("打开新建向导…", systemImage: "plus.rectangle.on.rectangle") {
+          activeEditorSheet = .newTypeWizard
         }
         Divider()
         Button("清理后端缓存", systemImage: "sparkles") {
@@ -276,12 +317,12 @@ struct SubscriptionListView: View {
           EmptyStateCard(
             systemImage: "rectangle.stack.badge.plus",
             title: "还没有订阅",
-            message: "可直接导入 Sub-Store JSON 定义，或在 Phase 3 中通过完整编辑器创建单条与组合订阅。",
+            message: "点击新建单条远程/本地订阅、组合订阅，或直接导入 Sub-Store JSON 定义。",
             tone: .blue,
-            actionTitle: "导入 JSON 定义",
-            actionSystemImage: "square.and.arrow.down"
+            actionTitle: "新建订阅",
+            actionSystemImage: "plus"
           ) {
-            showsImporter = true
+            activeEditorSheet = .newTypeWizard
           }
           .frame(maxWidth: 480)
           .frame(maxWidth: .infinity)
@@ -565,10 +606,13 @@ struct SubscriptionListView: View {
     }
     Divider()
     Button("编辑订阅配置…", systemImage: "pencil") {
-      phase3NoticeMessage = "单条与组合订阅完整可视化编辑器（含 14 种处理器操作链与代码编辑器）将在 Phase 3 接入。当前可导出 JSON 或通过导入更新配置。"
+      activeEditorSheet = .editor(
+        route: .editSubscription(subscription.name),
+        initialSource: subscription.source
+      )
     }
     Button("创建公开分享…", systemImage: "paperplane") {
-      phase3NoticeMessage = "公开分享管理与令牌创建将在 Phase 3 完整接入。"
+      shareNoticeMessage = "公开分享令牌管理将在下一阶段完整接入。"
     }
     Button("克隆配置", systemImage: "plus.square.on.square") {
       Task {
@@ -633,10 +677,13 @@ struct SubscriptionListView: View {
     }
     Divider()
     Button("编辑组合配置…", systemImage: "pencil") {
-      phase3NoticeMessage = "组合订阅编辑器（含来源订阅多选、标签合并与 14 种处理器操作链）将在 Phase 3 接入。"
+      activeEditorSheet = .editor(
+        route: .editCollection(collection.name),
+        initialSource: .remote
+      )
     }
     Button("创建公开分享…", systemImage: "paperplane") {
-      phase3NoticeMessage = "公开分享管理与令牌创建将在 Phase 3 完整接入。"
+      shareNoticeMessage = "公开分享令牌管理将在下一阶段完整接入。"
     }
     Button("克隆配置", systemImage: "plus.square.on.square") {
       Task {
@@ -906,7 +953,7 @@ struct SubscriptionListView: View {
     switch command.kind {
     case .create:
       coordinator.consumeCommand(command.id)
-      showsCreateNoticeSheet = true
+      activeEditorSheet = .newTypeWizard
     case .refresh:
       coordinator.consumeCommand(command.id)
       Task { await store.load(force: true) }
@@ -988,48 +1035,16 @@ private struct ListPreviewPresentation: Identifiable {
   let displayTitle: String
 }
 
-/// Phase 2 明确非死链的新建/导入入口弹窗：支持立即导入 JSON 定义，并清晰告知 Phase 3 完整编辑器规划。
-private struct CreateSubscriptionPhase2Sheet: View {
-  @Environment(\.dismiss) private var dismiss
-  let onImportJSON: () -> Void
+private enum SubscriptionEditorSheet: Identifiable {
+  case newTypeWizard
+  case editor(route: SubscriptionsRoute, initialSource: SubscriptionSource)
 
-  var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      HStack(spacing: 12) {
-        SubStoreTile(systemImage: "rectangle.stack.badge.plus", tone: .blue, size: .regular)
-        VStack(alignment: .leading, spacing: 2) {
-          Text("新建与导入订阅")
-            .font(SubStoreTypography.navTitle)
-            .foregroundStyle(SubStorePalette.ink)
-          Text("支持从 Sub-Store JSON 文件直接导入单条或组合订阅")
-            .font(SubStoreTypography.facts)
-            .foregroundStyle(SubStorePalette.ink3)
-        }
-        Spacer()
-      }
-
-      SubStoreBanner(tone: .blue, systemImage: "hammer.fill") {
-        Text("完整单条/组合订阅可视化编辑器（含 14 种节点处理器操作链、脚本编辑器与即时试运行）将在 Phase 3 交付。当前可直接导入 JSON 定义至后端。")
-      }
-
-      HStack(spacing: 10) {
-        Button("取消") {
-          dismiss()
-        }
-        .buttonStyle(.secondary(.regular, fill: true))
-        .keyboardShortcut(.cancelAction)
-
-        Button {
-          onImportJSON()
-        } label: {
-          Label("导入 JSON 定义…", systemImage: "square.and.arrow.down")
-        }
-        .buttonStyle(.primary(.regular, fill: true))
-        .keyboardShortcut(.defaultAction)
-      }
+  var id: String {
+    switch self {
+    case .newTypeWizard:
+      "newTypeWizard"
+    case .editor(let route, let source):
+      "editor-\(route.id)-\(source.rawValue)"
     }
-    .padding(22)
-    .frame(width: 440)
-    .background(SubStorePalette.card)
   }
 }

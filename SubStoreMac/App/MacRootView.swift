@@ -205,7 +205,9 @@ struct MacRootView: View {
       switch coordinator.selectedSection {
       case .subscriptions:
         SubscriptionListView()
-      case .files, .artifacts, .shares, .archives, .logs, .ageKeys, .iconLibrary:
+      case .files:
+        FileListView()
+      case .artifacts, .shares, .archives, .logs, .ageKeys, .iconLibrary:
         MacModulePlaceholderView(section: coordinator.selectedSection)
       }
     }

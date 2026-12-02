@@ -78,9 +78,11 @@ struct SubscriptionDraft: Equatable, Sendable {
   var firstSubFlow = true
   var quickSetting = QuickSettingDraft()
   var processes: [SubscriptionProcess] = []
+  var preservedFields: [String: JSONValue] = [:]
 
-  init(kind: SubscriptionResourceKind) {
+  init(kind: SubscriptionResourceKind, source: SubscriptionSource = .remote) {
     self.kind = kind
+    self.source = source
   }
 
   init(subscription: Subscription) {
@@ -113,6 +115,7 @@ struct SubscriptionDraft: Equatable, Sendable {
     let extracted = QuickSettingContract.extract(from: subscription.process)
     quickSetting = extracted.quickSetting
     processes = extracted.remainingProcesses
+    preservedFields = subscription.preservedFields
   }
 
   init(collection: Collection) {
@@ -134,6 +137,7 @@ struct SubscriptionDraft: Equatable, Sendable {
     let extracted = QuickSettingContract.extract(from: collection.process)
     quickSetting = extracted.quickSetting
     processes = extracted.remainingProcesses
+    preservedFields = collection.preservedFields
   }
 
   var normalizedName: String {
@@ -190,6 +194,7 @@ struct SubscriptionCreateRequest: Encodable, Sendable {
 
   func encode(to encoder: Encoder) throws {
     var container = encoder.container(keyedBy: DynamicCodingKey.self)
+    try encodePreservedFields(to: &container)
     try container.encode(draft.normalizedName, forKey: .init("name"))
     try encodeShared(to: &container)
     try container.encode(draft.source, forKey: .init("source"))
@@ -209,6 +214,14 @@ struct SubscriptionCreateRequest: Encodable, Sendable {
     draft.ignoreFailedRemoteSub == "disabled"
       ? .bool(false)
       : .string(draft.ignoreFailedRemoteSub)
+  }
+
+  fileprivate func encodePreservedFields(
+    to container: inout KeyedEncodingContainer<DynamicCodingKey>
+  ) throws {
+    for (key, value) in draft.preservedFields {
+      try container.encode(value, forKey: .init(key))
+    }
   }
 
   fileprivate func encodeShared(
@@ -240,6 +253,7 @@ struct SubscriptionPatchRequest: Encodable, Sendable {
 
   func encode(to encoder: Encoder) throws {
     var container = encoder.container(keyedBy: DynamicCodingKey.self)
+    try SubscriptionCreateRequest(draft: draft).encodePreservedFields(to: &container)
     try container.encode(draft.normalizedName, forKey: .init("name"))
     try SubscriptionCreateRequest(draft: draft).encodeShared(
       to: &container,
@@ -268,6 +282,7 @@ struct CollectionCreateRequest: Encodable, Sendable {
 
   func encode(to encoder: Encoder) throws {
     var container = encoder.container(keyedBy: DynamicCodingKey.self)
+    try SubscriptionCreateRequest(draft: draft).encodePreservedFields(to: &container)
     try container.encode(draft.normalizedName, forKey: .init("name"))
     try SubscriptionCreateRequest(draft: draft).encodeShared(to: &container)
     try container.encode(draft.subscriptions, forKey: .init("subscriptions"))
@@ -288,6 +303,7 @@ struct CollectionPatchRequest: Encodable, Sendable {
 
   func encode(to encoder: Encoder) throws {
     var container = encoder.container(keyedBy: DynamicCodingKey.self)
+    try SubscriptionCreateRequest(draft: draft).encodePreservedFields(to: &container)
     try container.encode(draft.normalizedName, forKey: .init("name"))
     try SubscriptionCreateRequest(draft: draft).encodeShared(
       to: &container,

@@ -286,6 +286,8 @@ struct SubStoreCodeEditorView: View {
         .frame(width: 26, height: 26)
     }
     .buttonStyle(.plain)
+    .keyboardShortcut("f", modifiers: .command)
+    .help("查找与替换 (⌘F)")
     .accessibilityLabel("查找与替换")
     .accessibilityIdentifier("切换查找替换")
   }

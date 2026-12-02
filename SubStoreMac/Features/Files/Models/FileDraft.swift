@@ -34,6 +34,7 @@ struct FileDraft: Equatable, Sendable {
   var failureMode = "disabled"
   var editorLanguage = EditorLanguage.auto
   var processes: [SubscriptionProcess] = []
+  var preservedFields: [String: JSONValue] = [:]
 
   /// 按 Mihomo 来源类型在内存中暂存已选 `sourceName`（严格对齐 v2.34.6 `fdea554`），不参与持久化与脏状态比较。
   private var cachedMihomoSourceNames: [FileSourceType: String] = [:]
@@ -87,6 +88,7 @@ struct FileDraft: Equatable, Sendable {
     case .bool(true): failureMode = "quiet"
     default: failureMode = "disabled"
     }
+    preservedFields = file.preservedFields
   }
 
   /// 切换 Mihomo 来源类型时按来源类型暂存/恢复 `sourceName`，来回切换不丢已选名称。
@@ -156,6 +158,7 @@ struct FileDraft: Equatable, Sendable {
       && lhs.failureMode == rhs.failureMode
       && lhs.editorLanguage == rhs.editorLanguage
       && lhs.processes == rhs.processes
+      && lhs.preservedFields == rhs.preservedFields
   }
 }
 
@@ -163,6 +166,12 @@ struct FileWriteRequest: Encodable, Sendable {
   let draft: FileDraft
 
   func encode(to encoder: Encoder) throws {
+    if !draft.preservedFields.isEmpty {
+      var dynamicContainer = encoder.container(keyedBy: FileWriteDynamicKey.self)
+      for (key, value) in draft.preservedFields {
+        try dynamicContainer.encode(value, forKey: FileWriteDynamicKey(key))
+      }
+    }
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encode(draft.normalizedName, forKey: .name)
     try container.encode(draft.displayName, forKey: .displayName)
@@ -225,5 +234,25 @@ struct FileWriteRequest: Encodable, Sendable {
     case subscriptionInfoUserAgent = "subInfoUserAgent"
     case ignoreFailedRemoteFile
     case agePublicKey = "age-public-key"
+  }
+}
+
+private struct FileWriteDynamicKey: CodingKey {
+  let stringValue: String
+  let intValue: Int?
+
+  init(_ string: String) {
+    stringValue = string
+    intValue = nil
+  }
+
+  init?(stringValue: String) {
+    self.stringValue = stringValue
+    intValue = nil
+  }
+
+  init?(intValue: Int) {
+    stringValue = "\(intValue)"
+    self.intValue = intValue
   }
 }
