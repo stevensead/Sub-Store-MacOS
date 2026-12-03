@@ -99,7 +99,7 @@ struct ScriptProcessEditor: View {
       }
     }
     .frame(minWidth: 880, idealWidth: 960, minHeight: 620, idealHeight: 680)
-    .background(SubStorePalette.desk)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .tint(SubStorePalette.control)
     .interactiveDismissDisabled(isDirty)
     .onChange(of: draft.mode) { _, mode in

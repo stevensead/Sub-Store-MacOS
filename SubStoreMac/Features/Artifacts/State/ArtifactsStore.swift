@@ -41,7 +41,9 @@ final class ArtifactsStore {
   private(set) var loadState: LoadState = .idle
   private(set) var writeState: WriteState = .ready
   private(set) var syncState: SyncState = .idle
-  private(set) var artifacts: [Artifact] = []
+  private(set) var artifacts: [Artifact] = [] {
+    didSet { dataRevision &+= 1 }
+  }
   private(set) var subscriptions: [Subscription] = []
   private(set) var collections: [Collection] = []
   private(set) var files: [FileDefinition] = []
@@ -67,31 +69,58 @@ final class ArtifactsStore {
   @ObservationIgnored private var archiveService: ArchiveService?
   @ObservationIgnored private var baseURL: URL?
   @ObservationIgnored private var currentContextID: String?
+  @ObservationIgnored private var dataRevision: UInt64 = 0
+  @ObservationIgnored private var cachedFilteredKey: (UInt64, ListFilter, String)?
+  @ObservationIgnored private var cachedFilteredArtifacts: [Artifact] = []
+  @ObservationIgnored private var cachedTagsRevision: UInt64 = .max
+  @ObservationIgnored private var cachedTags: [String] = []
 
   var filteredArtifacts: [Artifact] {
-    let keyword = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-    return artifacts.filter { artifact in
-      let matchesSearch =
-        keyword.isEmpty
-        || artifact.name.localizedCaseInsensitiveContains(keyword)
-        || artifact.displayTitle.localizedCaseInsensitiveContains(keyword)
-        || (artifact.remark?.localizedCaseInsensitiveContains(keyword) == true)
-        || (artifact.source?.localizedCaseInsensitiveContains(keyword) == true)
-      let matchesTag: Bool
-      switch listFilter {
-      case .all:
-        matchesTag = true
-      case .untagged:
-        matchesTag = (artifact.tag ?? []).isEmpty
-      case .tag(let tag):
-        matchesTag = (artifact.tag ?? []).contains(tag)
-      }
-      return matchesSearch && matchesTag
+    let sourceArtifacts = artifacts
+    let filter = listFilter
+    let query = searchText
+    if let cached = cachedFilteredKey,
+      cached.0 == dataRevision,
+      cached.1 == filter,
+      cached.2 == query
+    {
+      return cachedFilteredArtifacts
     }
+    let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    let result: [Artifact]
+    if filter == .all && keyword.isEmpty {
+      result = sourceArtifacts
+    } else {
+      result = sourceArtifacts.filter { artifact in
+        let matchesTag: Bool
+        switch filter {
+        case .all:
+          matchesTag = true
+        case .untagged:
+          matchesTag = (artifact.tag ?? []).isEmpty
+        case .tag(let tag):
+          matchesTag = (artifact.tag ?? []).contains(tag)
+        }
+        guard matchesTag else { return false }
+        guard !keyword.isEmpty else { return true }
+        return artifact.name.localizedCaseInsensitiveContains(keyword)
+          || artifact.displayTitle.localizedCaseInsensitiveContains(keyword)
+          || (artifact.remark?.localizedCaseInsensitiveContains(keyword) == true)
+          || (artifact.source?.localizedCaseInsensitiveContains(keyword) == true)
+      }
+    }
+    cachedFilteredKey = (dataRevision, filter, query)
+    cachedFilteredArtifacts = result
+    return result
   }
 
   var tags: [String] {
-    orderedUniqueTags(artifacts.map { $0.tag ?? [] })
+    let sourceArtifacts = artifacts
+    if cachedTagsRevision != dataRevision {
+      cachedTagsRevision = dataRevision
+      cachedTags = orderedUniqueTags(sourceArtifacts.map { $0.tag ?? [] })
+    }
+    return cachedTags
   }
 
   var hasUntaggedArtifacts: Bool {

@@ -89,7 +89,7 @@ struct ProcessOperatorEditorSheet: View {
       }
     }
     .frame(minWidth: 660, idealWidth: 740, minHeight: 540, idealHeight: 620)
-    .background(SubStorePalette.desk)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .tint(SubStorePalette.control)
     .sheet(isPresented: $showsHelpSheet) {
       ProcessChainHelpSheet(content: .process(process))

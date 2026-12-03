@@ -36,6 +36,10 @@ nonisolated enum SubStoreTypography {
   static var section: Font { scaled(13.5, .medium, relativeTo: .footnote) }
   /// 13.5pt `.medium`（`.footnote`）— 小号按钮文字。
   static var buttonSmall: Font { scaled(13.5, .medium, relativeTo: .footnote) }
+  /// 13.5pt `.semibold`（`.callout`）— 紧凑资源卡片主标题。
+  static var cardTitle: Font { scaled(13.5, .semibold, relativeTo: .callout) }
+  /// 12pt `.regular`（`.caption`）— 紧凑资源卡片副文与流量数字。
+  static var cardMeta: Font { scaled(12, .regular, relativeTo: .caption) }
   /// 13pt `.regular`（`.footnote`）— 列表副文、元信息、时间戳。
   static let facts = Font.footnote
   /// 13pt `.regular`（`.footnote`）— 表单分组脚注。

@@ -17,51 +17,49 @@ struct BackendScopeMenu: View {
     Button {
       menu.isOpen.toggle()
     } label: {
-      HStack(spacing: 9) {
+      HStack(spacing: 8) {
         statusIndicator
 
-        VStack(alignment: .leading, spacing: 1) {
-          HStack(spacing: 5) {
-            Text(verbatim: capsuleTitle)
-              .font(SubStoreTypography.scaled(13.5, .semibold, relativeTo: .subheadline))
-              .foregroundStyle(
-                appState.isSwitchingBackend ? SubStorePalette.ink2 : SubStorePalette.ink
-              )
-              .lineLimit(1)
-              .contentTransition(.numericText())
+        Text(verbatim: capsuleTitle)
+          .font(SubStoreTypography.scaled(13, .medium, relativeTo: .subheadline))
+          .foregroundStyle(
+            appState.isSwitchingBackend ? SubStorePalette.ink2 : SubStorePalette.ink
+          )
+          .lineLimit(1)
+          .truncationMode(.tail)
+          .contentTransition(.numericText())
 
-            if appState.hasAvailableUpdate && !appState.isSwitchingBackend {
-              Circle()
-                .fill(SubStorePalette.attentionDot)
-                .frame(width: 6, height: 6)
-            }
-          }
-
-          Text(verbatim: appState.backendEnvironmentSummary)
-            .font(SubStoreTypography.tag)
-            .foregroundStyle(SubStorePalette.ink3)
-            .lineLimit(1)
+        if appState.hasAvailableUpdate && !appState.isSwitchingBackend {
+          Circle()
+            .fill(SubStorePalette.attentionDot)
+            .frame(width: 6, height: 6)
         }
 
         Spacer(minLength: 4)
 
         Image(systemName: "chevron.up.chevron.down")
-          .font(SubStoreTypography.icon(10, .semibold))
+          .font(SubStoreTypography.icon(10, .medium))
           .foregroundStyle(SubStorePalette.ink3)
       }
       .padding(.horizontal, 10)
-      .padding(.vertical, 8)
+      .frame(height: 32)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background {
-        let shape = RoundedRectangle(
-          cornerRadius: SubStoreMetrics.Radius.regularButton, style: .continuous)
-        Color.clear
-          .raised(
-            .card, in: shape,
-            fill: isHovered || menu.isOpen ? SubStorePalette.raised : SubStorePalette.card)
+      .subStoreThemedSurface(
+        in: RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.control, style: .continuous),
+        solidFill: SubStorePalette.solidCard,
+        isMainSheet: false,
+        allowsNativeGlass: true,
+        interactive: true
+      )
+      .overlay {
+        if isHovered || menu.isOpen {
+          RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.control, style: .continuous)
+            .fill(SubStorePalette.hover)
+            .allowsHitTesting(false)
+        }
       }
       .contentShape(
-        RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.regularButton, style: .continuous))
+        RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.control, style: .continuous))
     }
     .buttonStyle(.plain)
     .onHover { hovering in
@@ -136,7 +134,7 @@ private struct BackendScopePopoverContent: View {
       popoverFooter
     }
     .frame(width: 300)
-    .background(SubStorePalette.card)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidCard, cornerRadius: 12)
     .accessibilityIdentifier("多后端切换弹窗")
   }
 

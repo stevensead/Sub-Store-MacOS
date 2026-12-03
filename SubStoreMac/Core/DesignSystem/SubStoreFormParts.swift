@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - 表单密度与容器环境值
 
-/// 分组表单行密度：`.regular`（50pt，标准设置与编辑器）与 `.compact`（46pt，信息密集页）。
+/// 分组表单行密度：`.regular`（42pt，标准设置与编辑器）与 `.compact`（38pt，信息密集页）。
 enum FormDensity: Sendable {
   case regular
   case compact
@@ -13,7 +13,7 @@ enum FormDensity: Sendable {
       : SubStoreMetrics.Size.formCompactRowHeight
   }
 
-  var padding: CGFloat { self == .regular ? 9 : 8 }
+  var padding: CGFloat { self == .regular ? 10 : 8 }
 
   var font: Font {
     self == .regular ? SubStoreTypography.body : SubStoreTypography.compactRow
@@ -28,6 +28,8 @@ extension EnvironmentValues {
 
 extension ContainerValues {
   @Entry var formBare = false
+  @Entry var formBareTop: CGFloat = 0
+  @Entry var formBareBottom: CGFloat = 0
   @Entry var formRowInsets: EdgeInsets?
   @Entry var formRowFill: Color?
   @Entry var formFootnote = false
@@ -87,20 +89,12 @@ extension View {
       .environment(\.formWideIcons, wideIcons)
   }
 
-  /// 裸露在微灰工作台上的独立行（无白卡包裹，自动打断前后卡片圆角，可指定上下留白）。
+  /// 裸露在微灰工作台上的独立行（无白卡包裹，与实体卡片严格对齐左右边界，可指定额外上下留白）。
   func formBareRow(top: CGFloat = 0, bottom: CGFloat = 0) -> some View {
-    frame(maxWidth: .infinity)
-      .listRowBackground(Color.clear)
-      .listRowInsets(
-        EdgeInsets(
-          top: top,
-          leading: SubStoreMetrics.Spacing.formHorizontalMargin,
-          bottom: bottom,
-          trailing: SubStoreMetrics.Spacing.formHorizontalMargin
-        )
-      )
-      .listRowSeparator(.hidden)
+    frame(maxWidth: .infinity, alignment: .leading)
       .containerValue(\.formBare, true)
+      .containerValue(\.formBareTop, top)
+      .containerValue(\.formBareBottom, bottom)
   }
 
   /// 覆盖单行在卡片内的自定义内边距。
@@ -114,9 +108,10 @@ extension View {
   }
 }
 
-// MARK: - DeskFormStyle 与核心切片
+// MARK: - DeskFormStyle 与实体圆角卡片容器
 
-/// Grouped Desk 表单样式：底层保持 SwiftUI 原生 `List`，完整保留 `.swipeActions`、`.onMove` 与导航高亮。
+/// 桌面分组表单样式：基于 `ScrollView` + `VStack` + 真正实体 12pt 圆角卡片，
+/// 彻底消除 `List` 切片导致的分隔线越界、高度截断与右侧对齐偏移。
 struct DeskFormStyle: FormStyle {
   var bottomMargin: CGFloat = 32
 
@@ -130,32 +125,46 @@ private struct DeskFormList<Content: View>: View {
   let bottomMargin: CGFloat
 
   var body: some View {
-    List {
-      Group(sections: content) { sections in
-        ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
-          if section.header.isEmpty {
-            Color.clear
-              .frame(height: index == 0 ? 10 : SubStoreMetrics.Spacing.sectionTop)
-              .formPlainRow(EdgeInsets())
-          } else {
-            FormSectionLabel { section.header }
-          }
-          FormCard(rows: section.content)
-          if !section.footer.isEmpty {
-            FormFootnote { section.footer }
+    ScrollView(.vertical) {
+      VStack(alignment: .leading, spacing: 18) {
+        Group(sections: content) { sections in
+          ForEach(sections) { section in
+            DeskFormSectionView(section: section)
           }
         }
       }
+      .padding(.horizontal, SubStoreMetrics.Spacing.formHorizontalMargin)
+      .padding(.top, 16)
+      .padding(.bottom, max(16, bottomMargin))
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .listStyle(.plain)
     .scrollContentBackground(.hidden)
-    .environment(\.defaultMinListRowHeight, 1)
-    .contentMargins(.bottom, bottomMargin, for: .scrollContent)
     .subStoreScrollEdgeSoftBottom()
   }
 }
 
-/// 分组标题（32pt 水平缩进，13.5pt `.medium`，严禁自动全大写）。
+private struct DeskFormSectionView: View {
+  let section: SectionConfiguration
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if !section.header.isEmpty {
+        FormSectionLabel { section.header }
+          .padding(.bottom, SubStoreMetrics.Spacing.formSectionBottom)
+      }
+
+      DeskFormSectionBody(rows: section.content)
+
+      if !section.footer.isEmpty {
+        FormFootnote { section.footer }
+          .padding(.top, SubStoreMetrics.Spacing.formFootnoteTop)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+/// 分组标题（12.5pt `.medium`，左对齐卡片左边缘，严禁自动全大写）。
 struct FormSectionLabel<Content: View>: View {
   @ViewBuilder var content: Content
 
@@ -163,23 +172,15 @@ struct FormSectionLabel<Content: View>: View {
     HStack(spacing: 6) {
       content
     }
-    .font(SubStoreTypography.section)
+    .font(SubStoreTypography.scaled(12.5, .medium, relativeTo: .footnote))
     .foregroundStyle(SubStorePalette.ink3)
     .textCase(nil)
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityAddTraits(.isHeader)
-    .formPlainRow(
-      EdgeInsets(
-        top: SubStoreMetrics.Spacing.sectionTop,
-        leading: SubStoreMetrics.Spacing.formSectionIndent,
-        bottom: SubStoreMetrics.Spacing.formSectionBottom,
-        trailing: SubStoreMetrics.Spacing.formSectionIndent
-      )
-    )
   }
 }
 
-/// 分组脚注（32pt 水平缩进，13pt `SubStorePalette.ink3`）。
+/// 分组脚注（左对齐卡片左边缘，12.5pt `SubStorePalette.ink3`）。
 struct FormFootnote<Content: View>: View {
   @ViewBuilder var content: Content
 
@@ -191,77 +192,123 @@ struct FormFootnote<Content: View>: View {
     .foregroundStyle(SubStorePalette.ink3)
     .lineSpacing(2)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .formPlainRow(
-      EdgeInsets(
-        top: SubStoreMetrics.Spacing.formFootnoteTop,
-        leading: SubStoreMetrics.Spacing.formSectionIndent,
-        bottom: 0,
-        trailing: SubStoreMetrics.Spacing.formSectionIndent
-      )
-    )
   }
 }
 
-private struct FormCard: View {
+private enum DeskFormSegment {
+  case card([Subview])
+  case bare(Subview)
+  case footnote(Subview)
+
+  var id: AnyHashable {
+    switch self {
+    case .card(let group):
+      return AnyHashable(group.first?.id)
+    case .bare(let row):
+      return AnyHashable(row.id)
+    case .footnote(let row):
+      return AnyHashable(row.id)
+    }
+  }
+}
+
+private struct DeskFormSectionBody: View {
   let rows: SubviewsCollection
   @Environment(\.formDensity) private var density
 
-  var body: some View {
-    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+  private var segments: [DeskFormSegment] {
+    var result: [DeskFormSegment] = []
+    var currentCard: [Subview] = []
+
+    func flushCard() {
+      guard !currentCard.isEmpty else { return }
+      result.append(.card(currentCard))
+      currentCard.removeAll(keepingCapacity: true)
+    }
+
+    for row in rows {
       if row.containerValues.formFootnote {
-        FormFootnote { row }
+        flushCard()
+        result.append(.footnote(row))
       } else if row.containerValues.formBare {
-        row
+        flushCard()
+        result.append(.bare(row))
       } else {
-        let first = index == 0 || Self.breaks(rows[index - 1])
-        let last = index == rows.count - 1 || Self.breaks(rows[index + 1])
-        let pad = density.padding
-        let inner =
+        currentCard.append(row)
+      }
+    }
+    flushCard()
+    return result
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+        switch segment {
+        case .card(let groupRows):
+          DeskFormCardGroup(rows: groupRows, density: density)
+        case .bare(let row):
+          row
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, row.containerValues.formBareTop)
+            .padding(.bottom, row.containerValues.formBareBottom)
+        case .footnote(let row):
+          FormFootnote { row }
+        }
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+/// 真正的实体圆角卡片容器：统一 `12pt .continuous` 圆角 + `0.5pt` 外描边 + 严格内置的 `0.5pt` 行间发丝分割线。
+private struct DeskFormCardGroup: View {
+  let rows: [Subview]
+  let density: FormDensity
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.formGroup, style: .continuous)
+    let horizontalPad = SubStoreMetrics.Spacing.formCardInnerHorizontal
+
+    VStack(spacing: 0) {
+      ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+        if index > 0 {
+          Rectangle()
+            .fill(SubStorePalette.lineSubtle)
+            .frame(height: SubStoreMetrics.Size.hairline)
+            .padding(.horizontal, horizontalPad)
+        }
+
+        let insets =
           row.containerValues.formRowInsets
           ?? EdgeInsets(
-            top: pad,
-            leading: SubStoreMetrics.Spacing.formCardInnerHorizontal,
-            bottom: pad,
-            trailing: SubStoreMetrics.Spacing.formCardInnerHorizontal
+            top: density.padding,
+            leading: horizontalPad,
+            bottom: density.padding,
+            trailing: horizontalPad
           )
-        let margin = SubStoreMetrics.Spacing.formHorizontalMargin
 
         row
           .font(density.font)
           .frame(
             maxWidth: .infinity,
-            minHeight: density.minHeight - 2 * pad,
+            minHeight: max(0, density.minHeight - insets.top - insets.bottom),
             alignment: .leading
           )
-          .listRowInsets(
-            EdgeInsets(
-              top: inner.top,
-              leading: margin + inner.leading,
-              bottom: inner.bottom,
-              trailing: margin + inner.trailing
-            )
-          )
-          .listRowBackground(
-            FormCardSlice(
-              first: first,
-              last: last,
-              fill: row.containerValues.formRowFill
-            )
-            .padding(.horizontal, margin)
-          )
-          .listRowSeparator(first ? .hidden : .visible, edges: .top)
-          .listRowSeparator(last ? .hidden : .visible, edges: .bottom)
-          .listRowSeparatorTint(SubStorePalette.line)
+          .padding(insets)
+          .background(row.containerValues.formRowFill ?? Color.clear)
       }
     }
-  }
-
-  private static func breaks(_ row: Subview) -> Bool {
-    row.containerValues.formBare || row.containerValues.formFootnote
+    .subStoreThemedSurface(
+      in: shape,
+      solidFill: SubStorePalette.solidCard,
+      isMainSheet: false,
+      allowsNativeGlass: true
+    )
   }
 }
 
-/// 表单卡片单行切片：首尾使用 18pt 连续圆角与 0.5pt 发丝环，中间行无缝拼接并保留组内缩进分割线。
+/// 独立非表单列表卡片单行背景（供新建类型弹窗、节点信息面板等独立容器使用）。
 struct FormCardSlice: View {
   let first: Bool
   let last: Bool
@@ -291,14 +338,6 @@ struct FormCardSlice: View {
           .padding(.top, first ? -4 : 0)
           .padding(.bottom, last ? -4 : 0)
       }
-  }
-}
-
-extension View {
-  fileprivate func formPlainRow(_ insets: EdgeInsets) -> some View {
-    listRowInsets(insets)
-      .listRowBackground(Color.clear)
-      .listRowSeparator(.hidden)
   }
 }
 
@@ -537,6 +576,132 @@ struct FormRadioRow<Extra: View>: View {
 extension FormRadioRow where Extra == EmptyView {
   init(title: Text, note: Text? = nil, selected: Bool, action: @escaping () -> Void) {
     self.init(title: title, note: note, selected: selected, action: action) { EmptyView() }
+  }
+}
+
+/// 表单卡片内标准折叠行：替代原生系统折叠容器，避免 macOS `List` 在卡片外侧绘制凸出箭头。
+/// 全宽可点击，右侧展示自定义尾标与旋转 90° 的折叠箭头，严格对齐卡片内边界。
+struct FormDisclosureRow<Trailing: View>: View {
+  let title: Text
+  var note: Text?
+  @Binding var isExpanded: Bool
+  @ViewBuilder var trailing: Trailing
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var isHovered = false
+
+  init(
+    title: Text,
+    note: Text? = nil,
+    isExpanded: Binding<Bool>,
+    @ViewBuilder trailing: () -> Trailing
+  ) {
+    self.title = title
+    self.note = note
+    _isExpanded = isExpanded
+    self.trailing = trailing()
+  }
+
+  init(
+    _ title: String,
+    note: String? = nil,
+    isExpanded: Binding<Bool>,
+    @ViewBuilder trailing: () -> Trailing
+  ) {
+    self.init(
+      title: Text(verbatim: title),
+      note: note.map { Text(verbatim: $0) },
+      isExpanded: isExpanded,
+      trailing: trailing
+    )
+  }
+
+  init(
+    title: String,
+    note: String? = nil,
+    isExpanded: Binding<Bool>,
+    @ViewBuilder trailing: () -> Trailing
+  ) {
+    self.init(
+      title: Text(verbatim: title),
+      note: note.map { Text(verbatim: $0) },
+      isExpanded: isExpanded,
+      trailing: trailing
+    )
+  }
+
+  var body: some View {
+    Button {
+      if reduceMotion {
+        isExpanded.toggle()
+      } else {
+        withAnimation(.easeOut(duration: 0.18)) {
+          isExpanded.toggle()
+        }
+      }
+    } label: {
+      HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 2) {
+          title
+            .font(SubStoreTypography.body.weight(.medium))
+            .foregroundStyle(SubStorePalette.ink)
+            .multilineTextAlignment(.leading)
+          if let note {
+            note
+              .font(SubStoreTypography.facts)
+              .foregroundStyle(SubStorePalette.ink3)
+              .multilineTextAlignment(.leading)
+          }
+        }
+        .layoutPriority(1)
+
+        Spacer(minLength: 8)
+
+        if Trailing.self != EmptyView.self {
+          trailing
+        }
+
+        Image(systemName: "chevron.right")
+          .font(SubStoreTypography.icon(12, .semibold))
+          .foregroundStyle(isHovered ? SubStorePalette.ink2 : SubStorePalette.faint)
+          .rotationEffect(.degrees(isExpanded ? 90 : 0))
+          .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isExpanded)
+          .frame(width: 16, height: 16)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .onHover { hovering in
+      isHovered = hovering
+    }
+    .accessibilityAddTraits(.isButton)
+    .accessibilityValue(isExpanded ? "已展开" : "已折叠")
+  }
+}
+
+extension FormDisclosureRow where Trailing == EmptyView {
+  init(
+    title: Text,
+    note: Text? = nil,
+    isExpanded: Binding<Bool>
+  ) {
+    self.init(title: title, note: note, isExpanded: isExpanded) { EmptyView() }
+  }
+
+  init(
+    _ title: String,
+    note: String? = nil,
+    isExpanded: Binding<Bool>
+  ) {
+    self.init(title, note: note, isExpanded: isExpanded) { EmptyView() }
+  }
+
+  init(
+    title: String,
+    note: String? = nil,
+    isExpanded: Binding<Bool>
+  ) {
+    self.init(title: title, note: note, isExpanded: isExpanded) { EmptyView() }
   }
 }
 

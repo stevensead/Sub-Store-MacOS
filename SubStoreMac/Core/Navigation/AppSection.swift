@@ -50,6 +50,19 @@ enum AppSection: String, CaseIterable, Hashable, Identifiable, Sendable {
     }
   }
 
+  var displayName: String {
+    switch self {
+    case .subscriptions: "订阅"
+    case .files: "文件"
+    case .artifacts: "同步产物"
+    case .shares: "分享"
+    case .archives: "归档"
+    case .logs: "日志"
+    case .ageKeys: "Age 密钥"
+    case .iconLibrary: "图标库"
+    }
+  }
+
   var systemImage: String {
     switch self {
     case .subscriptions: "rectangle.stack"

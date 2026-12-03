@@ -20,20 +20,13 @@ struct AboutView: View {
     Form {
       Section {
         HStack(spacing: 16) {
-          if let brandImage = NSImage(named: NSImage.Name("BrandAppIcon")) {
-            Image(nsImage: brandImage)
-              .resizable()
-              .scaledToFit()
-              .frame(width: 64, height: 64)
-              .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-              .overlay {
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                  .strokeBorder(
-                    SubStorePalette.lineSubtle, lineWidth: SubStoreMetrics.Size.hairline)
-              }
-          } else {
-            SubStoreTile(systemImage: "rectangle.stack.fill", tone: .blue, size: .xlarge)
-          }
+          SubStoreBrandIconView(
+            size: 64,
+            cornerRadius: 15,
+            respectsBrandFollowSetting: true,
+            showsBorder: true,
+            animated: false
+          )
 
           VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {

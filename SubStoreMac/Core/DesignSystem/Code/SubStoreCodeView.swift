@@ -86,6 +86,11 @@ struct SubStoreCodeView: View {
           }
         }
         .background(SubStorePalette.codeBlock)
+        .overlay {
+          Rectangle()
+            .strokeBorder(SubStorePalette.codeBlockRing, lineWidth: SubStoreMetrics.Size.hairline)
+            .allowsHitTesting(false)
+        }
         .onGeometryChange(for: CGFloat.self) { proxy in
           proxy.size.width
         } action: { _, width in
@@ -148,7 +153,7 @@ struct SubStoreCodeView: View {
         Text(verbatim: "\(number)")
           .font(SubStoreTypography.lineNumber)
           .monospacedDigit()
-          .foregroundStyle(isFocused ? SubStorePalette.control : SubStorePalette.ink3)
+          .foregroundStyle(isFocused ? SubStorePalette.control : SubStoreCodeColors.comment)
           .fontWeight(isFocused ? .semibold : .regular)
           .frame(width: lineNumberWidth, alignment: .trailing)
           .accessibilityHidden(true)
@@ -210,7 +215,7 @@ struct SubStoreCodePreviewCard: View {
             .split(separator: "\n", omittingEmptySubsequences: false)
             .prefix(previewLines)
             .map(String.init)
-          VStack(alignment: .leading, spacing: 2) {
+          VStack(alignment: .leading, spacing: 3) {
             ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
               HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(verbatim: "\(index + 1)")
@@ -235,6 +240,8 @@ struct SubStoreCodePreviewCard: View {
           }
           .padding(.horizontal, 10)
           .padding(.vertical, 10)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .fixedSize(horizontal: false, vertical: true)
           .background(SubStorePalette.codeBlock)
         }
 
@@ -251,6 +258,7 @@ struct SubStoreCodePreviewCard: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
+        .fixedSize(horizontal: false, vertical: true)
         .background(SubStorePalette.card)
         .overlay(alignment: .top) {
           Rectangle()

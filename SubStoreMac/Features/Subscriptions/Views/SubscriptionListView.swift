@@ -31,6 +31,7 @@ struct SubscriptionListView: View {
   @Environment(ResourceSyncBus.self) private var syncBus
   @Environment(AppTabStores.self) private var tabStores
   @Environment(\.openURL) private var openURL
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private var store: SubscriptionsStore { tabStores.subscriptions }
   private var isSectionActive: Bool { coordinator.isActive(section: .subscriptions) }
@@ -46,6 +47,7 @@ struct SubscriptionListView: View {
   @State private var pendingCreateEditor: (route: SubscriptionsRoute, source: SubscriptionSource)?
   @State private var pendingImportAfterWizard = false
   @State private var createShareTarget: ShareSourceRoute?
+  @State private var isReordering = false
 
   private var visibleSubscriptions: [Subscription] {
     categoryScope == .collections ? [] : store.filteredSubscriptions
@@ -55,61 +57,74 @@ struct SubscriptionListView: View {
     categoryScope == .subscriptions ? [] : store.filteredCollections
   }
 
-  private var canReorder: Bool {
+  private var canAllowReorder: Bool {
     !store.isFiltering
+  }
+
+  private var isDragReorderActive: Bool {
+    isReordering && canAllowReorder
+  }
+
+  private var supportsShare: Bool {
+    appState.environment?.supportsShare == true
   }
 
   var body: some View {
     @Bindable var bindableStore = store
 
-    Group {
-      switch store.loadState {
-      case .idle, .loading:
-        VStack(spacing: 10) {
-          ProgressView()
-          Text("正在加载订阅与组合…")
-            .font(SubStoreTypography.facts)
-            .foregroundStyle(SubStorePalette.ink2)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(SubStorePalette.app)
-
-      case .failed(let message):
-        ScrollView {
-          VStack(spacing: 16) {
-            EmptyStateCard(
-              systemImage: "exclamationmark.triangle",
-              title: "订阅加载失败",
-              message: "\(message)",
-              tone: .bad,
-              actionTitle: "重试",
-              actionSystemImage: "arrow.clockwise"
-            ) {
-              Task { await store.load(force: true) }
-            }
-            .frame(maxWidth: 460)
-          }
-          .padding(32)
-          .frame(maxWidth: .infinity)
-        }
-        .background(SubStorePalette.app)
-
-      default:
-        workspaceContent
+    VStack(spacing: 0) {
+      MacPageHeaderBar(
+        "订阅",
+        subtitle: "\(store.subscriptions.count) 条单条 · \(store.collections.count) 个组合",
+        searchText: $bindableStore.searchText,
+        searchPrompt: "搜索订阅名称、备注或标签"
+      ) {
+        headerActions
       }
+
+      ZStack {
+        switch store.loadState {
+        case .idle, .loading:
+          MacCardGridSkeleton(
+            cardHeight: SubStoreResourceCardHeight.subscription,
+            cardCount: 9,
+            showsFilterBar: true,
+            showsMetricBand: true,
+            accessibilityLabelText: "正在加载订阅与组合"
+          )
+          .transition(.opacity)
+
+        case .failed(let message):
+          ScrollView {
+            VStack(spacing: 16) {
+              EmptyStateCard(
+                systemImage: "exclamationmark.triangle",
+                title: "订阅加载失败",
+                message: "\(message)",
+                tone: .bad,
+                actionTitle: "重试",
+                actionSystemImage: "arrow.clockwise"
+              ) {
+                Task { await store.load(force: true) }
+              }
+              .frame(maxWidth: 460)
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity)
+          }
+          .background(SubStorePalette.app)
+          .transition(.opacity)
+
+        default:
+          workspaceContent
+            .transition(.opacity)
+        }
+      }
+      .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+      .subStoreContentReveal(value: store.loadState.skeletonVisualStage)
     }
-    .navigationTitle("订阅")
-    .navigationSubtitle(
-      "\(store.subscriptions.count) 条单条 · \(store.collections.count) 个组合"
-    )
-    .searchable(
-      text: $bindableStore.searchText,
-      placement: .toolbar,
-      prompt: "搜索订阅名称、备注或标签"
-    )
-    .toolbar {
-      toolbarItems
-    }
+    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+    .background(SubStorePalette.app)
     .sheet(item: $activeExportItem) { item in
       SubscriptionExportSheet(item: item, store: store)
         .environment(preferences)
@@ -225,90 +240,97 @@ struct SubscriptionListView: View {
       handleNavigationTarget()
     }
     .onAppear(perform: handleNavigationTarget)
+    .onChange(of: canAllowReorder) { _, allowed in
+      if !allowed && isReordering {
+        isReordering = false
+      }
+    }
     .onDisappear {
       previewTask?.cancel()
     }
   }
 
-  // MARK: - 桌面工具栏
+  // MARK: - 顶栏操作区
 
-  @ToolbarContentBuilder
-  private var toolbarItems: some ToolbarContent {
-    ToolbarItemGroup(placement: .primaryAction) {
-      Button {
-        toggleQuotaBackgroundMode()
-      } label: {
-        Label(
-          preferences.quotaDisplayMode == .progressBackground ? "配额环视图" : "流量进度卡片",
-          systemImage: preferences.quotaDisplayMode == .progressBackground
-            ? "circle.dashed" : "rectangle.fill.on.rectangle.fill"
-        )
-      }
-      .help(
-        preferences.quotaDisplayMode == .progressBackground
-          ? "切换为配额环卡片样式"
-          : "切换为流量进度背景卡片样式"
-      )
+  @ViewBuilder
+  private var headerActions: some View {
+    let isProgressBg = preferences.quotaDisplayMode == .progressBackground
 
-      Button {
-        store.refreshAllFlows()
-      } label: {
-        Label("刷新流量", systemImage: "gauge.with.dots.needle.33percent")
-      }
-      .help("批量刷新全部远程订阅流量")
-      .disabled(store.subscriptions.isEmpty)
+    MacHeaderActionButton(
+      title: isProgressBg ? "进度底色" : "进度细条",
+      systemImage: isProgressBg ? "rectangle.split.1x2" : "chart.bar.xaxis",
+      isActive: isProgressBg,
+      help: isProgressBg ? "切换为内嵌进度细条卡片样式" : "切换为流量进度底色卡片样式",
+      accessibilityIdentifierValue: "切换流量进度样式"
+    ) {
+      toggleQuotaBackgroundMode()
+    }
 
-      Button {
-        Task { await store.load(force: true) }
-      } label: {
-        if store.loadState == .refreshing {
-          ProgressView()
-            .controlSize(.small)
-        } else {
-          Label("刷新列表", systemImage: "arrow.clockwise")
-        }
-      }
-      .help("重新加载订阅与组合列表 (⌘R)")
+    MacHeaderActionButton(
+      title: "刷新流量",
+      systemImage: "gauge.with.dots.needle.33percent",
+      help: "批量刷新全部远程订阅流量",
+      accessibilityIdentifierValue: "批量刷新流量"
+    ) {
+      store.refreshAllFlows()
+    }
+    .disabled(store.subscriptions.isEmpty)
 
-      Menu {
-        Button("新建单条远程订阅…", systemImage: "link") {
-          activeEditorSheet = .editor(route: .create(.subscription), initialSource: .remote)
-        }
-        Button("新建单条本地订阅…", systemImage: "doc.plaintext") {
-          activeEditorSheet = .editor(route: .create(.subscription), initialSource: .local)
-        }
-        Button("新建组合订阅…", systemImage: "square.stack.3d.up") {
-          activeEditorSheet = .editor(route: .create(.collection), initialSource: .remote)
-        }
-        Divider()
-        Button("导入 Sub-Store JSON 定义…", systemImage: "square.and.arrow.down") {
-          showsImporter = true
-        }
-        Button("打开新建向导…", systemImage: "plus.rectangle.on.rectangle") {
-          activeEditorSheet = .newTypeWizard
-        }
-        Divider()
-        Button("清理后端缓存", systemImage: "sparkles") {
-          refreshBackendCache()
-        }
-      } label: {
-        Label("新建与导入", systemImage: "plus")
+    MacHeaderActionButton(
+      title: "刷新",
+      systemImage: "arrow.clockwise",
+      isLoading: store.loadState == .refreshing,
+      help: "重新加载订阅与组合列表 (⌘R)",
+      accessibilityIdentifierValue: "刷新订阅列表"
+    ) {
+      Task { await store.load(force: true) }
+    }
+
+    MacHeaderActionMenu(
+      title: "新建",
+      systemImage: "plus",
+      style: .primary,
+      help: "新建或导入订阅 (⌘N)",
+      accessibilityIdentifierValue: "新建订阅菜单"
+    ) {
+      Button("新建单条远程订阅…", systemImage: "link") {
+        activeEditorSheet = .editor(route: .create(.subscription), initialSource: .remote)
       }
-      .help("新建或导入订阅 (⌘N)")
+      Button("新建单条本地订阅…", systemImage: "doc.plaintext") {
+        activeEditorSheet = .editor(route: .create(.subscription), initialSource: .local)
+      }
+      Button("新建组合订阅…", systemImage: "square.stack.3d.up") {
+        activeEditorSheet = .editor(route: .create(.collection), initialSource: .remote)
+      }
+      Divider()
+      Button("导入 Sub-Store JSON 定义…", systemImage: "square.and.arrow.down") {
+        showsImporter = true
+      }
+      Button("打开新建向导…", systemImage: "plus.rectangle.on.rectangle") {
+        activeEditorSheet = .newTypeWizard
+      }
+      Divider()
+      Button("清理后端缓存", systemImage: "sparkles") {
+        refreshBackendCache()
+      }
     }
   }
 
-  // MARK: - 主工作台列表
+  // MARK: - 主工作台卡片网格
 
   private var workspaceContent: some View {
-    VStack(spacing: 0) {
+    let subs = visibleSubscriptions
+    let cols = visibleCollections
+
+    return VStack(spacing: 0) {
       headerFilterBar
 
-      Divider()
-        .overlay(SubStorePalette.line)
+      Rectangle()
+        .fill(SubStorePalette.line)
+        .frame(height: SubStoreMetrics.Size.hairline)
 
-      List {
-        if store.subscriptions.isEmpty && store.collections.isEmpty {
+      if store.subscriptions.isEmpty && store.collections.isEmpty {
+        ScrollView {
           EmptyStateCard(
             systemImage: "rectangle.stack.badge.plus",
             title: "还没有订阅",
@@ -321,9 +343,12 @@ struct SubscriptionListView: View {
           }
           .frame(maxWidth: 480)
           .frame(maxWidth: .infinity)
-          .padding(.top, 36)
-          .plainRow()
-        } else if visibleSubscriptions.isEmpty && visibleCollections.isEmpty {
+          .padding(.top, 44)
+        }
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .background(SubStorePalette.desk)
+      } else if subs.isEmpty && cols.isEmpty {
+        ScrollView {
           EmptyStateCard(
             systemImage: "magnifyingglass",
             title: "没有匹配的订阅",
@@ -337,71 +362,23 @@ struct SubscriptionListView: View {
           }
           .frame(maxWidth: 460)
           .frame(maxWidth: .infinity)
-          .padding(.top, 36)
-          .plainRow()
-        } else {
-          if !visibleSubscriptions.isEmpty {
-            Section {
-              if !preferences.subscriptionsSectionCollapsed || categoryScope == .subscriptions {
-                ForEach(Array(visibleSubscriptions.enumerated()), id: \.element.id) {
-                  index, subscription in
-                  subscriptionRow(subscription, index: index, total: visibleSubscriptions.count)
-                    .plainRow()
-                }
-                .onMove { offsets, destination in
-                  guard canReorder else { return }
-                  Task { await store.moveSubscriptions(from: offsets, to: destination) }
-                }
-              }
-            } header: {
-              collapsibleSectionHeader(
-                title: "单条订阅",
-                count: visibleSubscriptions.count,
-                collapsed: preferences.subscriptionsSectionCollapsed && categoryScope == .all,
-                showsCollapseToggle: categoryScope == .all,
-                topPadding: SubStoreMetrics.Spacing.sectionTopFirst
-              ) {
-                withAnimation(.snappy(duration: 0.2)) {
-                  preferences.subscriptionsSectionCollapsed.toggle()
-                }
-              }
-            }
-          }
-
-          if !visibleCollections.isEmpty {
-            Section {
-              if !preferences.collectionsSectionCollapsed || categoryScope == .collections {
-                ForEach(Array(visibleCollections.enumerated()), id: \.element.id) {
-                  index, collection in
-                  collectionRow(collection, index: index, total: visibleCollections.count)
-                    .plainRow()
-                }
-                .onMove { offsets, destination in
-                  guard canReorder else { return }
-                  Task { await store.moveCollections(from: offsets, to: destination) }
-                }
-              }
-            } header: {
-              collapsibleSectionHeader(
-                title: "组合订阅",
-                count: visibleCollections.count,
-                collapsed: preferences.collectionsSectionCollapsed && categoryScope == .all,
-                showsCollapseToggle: categoryScope == .all,
-                topPadding: visibleSubscriptions.isEmpty
-                  ? SubStoreMetrics.Spacing.sectionTopFirst
-                  : SubStoreMetrics.Spacing.sectionTopSubsequent
-              ) {
-                withAnimation(.snappy(duration: 0.2)) {
-                  preferences.collectionsSectionCollapsed.toggle()
-                }
-              }
-            }
-          }
+          .padding(.top, 44)
         }
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .background(SubStorePalette.desk)
+      } else {
+        MacNativeResourceGridView(
+          sections: makeNativeGridSections(subs: subs, cols: cols),
+          topContentInset: 8,
+          bottomContentInset: SubStoreMetrics.Spacing.tabBottomClearance,
+          callbacks: makeNativeGridCallbacks(subs: subs, cols: cols)
+        )
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .background(SubStorePalette.desk)
       }
-      .plainList(bottomMargin: SubStoreMetrics.Spacing.tabBottomClearance)
     }
-    .background(SubStorePalette.app)
+    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+    .background(SubStorePalette.desk)
   }
 
   private var headerFilterBar: some View {
@@ -426,300 +403,738 @@ struct SubscriptionListView: View {
 
         Spacer(minLength: 8)
 
-        if canReorder && (!store.subscriptions.isEmpty || !store.collections.isEmpty) {
-          Label("支持拖拽排序 · 单击行导出 14 客户端", systemImage: "hand.draw")
-            .font(SubStoreTypography.tag)
-            .foregroundStyle(SubStorePalette.ink3)
-        } else if store.isFiltering {
+        if store.isFiltering {
           Button("清除筛选") {
             store.clearFilters()
           }
           .buttonStyle(.quiet(.small))
+        } else if !store.subscriptions.isEmpty || !store.collections.isEmpty {
+          MacReorderToggleButton(isReordering: $isReordering)
         }
       }
 
-      ScrollView(.horizontal) {
-        HStack(spacing: 7) {
-          SubStoreFilterChip("全部标签", selected: store.listFilter == .all) {
-            store.listFilter = .all
-          }
-          ForEach(store.tags, id: \.self) { tag in
-            SubStoreFilterChip(
-              Text(verbatim: tag),
-              selected: store.listFilter == .tag(tag)
-            ) {
-              store.listFilter = .tag(tag)
+      ScrollViewReader { scrollProxy in
+        ScrollView(.horizontal) {
+          HStack(spacing: 7) {
+            SubStoreFilterChip("全部标签", selected: store.listFilter == .all) {
+              selectFilter(.all, scrollProxy: scrollProxy)
+            }
+            .id(SubscriptionsStore.ListFilter.all)
+
+            ForEach(store.tags, id: \.self) { tag in
+              let filter = SubscriptionsStore.ListFilter.tag(tag)
+              SubStoreFilterChip(
+                Text(verbatim: tag),
+                selected: store.listFilter == filter
+              ) {
+                selectFilter(filter, scrollProxy: scrollProxy)
+              }
+              .id(filter)
+            }
+            if store.hasRemoteSubscriptions && categoryScope != .collections {
+              SubStoreFilterChip("远程订阅", selected: store.listFilter == .remote) {
+                selectFilter(.remote, scrollProxy: scrollProxy)
+              }
+              .id(SubscriptionsStore.ListFilter.remote)
+            }
+            if store.hasLocalSubscriptions && categoryScope != .collections {
+              SubStoreFilterChip("本地订阅", selected: store.listFilter == .local) {
+                selectFilter(.local, scrollProxy: scrollProxy)
+              }
+              .id(SubscriptionsStore.ListFilter.local)
+            }
+            if !store.tags.isEmpty && store.hasUntaggedItems {
+              SubStoreFilterChip("未分组", selected: store.listFilter == .untagged) {
+                selectFilter(.untagged, scrollProxy: scrollProxy)
+              }
+              .id(SubscriptionsStore.ListFilter.untagged)
             }
           }
-          if store.hasRemoteSubscriptions && categoryScope != .collections {
-            SubStoreFilterChip("远程订阅", selected: store.listFilter == .remote) {
-              store.listFilter = .remote
-            }
-          }
-          if store.hasLocalSubscriptions && categoryScope != .collections {
-            SubStoreFilterChip("本地订阅", selected: store.listFilter == .local) {
-              store.listFilter = .local
-            }
-          }
-          if !store.tags.isEmpty && store.hasUntaggedItems {
-            SubStoreFilterChip("未分组", selected: store.listFilter == .untagged) {
-              store.listFilter = .untagged
-            }
-          }
+          .padding(.vertical, 2)
         }
-        .padding(.vertical, 2)
+        .scrollIndicators(.hidden)
       }
-      .scrollIndicators(.hidden)
     }
     .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
     .padding(.vertical, 12)
     .background(SubStorePalette.app)
   }
 
-  private func collapsibleSectionHeader(
-    title: LocalizedStringKey,
-    count: Int,
-    collapsed: Bool,
-    showsCollapseToggle: Bool,
-    topPadding: CGFloat,
-    action: @escaping () -> Void
-  ) -> some View {
-    SubStoreSectionTitle(text: Text(title), count: count, topPadding: topPadding) {
-      if showsCollapseToggle {
-        Button(action: action) {
-          Image(systemName: collapsed ? "chevron.right" : "chevron.down")
-            .font(SubStoreTypography.icon(11, .semibold))
-            .foregroundStyle(SubStorePalette.faint)
-            .frame(width: 24, height: 24)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(collapsed ? "展开分组" : "折叠分组")
-      }
+  private func selectFilter(
+    _ filter: SubscriptionsStore.ListFilter,
+    scrollProxy: ScrollViewProxy
+  ) {
+    store.listFilter = filter
+    withAnimation(reduceMotion ? nil : SubStoreMetrics.Motion.chipEaseOut) {
+      scrollProxy.scrollTo(filter, anchor: .center)
     }
   }
 
-  // MARK: - 单条与组合行构造
+  // MARK: - 原生 NSCollectionView 数据与交互映射
 
-  private func subscriptionRow(_ subscription: Subscription, index: Int, total: Int) -> some View {
+  private static let nativeFlowDateFormatter: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.dateFormat = "yyyy/MM/dd"
+    return formatter
+  }()
+
+  private func makeNativeGridSections(
+    subs: [Subscription],
+    cols: [Collection]
+  ) -> [MacNativeGridSectionModel] {
+    var sections: [MacNativeGridSectionModel] = []
+    let showsQuotaText = preferences.quotaDisplayMode != .hidden
+    let usesProgressBackground = preferences.quotaDisplayMode == .progressBackground
+
+    if !subs.isEmpty {
+      let collapsed = preferences.subscriptionsSectionCollapsed && categoryScope == .all
+      let items: [MacNativeCardModel] =
+        collapsed
+        ? []
+        : subs.map {
+          makeSubscriptionCardModel(
+            $0,
+            showsQuotaText: showsQuotaText,
+            usesProgressBackground: usesProgressBackground
+          )
+        }
+      sections.append(
+        MacNativeGridSectionModel(
+          id: "subscriptions",
+          title: "单条订阅",
+          count: subs.count,
+          isCollapsed: collapsed,
+          showsCollapseToggle: categoryScope == .all,
+          topPadding: SubStoreMetrics.Spacing.sectionTopFirst,
+          canReorderItems: isDragReorderActive,
+          items: items
+        )
+      )
+    }
+
+    if !cols.isEmpty {
+      let collapsed = preferences.collectionsSectionCollapsed && categoryScope == .all
+      let items: [MacNativeCardModel] =
+        collapsed
+        ? []
+        : cols.map {
+          makeCollectionCardModel(
+            $0,
+            showsQuotaText: showsQuotaText,
+            usesProgressBackground: usesProgressBackground
+          )
+        }
+      sections.append(
+        MacNativeGridSectionModel(
+          id: "collections",
+          title: "组合订阅",
+          count: cols.count,
+          isCollapsed: collapsed,
+          showsCollapseToggle: categoryScope == .all,
+          topPadding: subs.isEmpty
+            ? SubStoreMetrics.Spacing.sectionTopFirst
+            : SubStoreMetrics.Spacing.sectionTopSubsequent,
+          canReorderItems: isDragReorderActive,
+          items: items
+        )
+      )
+    }
+    return sections
+  }
+
+  private func makeSubscriptionCardModel(
+    _ subscription: Subscription,
+    showsQuotaText: Bool,
+    usesProgressBackground: Bool
+  ) -> MacNativeCardModel {
     let previewKey = SubscriptionsStore.previewKey(kind: .subscription, name: subscription.name)
     let isPreviewing = store.previewingKey == previewKey
-    let showsRing = preferences.quotaDisplayMode == .ringAndText
-    let showsText = preferences.quotaDisplayMode != .hidden
-    let usesProgressBackground = preferences.quotaDisplayMode == .progressBackground
+    let title = displayTitle(for: subscription)
+    let trimmedRemark = subscription.remark?.trimmingCharacters(in: .whitespacesAndNewlines)
+    let subtitle: String
+    if let trimmedRemark, !trimmedRemark.isEmpty {
+      subtitle = trimmedRemark
+    } else if subscription.source == .local {
+      subtitle = "本地订阅"
+    } else if title != subscription.name {
+      subtitle = subscription.name
+    } else {
+      subtitle = "远程订阅"
+    }
+    let flowKey = subscription.source == .remote ? subscription.name : nil
+    let flowState = flowKey.flatMap { store.flowStates[$0] }
 
-    return SubscriptionRowView(
-      subscription: subscription,
-      flowStates: store.flowStates,
-      isPreviewing: isPreviewing,
-      showsQuotaRing: showsRing,
-      showsQuotaText: showsText,
-      usesProgressBackground: usesProgressBackground,
-      showsCustomIcon: preferences.showResourceIcons,
-      defaultIconColor: preferences.defaultResourceIconColor,
-      defaultIconFit: preferences.defaultResourceIconFit,
-      onExport: { openExportSheet(for: subscription) },
-      onPreview: {
-        preview(
-          kind: .subscription, name: subscription.name,
-          displayTitle: displayTitle(for: subscription))
-      },
-      onCopyLink: { copyDownloadLink(kind: .subscription, name: subscription.name) }
+    return MacNativeCardModel(
+      id: "sub:\(subscription.name)",
+      accessibilityIdentifier: "订阅资源-\(subscription.name)",
+      title: title,
+      subtitle: subtitle,
+      tags: makeNativeTags(subscription.tag ?? []),
+      iconURL: preferences.showResourceIcons ? subscription.icon : nil,
+      isIconColor: subscription.isIconColor ?? preferences.defaultResourceIconColor,
+      iconFit: subscription.iconFit ?? preferences.defaultResourceIconFit,
+      fallbackSystemImage: subscription.source == .remote ? "link" : "doc.plaintext",
+      trailingBadgeText: subscription.source == .remote ? "远程" : "本地",
+      trailingBadgeStyle: .tag,
+      metricBand: makeFlowMetricBand(
+        flowKey: flowKey,
+        flowState: flowState,
+        showsQuotaText: showsQuotaText,
+        usesProgressBackground: usesProgressBackground
+      ),
+      progressBackground: makeProgressBackground(
+        flowState: flowState,
+        usesProgressBackground: usesProgressBackground
+      ),
+      footerButtons: makeSubscriptionFooterButtons(
+        rawName: subscription.name,
+        isPreviewing: isPreviewing
+      ),
+      isReordering: isDragReorderActive,
+      fixedHeight: SubStoreResourceCardHeight.subscription,
+      dragPayload: "sub:\(subscription.name)"
     )
-    .onTapGesture {
-      openExportSheet(for: subscription)
-    }
-    .accessibilityIdentifier("订阅资源-\(subscription.name)")
-    .contextMenu {
-      subscriptionContextMenu(subscription, index: index, total: total)
-    }
-    .onAppear {
-      if subscription.source == .remote {
-        store.requestFlowIfNeeded(for: subscription.name)
-      }
-    }
   }
 
-  private func collectionRow(_ collection: Collection, index: Int, total: Int) -> some View {
+  private func makeCollectionCardModel(
+    _ collection: Collection,
+    showsQuotaText: Bool,
+    usesProgressBackground: Bool
+  ) -> MacNativeCardModel {
     let previewKey = SubscriptionsStore.previewKey(kind: .collection, name: collection.name)
     let isPreviewing = store.previewingKey == previewKey
-    let showsRing = preferences.quotaDisplayMode == .ringAndText
-    let showsText = preferences.quotaDisplayMode != .hidden
-    let usesProgressBackground = preferences.quotaDisplayMode == .progressBackground
+    let title = displayTitle(for: collection)
+    let trimmedRemark = collection.remark?.trimmingCharacters(in: .whitespacesAndNewlines)
+    let subtitle =
+      (trimmedRemark?.isEmpty == false ? trimmedRemark : nil)
+      ?? "\(collection.subscriptions.count) 条关联订阅"
+    let flowKey = collection.firstSubFlow != false ? collection.subscriptions.first : nil
+    let flowState = flowKey.flatMap { store.flowStates[$0] }
 
-    return SubscriptionRowView(
-      collection: collection,
-      flowStates: store.flowStates,
-      isPreviewing: isPreviewing,
-      showsQuotaRing: showsRing,
-      showsQuotaText: showsText,
-      usesProgressBackground: usesProgressBackground,
-      showsCustomIcon: preferences.showResourceIcons,
-      defaultIconColor: preferences.defaultResourceIconColor,
-      defaultIconFit: preferences.defaultResourceIconFit,
-      onExport: { openExportSheet(for: collection) },
-      onPreview: {
-        preview(
-          kind: .collection, name: collection.name, displayTitle: displayTitle(for: collection))
-      },
-      onCopyLink: { copyDownloadLink(kind: .collection, name: collection.name) }
+    return MacNativeCardModel(
+      id: "col:\(collection.name)",
+      accessibilityIdentifier: "组合订阅资源-\(collection.name)",
+      title: title,
+      subtitle: subtitle,
+      tags: makeNativeTags(collection.tag ?? []),
+      iconURL: preferences.showResourceIcons ? collection.icon : nil,
+      isIconColor: collection.isIconColor ?? preferences.defaultResourceIconColor,
+      iconFit: collection.iconFit ?? preferences.defaultResourceIconFit,
+      fallbackSystemImage: "square.stack.3d.up",
+      trailingBadgeText: "组合·\(collection.subscriptions.count)",
+      trailingBadgeStyle: .tag,
+      metricBand: makeFlowMetricBand(
+        flowKey: flowKey,
+        flowState: flowState,
+        showsQuotaText: showsQuotaText,
+        usesProgressBackground: usesProgressBackground
+      ),
+      progressBackground: makeProgressBackground(
+        flowState: flowState,
+        usesProgressBackground: usesProgressBackground
+      ),
+      footerButtons: makeSubscriptionFooterButtons(
+        rawName: collection.name,
+        isPreviewing: isPreviewing
+      ),
+      isReordering: isDragReorderActive,
+      fixedHeight: SubStoreResourceCardHeight.subscription,
+      dragPayload: "col:\(collection.name)"
     )
-    .onTapGesture {
-      openExportSheet(for: collection)
+  }
+
+  private func makeNativeTags(_ rawTags: [String]) -> [MacNativeCardTagModel] {
+    var result = rawTags.prefix(3).map { MacNativeCardTagModel(text: $0) }
+    let overflow = max(0, rawTags.count - 3)
+    if overflow > 0 {
+      result.append(MacNativeCardTagModel(text: "+\(overflow)"))
     }
-    .accessibilityIdentifier("组合订阅资源-\(collection.name)")
-    .contextMenu {
-      collectionContextMenu(collection, index: index, total: total)
-    }
-    .onAppear {
-      if collection.firstSubFlow != false, let first = collection.subscriptions.first {
-        store.requestFlowIfNeeded(for: first)
+    return result
+  }
+
+  private func makeProgressBackground(
+    flowState: FlowState?,
+    usesProgressBackground: Bool
+  ) -> MacNativeCardProgressBackground? {
+    guard usesProgressBackground else { return nil }
+    let remaining: Double? =
+      if case .available(let flow) = flowState {
+        flow.remainingFraction
+      } else {
+        nil
       }
+    return MacNativeCardProgressBackground(remainingFraction: remaining)
+  }
+
+  private func makeFlowMetricBand(
+    flowKey: String?,
+    flowState: FlowState?,
+    showsQuotaText: Bool,
+    usesProgressBackground: Bool
+  ) -> MacNativeCardMetricBand {
+    guard showsQuotaText, flowKey != nil else {
+      return MacNativeCardMetricBand(
+        primaryText: flowKey == nil ? "本地静态订阅 · 点击一键导出" : "已隐藏流量配额显示",
+        primaryTone: .faint,
+        trailingText: nil,
+        progress: nil,
+        progressColorKind: .limitOk,
+        isLoading: false
+      )
+    }
+
+    switch flowState {
+    case .available(let flow):
+      let used = SubStoreByteFormatter.string(
+        fromByteCount: flow.usage.upload + flow.usage.download)
+      let total = SubStoreByteFormatter.string(fromByteCount: flow.total)
+      let summary: String
+      let tone: MacNativeMetricTextTone
+      let barColor: MacNativeProgressColorKind
+      if let fraction = flow.fractionUsed {
+        let percent = Int((fraction * 100).rounded())
+        summary = "\(used) / \(total) · \(percent)%"
+        switch QuotaLevel.level(forFraction: fraction) {
+        case .ok:
+          tone = .normal
+          barColor = .limitOk
+        case .warn:
+          tone = .warn
+          barColor = .limitWarn
+        case .bad:
+          tone = .bad
+          barColor = .limitBad
+        }
+      } else {
+        summary = "\(used) / \(total)"
+        tone = .normal
+        barColor = .limitOk
+      }
+      let expiry: String?
+      if let date = flow.expiresDate {
+        expiry = Self.nativeFlowDateFormatter.string(from: date)
+      } else if let days = flow.remainingDays {
+        expiry = "剩 \(days) 天"
+      } else {
+        expiry = nil
+      }
+      return MacNativeCardMetricBand(
+        primaryText: summary,
+        primaryTone: tone,
+        trailingText: expiry,
+        progress: usesProgressBackground ? nil : flow.fractionUsed,
+        progressColorKind: barColor,
+        isLoading: false
+      )
+
+    case .loading:
+      return MacNativeCardMetricBand(
+        primaryText: "正在获取流量…",
+        primaryTone: .faint,
+        trailingText: nil,
+        progress: nil,
+        progressColorKind: .limitOk,
+        isLoading: true
+      )
+
+    case .failed where usesProgressBackground:
+      return MacNativeCardMetricBand(
+        primaryText: "流量信息获取失败",
+        primaryTone: .warn,
+        trailingText: nil,
+        progress: nil,
+        progressColorKind: .limitWarn,
+        isLoading: false
+      )
+
+    case .failed, .unavailable, nil:
+      return MacNativeCardMetricBand(
+        primaryText: "暂无远程流量配额信息",
+        primaryTone: .faint,
+        trailingText: nil,
+        progress: nil,
+        progressColorKind: .limitOk,
+        isLoading: false
+      )
     }
   }
 
-  // MARK: - 右键菜单
+  private func makeSubscriptionFooterButtons(
+    rawName: String,
+    isPreviewing: Bool
+  ) -> [MacNativeCardFooterButtonModel] {
+    [
+      MacNativeCardFooterButtonModel(
+        id: "edit",
+        title: "编辑",
+        systemImage: "pencil",
+        isPrimary: true,
+        helpText: "编辑订阅配置",
+        accessibilityIdentifier: "编辑订阅-\(rawName)"
+      ),
+      MacNativeCardFooterButtonModel(
+        id: "export",
+        title: "导出",
+        systemImage: "square.and.arrow.up",
+        helpText: "导出 14 客户端链接",
+        accessibilityIdentifier: "导出订阅-\(rawName)"
+      ),
+      MacNativeCardFooterButtonModel(
+        id: "preview",
+        title: "预览",
+        systemImage: "eye",
+        isBusy: isPreviewing,
+        isEnabled: !isPreviewing,
+        helpText: "节点对比预览",
+        accessibilityIdentifier: "预览订阅-\(rawName)"
+      ),
+      supportsShare
+        ? MacNativeCardFooterButtonModel(
+          id: "share",
+          title: "分享",
+          systemImage: "paperplane",
+          helpText: "创建公开分享链接",
+          accessibilityIdentifier: "分享订阅-\(rawName)",
+          expandedOnly: true
+        )
+        : MacNativeCardFooterButtonModel(
+          id: "clone",
+          title: "克隆",
+          systemImage: "plus.square.on.square",
+          helpText: "克隆当前配置",
+          accessibilityIdentifier: "克隆订阅-\(rawName)",
+          expandedOnly: true
+        ),
+      MacNativeCardFooterButtonModel(
+        id: "copy",
+        title: "复制",
+        systemImage: "doc.on.doc",
+        helpText: "复制通用订阅链接",
+        accessibilityIdentifier: "复制订阅链接-\(rawName)",
+        alignsTrailing: true
+      ),
+    ]
+  }
 
-  @ViewBuilder
-  private func subscriptionContextMenu(_ subscription: Subscription, index: Int, total: Int)
-    -> some View
-  {
-    let homepageURL = homepageURL(for: subscription.name)
+  private func makeNativeGridCallbacks(
+    subs: [Subscription],
+    cols: [Collection]
+  ) -> MacNativeResourceGridCallbacks {
+    let subMap = Dictionary(uniqueKeysWithValues: subs.map { ("sub:\($0.name)", $0) })
+    let colMap = Dictionary(uniqueKeysWithValues: cols.map { ("col:\($0.name)", $0) })
 
-    Button("导出 14 客户端链接…", systemImage: "square.and.arrow.up.on.square") {
+    return MacNativeResourceGridCallbacks(
+      onPrimaryTap: { itemID in
+        if let sub = subMap[itemID] {
+          openExportSheet(for: sub)
+        } else if let col = colMap[itemID] {
+          openExportSheet(for: col)
+        }
+      },
+      onFooterButtonTap: { itemID, buttonID in
+        if let sub = subMap[itemID] {
+          handleSubscriptionFooterAction(buttonID, subscription: sub)
+        } else if let col = colMap[itemID] {
+          handleCollectionFooterAction(buttonID, collection: col)
+        }
+      },
+      onToggleSectionCollapse: { sectionID in
+        if sectionID == "subscriptions" {
+          preferences.subscriptionsSectionCollapsed.toggle()
+        } else if sectionID == "collections" {
+          preferences.collectionsSectionCollapsed.toggle()
+        }
+      },
+      onContextMenu: { itemID in
+        if let sub = subMap[itemID] {
+          return makeNativeSubscriptionMenu(sub)
+        }
+        if let col = colMap[itemID] {
+          return makeNativeCollectionMenu(col)
+        }
+        return nil
+      },
+      onItemAppear: { itemID in
+        if let sub = subMap[itemID], sub.source == .remote {
+          store.requestFlowIfNeeded(for: sub.name)
+        } else if let col = colMap[itemID], col.firstSubFlow != false,
+          let first = col.subscriptions.first
+        {
+          store.requestFlowIfNeeded(for: first)
+        }
+      },
+      onMoveItem: { sectionID, fromIndex, toIndex in
+        if sectionID == "subscriptions" {
+          Task {
+            await store.moveSubscriptions(from: IndexSet(integer: fromIndex), to: toIndex)
+          }
+        } else if sectionID == "collections" {
+          Task {
+            await store.moveCollections(from: IndexSet(integer: fromIndex), to: toIndex)
+          }
+        }
+      }
+    )
+  }
+
+  private func handleSubscriptionFooterAction(_ buttonID: String, subscription: Subscription) {
+    switch buttonID {
+    case "export":
       openExportSheet(for: subscription)
-    }
-    Button("复制通用订阅链接", systemImage: "doc.on.doc") {
-      copyDownloadLink(kind: .subscription, name: subscription.name)
-    }
-    Button("节点对比预览…", systemImage: "eye") {
+    case "edit":
+      activeEditorSheet = .editor(
+        route: .editSubscription(subscription.name),
+        initialSource: subscription.source
+      )
+    case "preview":
       preview(
         kind: .subscription,
         name: subscription.name,
         displayTitle: displayTitle(for: subscription)
       )
-    }
-    Divider()
-    Button("编辑订阅配置…", systemImage: "pencil") {
-      activeEditorSheet = .editor(
-        route: .editSubscription(subscription.name),
-        initialSource: subscription.source
-      )
-    }
-    Button("创建公开分享…", systemImage: "paperplane") {
+    case "share":
       createShareTarget = ShareSourceRoute(type: .subscription, name: subscription.name)
-    }
-    Button("克隆配置", systemImage: "plus.square.on.square") {
+    case "clone":
       Task {
         if await store.cloneSubscription(subscription) != nil {
           syncBus.notifySubscriptionsChanged(source: .subscriptions)
         }
       }
-    }
-    if subscription.source == .remote {
-      Button("刷新单条流量", systemImage: "arrow.clockwise") {
-        Task { await store.refreshFlow(name: subscription.name) }
-      }
-    }
-    if let homepageURL {
-      Button("打开官网", systemImage: "safari") {
-        openURL(homepageURL)
-      }
-    }
-    if canReorder && total > 1 {
-      Divider()
-      if index > 0 {
-        Button("置顶", systemImage: "arrow.up.to.line") {
-          Task { await store.moveSubscriptions(from: IndexSet(integer: index), to: 0) }
-        }
-        Button("上移一位", systemImage: "arrow.up") {
-          Task { await store.moveSubscriptions(from: IndexSet(integer: index), to: index - 1) }
-        }
-      }
-      if index < total - 1 {
-        Button("下移一位", systemImage: "arrow.down") {
-          Task { await store.moveSubscriptions(from: IndexSet(integer: index), to: index + 2) }
-        }
-      }
-    }
-    Divider()
-    Button("保存原始 JSON 定义…", systemImage: "curlybraces") {
-      saveDefinitionJSON(kind: .subscription, name: subscription.name)
-    }
-    Button("归档 / 删除…", systemImage: "trash", role: .destructive) {
-      pendingDeletion = PendingDeletion(subscription: subscription)
+    case "copy":
+      copyDownloadLink(kind: .subscription, name: subscription.name)
+    default:
+      break
     }
   }
 
-  @ViewBuilder
-  private func collectionContextMenu(_ collection: Collection, index: Int, total: Int) -> some View
-  {
-    let flowName = collection.firstSubFlow != false ? collection.subscriptions.first : nil
-    let homepageURL = flowName.flatMap { homepageURL(for: $0) }
-
-    Button("导出 14 客户端链接…", systemImage: "square.and.arrow.up.on.square") {
+  private func handleCollectionFooterAction(_ buttonID: String, collection: Collection) {
+    switch buttonID {
+    case "export":
       openExportSheet(for: collection)
-    }
-    Button("复制通用订阅链接", systemImage: "doc.on.doc") {
-      copyDownloadLink(kind: .collection, name: collection.name)
-    }
-    Button("节点对比预览…", systemImage: "eye") {
+    case "edit":
+      activeEditorSheet = .editor(
+        route: .editCollection(collection.name),
+        initialSource: .remote
+      )
+    case "preview":
       preview(
         kind: .collection,
         name: collection.name,
         displayTitle: displayTitle(for: collection)
       )
-    }
-    Divider()
-    Button("编辑组合配置…", systemImage: "pencil") {
-      activeEditorSheet = .editor(
-        route: .editCollection(collection.name),
-        initialSource: .remote
-      )
-    }
-    Button("创建公开分享…", systemImage: "paperplane") {
+    case "share":
       createShareTarget = ShareSourceRoute(type: .collection, name: collection.name)
-    }
-    Button("克隆配置", systemImage: "plus.square.on.square") {
+    case "clone":
       Task {
         if await store.cloneCollection(collection) != nil {
           syncBus.notifySubscriptionsChanged(source: .subscriptions)
         }
       }
+    case "copy":
+      copyDownloadLink(kind: .collection, name: collection.name)
+    default:
+      break
     }
-    if let flowName {
-      Button("刷新首个来源流量", systemImage: "arrow.clockwise") {
-        Task { await store.refreshFlow(name: flowName) }
+  }
+
+  private func makeNativeSubscriptionMenu(_ subscription: Subscription) -> NSMenu {
+    let menu = NSMenu()
+    let homepageURL = homepageURL(for: subscription.name)
+    let index = store.subscriptions.firstIndex(where: { $0.id == subscription.id })
+    let total = store.subscriptions.count
+
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "导出 14 客户端链接…", systemImage: "square.and.arrow.up.on.square")
+      {
+        openExportSheet(for: subscription)
       }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "复制通用订阅链接", systemImage: "doc.on.doc") {
+        copyDownloadLink(kind: .subscription, name: subscription.name)
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "节点对比预览…", systemImage: "eye") {
+        preview(
+          kind: .subscription,
+          name: subscription.name,
+          displayTitle: displayTitle(for: subscription)
+        )
+      }
+    )
+    menu.addItem(.separator())
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "编辑订阅配置…", systemImage: "pencil") {
+        activeEditorSheet = .editor(
+          route: .editSubscription(subscription.name),
+          initialSource: subscription.source
+        )
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "创建公开分享…", systemImage: "paperplane") {
+        createShareTarget = ShareSourceRoute(type: .subscription, name: subscription.name)
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "克隆配置", systemImage: "plus.square.on.square") {
+        Task {
+          if await store.cloneSubscription(subscription) != nil {
+            syncBus.notifySubscriptionsChanged(source: .subscriptions)
+          }
+        }
+      }
+    )
+    if subscription.source == .remote {
+      menu.addItem(
+        MacNativeClosureMenuItem(title: "刷新单条流量", systemImage: "arrow.clockwise") {
+          Task { await store.refreshFlow(name: subscription.name) }
+        }
+      )
     }
     if let homepageURL {
-      Button("打开官网", systemImage: "safari") {
-        openURL(homepageURL)
-      }
+      menu.addItem(
+        MacNativeClosureMenuItem(title: "打开官网", systemImage: "safari") {
+          openURL(homepageURL)
+        }
+      )
     }
-    if canReorder && total > 1 {
-      Divider()
+    if canAllowReorder, let index, total > 1 {
+      menu.addItem(.separator())
       if index > 0 {
-        Button("置顶", systemImage: "arrow.up.to.line") {
-          Task { await store.moveCollections(from: IndexSet(integer: index), to: 0) }
-        }
-        Button("上移一位", systemImage: "arrow.up") {
-          Task { await store.moveCollections(from: IndexSet(integer: index), to: index - 1) }
-        }
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "置顶", systemImage: "arrow.up.to.line") {
+            Task { await store.moveSubscriptions(from: IndexSet(integer: index), to: 0) }
+          }
+        )
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "上移一位", systemImage: "arrow.up") {
+            Task { await store.moveSubscriptions(from: IndexSet(integer: index), to: index - 1) }
+          }
+        )
       }
       if index < total - 1 {
-        Button("下移一位", systemImage: "arrow.down") {
-          Task { await store.moveCollections(from: IndexSet(integer: index), to: index + 2) }
-        }
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "下移一位", systemImage: "arrow.down") {
+            Task { await store.moveSubscriptions(from: IndexSet(integer: index), to: index + 2) }
+          }
+        )
       }
     }
-    Divider()
-    Button("保存原始 JSON 定义…", systemImage: "curlybraces") {
-      saveDefinitionJSON(kind: .collection, name: collection.name)
+    menu.addItem(.separator())
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "保存原始 JSON 定义…", systemImage: "curlybraces") {
+        saveDefinitionJSON(kind: .subscription, name: subscription.name)
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "归档 / 删除…", systemImage: "trash", isDestructive: true) {
+        pendingDeletion = PendingDeletion(subscription: subscription)
+      }
+    )
+    return menu
+  }
+
+  private func makeNativeCollectionMenu(_ collection: Collection) -> NSMenu {
+    let menu = NSMenu()
+    let flowName = collection.firstSubFlow != false ? collection.subscriptions.first : nil
+    let homepageURL = flowName.flatMap { homepageURL(for: $0) }
+    let index = store.collections.firstIndex(where: { $0.id == collection.id })
+    let total = store.collections.count
+
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "导出 14 客户端链接…", systemImage: "square.and.arrow.up.on.square")
+      {
+        openExportSheet(for: collection)
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "复制通用订阅链接", systemImage: "doc.on.doc") {
+        copyDownloadLink(kind: .collection, name: collection.name)
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "节点对比预览…", systemImage: "eye") {
+        preview(
+          kind: .collection,
+          name: collection.name,
+          displayTitle: displayTitle(for: collection)
+        )
+      }
+    )
+    menu.addItem(.separator())
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "编辑组合配置…", systemImage: "pencil") {
+        activeEditorSheet = .editor(
+          route: .editCollection(collection.name),
+          initialSource: .remote
+        )
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "创建公开分享…", systemImage: "paperplane") {
+        createShareTarget = ShareSourceRoute(type: .collection, name: collection.name)
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "克隆配置", systemImage: "plus.square.on.square") {
+        Task {
+          if await store.cloneCollection(collection) != nil {
+            syncBus.notifySubscriptionsChanged(source: .subscriptions)
+          }
+        }
+      }
+    )
+    if let flowName {
+      menu.addItem(
+        MacNativeClosureMenuItem(title: "刷新首个来源流量", systemImage: "arrow.clockwise") {
+          Task { await store.refreshFlow(name: flowName) }
+        }
+      )
     }
-    Button("归档 / 删除…", systemImage: "trash", role: .destructive) {
-      pendingDeletion = PendingDeletion(collection: collection)
+    if let homepageURL {
+      menu.addItem(
+        MacNativeClosureMenuItem(title: "打开官网", systemImage: "safari") {
+          openURL(homepageURL)
+        }
+      )
     }
+    if canAllowReorder, let index, total > 1 {
+      menu.addItem(.separator())
+      if index > 0 {
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "置顶", systemImage: "arrow.up.to.line") {
+            Task { await store.moveCollections(from: IndexSet(integer: index), to: 0) }
+          }
+        )
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "上移一位", systemImage: "arrow.up") {
+            Task { await store.moveCollections(from: IndexSet(integer: index), to: index - 1) }
+          }
+        )
+      }
+      if index < total - 1 {
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "下移一位", systemImage: "arrow.down") {
+            Task { await store.moveCollections(from: IndexSet(integer: index), to: index + 2) }
+          }
+        )
+      }
+    }
+    menu.addItem(.separator())
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "保存原始 JSON 定义…", systemImage: "curlybraces") {
+        saveDefinitionJSON(kind: .collection, name: collection.name)
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "归档 / 删除…", systemImage: "trash", isDestructive: true) {
+        pendingDeletion = PendingDeletion(collection: collection)
+      }
+    )
+    return menu
   }
 
   // MARK: - 业务动作
@@ -952,7 +1367,7 @@ struct SubscriptionListView: View {
     case .refresh:
       coordinator.consumeCommand(command.id)
       Task { await store.load(force: true) }
-    case .manageBackends:
+    case .manageBackends, .toggleSidebar:
       break
     }
   }

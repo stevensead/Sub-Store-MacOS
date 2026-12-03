@@ -95,12 +95,13 @@ nonisolated enum ProcessChainJSONSync {
   }
 }
 
-// MARK: - 14 类可视化节点处理器管线编辑器
+// MARK: - 14 类宽屏内联节点处理器管线编辑器
 
-/// 桌面级节点操作管线编辑器：
-/// - 支持「可视化操作链 / JSON 原文」双模式无缝双向同步（JSON 模式直接嵌入 AppKit `SubStoreCodeEditorView`）；
-/// - 支持 14 类全目录新增、启用/禁用开关、拖拽重排 + 快捷上下移、单步复制、删除确认、剪贴板导入/导出；
-/// - 支持整链与单步（「预览至此步」）即时效果预览。
+/// 桌面级宽屏内联节点操作管线编辑器：
+/// - 全部 14 类处理器与脚本处理器默认全部展开平铺（`collapsedProcessIDs` 默认为空），无需二次弹窗即可直接编辑；
+/// - 支持整链「可视化管线 ↔ JSON 原文」与单步「表单 ↔ JSON」双向无损同步，未知扩展字段零丢失；
+/// - 顶栏提供「全部收起 / 全部展开」、添加操作、整链预览、剪贴板导入/导出与帮助说明；
+/// - 支持拖拽换位、上下移、复制、删除确认、长脚本按需放大弹窗编辑与新增卡片自动滚动定位。
 struct ProcessChainEditor: View {
   enum ViewMode: String, CaseIterable, Identifiable {
     case visual
@@ -114,23 +115,211 @@ struct ProcessChainEditor: View {
   @Binding var previewExcludedProcessIDs: Set<String>
   var allowedTypes: Set<String>?
   var context: ProcessEditorContext = .subscription
-  /// 可选回调：点击单步「预览至此步」或顶部「预览当前链路」时触发，参数为要排除的处理器 ID 集合。
+  /// 新增处理器后的滚动定位回调（传入新卡片的 `id`）。
+  var onDidAddProcess: ((String) -> Void)?
+  /// 可选回调：点击单步「预览至此步」或顶部「预览链路」时触发，参数为要排除的处理器 ID 集合。
   var onPreviewChain: ((Set<String>) -> Void)?
 
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var viewMode: ViewMode = .visual
   @State private var rawJSONText = "[]"
   @State private var rawJSONLanguage: SubStoreCodeLanguage = .json
   @State private var jsonSyncError: String?
+  /// 默认为空集合，所有步骤默认全部展开平铺。
+  @State private var collapsedProcessIDs: Set<String> = []
+  @State private var draggedProcessID: String?
+  @State private var dropTargetProcessID: String?
   @State private var showsCatalog = false
-  @State private var editingProcess: ProcessPresentation?
-  @State private var editingScript: ProcessPresentation?
+  @State private var expandedScriptProcess: ProcessPresentation?
   @State private var helpContent: ProcessChainHelpContent?
   @State private var pendingDeletion: ProcessPresentation?
   @State private var importError: String?
 
+  private var allProcessIDs: Set<String> {
+    Set(processes.enumerated().map { processKey(for: $0.element, index: $0.offset) })
+  }
+
+  private var areAllCollapsed: Bool {
+    !processes.isEmpty && allProcessIDs.isSubset(of: collapsedProcessIDs)
+  }
+
   var body: some View {
-    Section {
-      HStack(spacing: 10) {
+    VStack(alignment: .leading, spacing: 12) {
+      toolbarHeader
+
+      if let jsonSyncError {
+        SubStoreBanner(tone: .bad, systemImage: "exclamationmark.triangle.fill") {
+          Text(verbatim: jsonSyncError)
+        }
+      }
+
+      if viewMode == .json {
+        chainJSONEditorCard
+      } else if processes.isEmpty {
+        EmptyStateCard(
+          systemImage: "point.3.connected.trianglepath.dotted",
+          title: "还没有节点操作",
+          message: "从 14 类内置处理器中选择过滤、排序、重命名、去重或脚本操作，按顺序编排并在卡片内直接编辑参数。",
+          tone: .blue,
+          actionTitle: "浏览 14 类操作目录",
+          actionSystemImage: "plus"
+        ) {
+          showsCatalog = true
+        }
+      } else {
+        VStack(spacing: 12) {
+          ForEach(Array(processes.enumerated()), id: \.element.id) { index, process in
+            let cardKey = processKey(for: process, index: index)
+            let processBinding = ProcessChainBinding.makeProcessBinding(
+              for: process,
+              fallbackIndex: index,
+              processes: $processes
+            )
+            InlineProcessCard(
+              process: processBinding,
+              index: index,
+              totalCount: processes.count,
+              context: context,
+              isCollapsed: collapsedProcessIDs.contains(cardKey),
+              isDropTarget: dropTargetProcessID == cardKey && draggedProcessID != cardKey,
+              participatesInPreview: isParticipatingInPreview(process),
+              canPreview: ProcessPreviewContract.canPreview(process),
+              hasPreviewAction: onPreviewChain != nil,
+              onToggleCollapse: {
+                toggleCollapse(for: cardKey)
+              },
+              onTogglePreviewParticipation: {
+                togglePreviewParticipation(for: process)
+              },
+              onPreviewThroughStep: {
+                let excluded = ProcessChainJSONSync.excludedIDsForStepPreview(
+                  processes: processes,
+                  throughIndex: index
+                )
+                onPreviewChain?(excluded)
+              },
+              onMoveUp: {
+                moveProcess(at: index, offset: -1)
+              },
+              onMoveDown: {
+                moveProcess(at: index, offset: 1)
+              },
+              onDuplicate: {
+                duplicateProcess(process, after: index)
+              },
+              onCopyJSON: {
+                copy(process)
+              },
+              onRequestDelete: {
+                pendingDeletion = ProcessPresentation(process: process)
+              },
+              onOpenExpandedScriptEditor: ScriptProcessContract.supports(process.type)
+                ? {
+                  expandedScriptProcess = ProcessPresentation(process: processBinding.wrappedValue)
+                }
+                : nil
+            )
+            .id(cardKey)
+            .draggable(cardKey) {
+              dragPreviewPill(for: process, index: index)
+                .onAppear {
+                  draggedProcessID = cardKey
+                }
+            }
+            .dropDestination(for: String.self) { droppedItems, _ in
+              defer {
+                draggedProcessID = nil
+                dropTargetProcessID = nil
+              }
+              guard let sourceID = droppedItems.first else { return false }
+              return reorderProcess(fromID: sourceID, toID: cardKey)
+            } isTargeted: { targeted in
+              if targeted {
+                dropTargetProcessID = cardKey
+              } else if dropTargetProcessID == cardKey {
+                dropTargetProcessID = nil
+              }
+            }
+          }
+        }
+      }
+
+      Text("所有步骤默认展开平铺，修改实时生效；支持卡片拖拽调整顺序、单步「表单 / JSON」切换及整链 JSON 原文双向无损同步。")
+        .font(SubStoreTypography.footnote)
+        .foregroundStyle(SubStorePalette.ink3)
+        .padding(.horizontal, 6)
+    }
+    .sheet(isPresented: $showsCatalog) {
+      ProcessCatalogSheet(allowedTypes: allowedTypes) { definition in
+        let created = definition.makeProcess()
+        processes.append(created)
+        showsCatalog = false
+        if let createdID = created.id {
+          collapsedProcessIDs.remove(createdID)
+          onDidAddProcess?(createdID)
+        }
+      }
+    }
+    .sheet(item: $expandedScriptProcess) { presentation in
+      ScriptProcessEditor(process: presentation.process, context: context) { updated in
+        guard let index = processes.firstIndex(where: { $0.id == updated.id }) else { return }
+        processes[index] = updated
+      }
+    }
+    .sheet(item: $helpContent) { content in
+      ProcessChainHelpSheet(content: content)
+    }
+    .sheet(item: $pendingDeletion) { presentation in
+      let definition = ProcessDefinition.definition(for: presentation.process.type)
+      SubStoreConfirmSheet.destructive(
+        title: "删除操作",
+        subject: SubStoreConfirmSheet.Subject(
+          icon: definition?.systemImage ?? "puzzlepiece.extension",
+          name: displayName(presentation),
+          meta: ProcessSummaryFormatter.summarize(presentation.process)
+        ),
+        reason: "删除后无法恢复；如果只是暂时停用，可以关闭卡片右上角开关。",
+        confirmTitle: "删除操作"
+      ) {
+        deleteProcess(presentation.process)
+      }
+    }
+    .alert(
+      "无法导入操作链",
+      isPresented: Binding(
+        get: { importError != nil },
+        set: { if !$0 { importError = nil } }
+      )
+    ) {
+      Button("确定") {}
+    } message: {
+      Text(importError ?? "")
+    }
+  }
+
+  // MARK: - 操作链顶栏
+
+  private var toolbarHeader: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      HStack(spacing: 8) {
+        Image(systemName: "point.3.connected.trianglepath.dotted")
+          .font(SubStoreTypography.icon(13, .semibold))
+          .foregroundStyle(SubStorePalette.control)
+
+        Text("节点操作链")
+          .font(SubStoreTypography.section)
+          .foregroundStyle(SubStorePalette.ink2)
+
+        StatusPill(
+          Text(verbatim: "\(processes.count) 步"),
+          tone: processes.isEmpty ? .neutral : .blue
+        )
+
+        Spacer(minLength: 8)
+      }
+      .padding(.horizontal, 6)
+
+      HStack(spacing: 8) {
         SubStoreSegmented(
           selection: Binding(
             get: { viewMode },
@@ -143,6 +332,20 @@ struct ProcessChainEditor: View {
         }
         .frame(width: 210)
         .accessibilityIdentifier("操作链视图模式分段")
+
+        if viewMode == .visual, !processes.isEmpty {
+          Button {
+            toggleAllCollapsed()
+          } label: {
+            Label(
+              areAllCollapsed ? "全部展开" : "全部收起",
+              systemImage: areAllCollapsed
+                ? "rectangle.expand.vertical" : "rectangle.compress.vertical"
+            )
+          }
+          .buttonStyle(.secondary(.small))
+          .accessibilityIdentifier("全部收起展开操作链")
+        }
 
         Spacer(minLength: 8)
 
@@ -206,313 +409,64 @@ struct ProcessChainEditor: View {
         .accessibilityLabel("节点操作帮助")
         .accessibilityIdentifier("节点操作帮助")
       }
-      .padding(.vertical, 2)
-
-      if let jsonSyncError {
-        SubStoreBanner(tone: .bad, systemImage: "exclamationmark.triangle.fill") {
-          Text(verbatim: jsonSyncError)
-        }
-        .formBareRow(top: 6, bottom: 6)
-      }
-
-      if viewMode == .json {
-        VStack(alignment: .leading, spacing: 8) {
-          SubStoreCodeEditorView(
-            title: "操作链 JSON",
-            text: $rawJSONText,
-            language: $rawJSONLanguage,
-            embedded: true,
-            allowsLanguageSwitching: false,
-            allowsFileImport: false,
-            allowsFormatting: true,
-            editorAccessibilityIdentifier: "操作链JSON编辑器"
-          )
-          .frame(minHeight: 320, idealHeight: 380)
-          .clipShape(
-            RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.option, style: .continuous)
-          )
-          .overlay {
-            RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.option, style: .continuous)
-              .strokeBorder(SubStorePalette.line, lineWidth: SubStoreMetrics.Size.hairline)
-          }
-        }
-        .padding(.vertical, 4)
-      } else if processes.isEmpty {
-        EmptyStateCard(
-          systemImage: "point.3.connected.trianglepath.dotted",
-          title: "还没有节点操作",
-          message: "从 14 类内置处理器中选择过滤、排序、重命名、去重或脚本操作，按顺序编排节点处理管线。",
-          tone: .blue,
-          actionTitle: "浏览 14 类操作目录",
-          actionSystemImage: "plus"
-        ) {
-          showsCatalog = true
-        }
-        .formBareRow(top: 8, bottom: 4)
-      } else {
-        ForEach(Array(processes.enumerated()), id: \.element.id) { index, process in
-          processCardRow(process, index: index)
-        }
-        .onMove { offsets, destination in
-          processes.move(fromOffsets: offsets, toOffset: destination)
-        }
-      }
-    } header: {
-      FormCountedHeader(title: Text("节点操作链"), count: processes.count)
-    } footer: {
-      Text("支持拖拽调整顺序；单击步骤编辑配置，可随时切换至 JSON 原文批量编辑并双向无损同步。")
+      .padding(.horizontal, 14)
+      .padding(.vertical, 10)
+      .raised(
+        .card,
+        in: RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.resourceCard, style: .continuous)
+      )
     }
-
-    Color.clear
-      .frame(height: 0)
-      .listRowBackground(Color.clear)
-      .listRowSeparator(.hidden)
-      .listRowInsets(EdgeInsets())
-      .sheet(isPresented: $showsCatalog) {
-        ProcessCatalogSheet(allowedTypes: allowedTypes) { definition in
-          let created = definition.makeProcess()
-          processes.append(created)
-          showsCatalog = false
-          openEditor(for: created)
-        }
-      }
-      .sheet(item: $editingProcess) { presentation in
-        ProcessOperatorEditorSheet(
-          process: presentation.process,
-          participatesInPreview: isParticipatingInPreview(presentation.process)
-        ) { updated, participatesInPreview in
-          if let index = processes.firstIndex(where: { $0.id == updated.id }) {
-            processes[index] = updated
-          }
-          setPreviewParticipation(participatesInPreview, for: updated)
-        }
-      }
-      .sheet(item: $editingScript) { presentation in
-        ScriptProcessEditor(process: presentation.process, context: context) { updated in
-          guard let index = processes.firstIndex(where: { $0.id == updated.id }) else { return }
-          processes[index] = updated
-        }
-      }
-      .sheet(item: $helpContent) { content in
-        ProcessChainHelpSheet(content: content)
-      }
-      .sheet(item: $pendingDeletion) { presentation in
-        let definition = ProcessDefinition.definition(for: presentation.process.type)
-        SubStoreConfirmSheet.destructive(
-          title: "删除操作",
-          subject: SubStoreConfirmSheet.Subject(
-            icon: definition?.systemImage ?? "puzzlepiece.extension",
-            name: displayName(presentation),
-            meta: ProcessSummaryFormatter.summarize(presentation.process)
-          ),
-          reason: "删除后无法恢复；如果只是暂时停用，可以关闭右侧开关。",
-          confirmTitle: "删除操作"
-        ) {
-          deleteProcess(presentation.process)
-        }
-      }
-      .alert(
-        "无法导入操作链",
-        isPresented: Binding(
-          get: { importError != nil },
-          set: { if !$0 { importError = nil } }
-        )
-      ) {
-        Button("确定") {}
-      } message: {
-        Text(importError ?? "")
-      }
   }
 
-  // MARK: - 单步处理器摘要行
+  // MARK: - 整链 JSON 原文编辑卡
 
-  private func processCardRow(_ process: SubscriptionProcess, index: Int) -> some View {
-    let definition = ProcessDefinition.definition(for: process.type)
-    let isDisabled = process.disabled == true
-    let canPreview = ProcessPreviewContract.canPreview(process)
-    let previewExcluded =
-      !canPreview || (process.id.map(previewExcludedProcessIDs.contains) ?? false)
-    let tone = categoryTone(for: definition?.category)
-    let title = displayName(for: process, definition: definition)
-    let hasCustomName =
-      !(process.customName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
-    let summary = ProcessSummaryFormatter.summarize(process)
-
-    return HStack(spacing: 10) {
-      Text(verbatim: "\(index + 1)")
-        .font(SubStoreTypography.tag)
-        .monospacedDigit()
-        .foregroundStyle(SubStorePalette.faint)
-        .frame(width: 20, alignment: .trailing)
-
-      Button {
-        openEditor(for: process)
-      } label: {
-        HStack(spacing: 10) {
-          SubStoreBubble(size: 28, fill: tone.tint) {
-            Image(systemName: definition?.systemImage ?? "puzzlepiece.extension")
-              .font(SubStoreTypography.icon(13, .medium))
-              .foregroundStyle(tone.ink)
-          }
-          .opacity(isDisabled ? 0.45 : 1)
-
-          VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-              Text(verbatim: title)
-                .font(SubStoreTypography.rowTitle)
-                .foregroundStyle(isDisabled ? SubStorePalette.disabled : SubStorePalette.ink)
-                .lineLimit(1)
-
-              if hasCustomName, let nativeTitle = definition?.title {
-                KindTag(verbatim: nativeTitle)
-              }
-            }
-
-            Text(verbatim: summary)
-              .font(SubStoreTypography.facts)
-              .foregroundStyle(isDisabled ? SubStorePalette.faint : SubStorePalette.ink3)
-              .lineLimit(1)
-          }
-
-          Spacer(minLength: 4)
-        }
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .accessibilityIdentifier(
-        ScriptProcessContract.supports(process.type)
-          ? "编辑\(definition?.title ?? process.type)"
-          : "编辑处理器-\(process.type)"
+  private var chainJSONEditorCard: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      SubStoreCodeEditorView(
+        title: "操作链 JSON",
+        text: $rawJSONText,
+        language: $rawJSONLanguage,
+        embedded: true,
+        allowsLanguageSwitching: false,
+        allowsFileImport: false,
+        allowsFormatting: true,
+        editorAccessibilityIdentifier: "操作链JSON编辑器"
       )
-
-      if canPreview {
-        Button {
-          togglePreviewParticipation(for: process)
-        } label: {
-          Image(systemName: previewExcluded ? "eye.slash" : "eye")
-            .font(SubStoreTypography.icon(13, .medium))
-            .foregroundStyle(previewExcluded ? SubStorePalette.faint : SubStorePalette.control)
-            .frame(width: 24, height: 24)
-        }
-        .buttonStyle(.plain)
-        .help(previewExcluded ? "点击恢复参与即时预览" : "点击从本次即时预览中排除")
+      .frame(minHeight: 360, idealHeight: 420)
+      .clipShape(
+        RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.regularTile, style: .continuous)
+      )
+      .overlay {
+        RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.regularTile, style: .continuous)
+          .strokeBorder(SubStorePalette.line, lineWidth: SubStoreMetrics.Size.hairline)
       }
-
-      if let onPreviewChain, canPreview {
-        Button {
-          let excluded = ProcessChainJSONSync.excludedIDsForStepPreview(
-            processes: processes,
-            throughIndex: index
-          )
-          onPreviewChain(excluded)
-        } label: {
-          Image(systemName: "play.circle")
-            .font(SubStoreTypography.icon(14, .medium))
-            .foregroundStyle(SubStorePalette.ink2)
-            .frame(width: 24, height: 24)
-        }
-        .buttonStyle(.plain)
-        .help("单步预览：运行至第 \(index + 1) 步的效果")
-      }
-
-      if processes.count > 1 {
-        Button {
-          moveProcess(at: index, offset: -1)
-        } label: {
-          Image(systemName: "arrow.up")
-            .font(SubStoreTypography.icon(11, .semibold))
-            .frame(width: 20, height: 22)
-        }
-        .buttonStyle(.plain)
-        .disabled(index == 0)
-        .foregroundStyle(index == 0 ? SubStorePalette.disabled : SubStorePalette.ink3)
-        .help("上移")
-
-        Button {
-          moveProcess(at: index, offset: 1)
-        } label: {
-          Image(systemName: "arrow.down")
-            .font(SubStoreTypography.icon(11, .semibold))
-            .frame(width: 20, height: 22)
-        }
-        .buttonStyle(.plain)
-        .disabled(index == processes.count - 1)
-        .foregroundStyle(
-          index == processes.count - 1 ? SubStorePalette.disabled : SubStorePalette.ink3
-        )
-        .help("下移")
-      }
-
-      Button {
-        duplicateProcess(process, after: index)
-      } label: {
-        Image(systemName: "plus.square.on.square")
-          .font(SubStoreTypography.icon(12.5, .medium))
-          .foregroundStyle(SubStorePalette.ink3)
-          .frame(width: 24, height: 24)
-      }
-      .buttonStyle(.plain)
-      .help("复制此操作步骤")
-
-      Button {
-        pendingDeletion = ProcessPresentation(process: process)
-      } label: {
-        Image(systemName: "trash")
-          .font(SubStoreTypography.icon(12.5, .medium))
-          .foregroundStyle(SubStorePalette.danger)
-          .frame(width: 24, height: 24)
-      }
-      .buttonStyle(.plain)
-      .help("删除此操作")
-      .accessibilityIdentifier("删除处理器-\(process.type)")
-
-      SoftSwitch(on: enabledBinding(for: process, fallbackIndex: index))
-        .controlSize(.small)
-        .accessibilityLabel("启用 \(title)")
-        .accessibilityIdentifier("启用处理器-\(process.type)")
     }
-    .padding(.vertical, 3)
-    .contextMenu {
-      Button("编辑配置…", systemImage: "slider.horizontal.3") {
-        openEditor(for: process)
-      }
-      if let onPreviewChain, canPreview {
-        Button("预览至此步骤 (1...\(index + 1))", systemImage: "play.circle") {
-          let excluded = ProcessChainJSONSync.excludedIDsForStepPreview(
-            processes: processes,
-            throughIndex: index
-          )
-          onPreviewChain(excluded)
-        }
-      }
-      Button("复制此步骤", systemImage: "plus.square.on.square") {
-        duplicateProcess(process, after: index)
-      }
-      Button("复制单步 JSON", systemImage: "doc.on.doc") {
-        copy(process)
-      }
-      Button(
-        isDisabled ? "启用处理器" : "停用处理器",
-        systemImage: isDisabled ? "power.circle" : "pause.circle"
-      ) {
-        let binding = enabledBinding(for: process, fallbackIndex: index)
-        binding.wrappedValue.toggle()
-      }
-      if canPreview {
-        Button(
-          previewExcluded ? "参与即时预览" : "从即时预览中排除",
-          systemImage: previewExcluded ? "eye" : "eye.slash"
-        ) {
-          togglePreviewParticipation(for: process)
-        }
-      }
-      Button("查看处理器说明", systemImage: "questionmark.circle") {
-        helpContent = .process(process)
-      }
-      Divider()
-      Button("删除操作", systemImage: "trash", role: .destructive) {
-        pendingDeletion = ProcessPresentation(process: process)
-      }
+    .padding(14)
+    .raised(
+      .card,
+      in: RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.resourceCard, style: .continuous)
+    )
+  }
+
+  private func dragPreviewPill(for process: SubscriptionProcess, index: Int) -> some View {
+    let definition = ProcessDefinition.definition(for: process.type)
+    return HStack(spacing: 8) {
+      Text(verbatim: "#\(index + 1)")
+        .font(SubStoreTypography.tag.weight(.semibold))
+        .foregroundStyle(SubStorePalette.control)
+      Text(verbatim: displayName(for: process, definition: definition))
+        .font(SubStoreTypography.body.weight(.medium))
+        .foregroundStyle(SubStorePalette.ink)
+    }
+    .padding(.horizontal, 12)
+    .padding(.vertical, 7)
+    .background(
+      SubStorePalette.card,
+      in: RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.smallButton, style: .continuous)
+    )
+    .overlay {
+      RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.smallButton, style: .continuous)
+        .strokeBorder(SubStorePalette.control, lineWidth: 1)
     }
   }
 
@@ -538,6 +492,7 @@ struct ProcessChainEditor: View {
       processes = decoded
       let validIDs = Set(decoded.compactMap(\.id))
       previewExcludedProcessIDs = previewExcludedProcessIDs.intersection(validIDs)
+      collapsedProcessIDs = collapsedProcessIDs.intersection(validIDs)
       if switchBackToVisual {
         viewMode = .visual
       }
@@ -550,33 +505,43 @@ struct ProcessChainEditor: View {
 
   // MARK: - 交互逻辑
 
-  private func openEditor(for process: SubscriptionProcess) {
-    if ScriptProcessContract.supports(process.type) {
-      editingScript = ProcessPresentation(process: process)
+  private func processKey(for process: SubscriptionProcess, index: Int) -> String {
+    if let id = process.id, !id.isEmpty { return id }
+    return "process-fallback-\(index)-\(process.type)"
+  }
+
+  private func toggleCollapse(for key: String) {
+    let update = {
+      if collapsedProcessIDs.contains(key) {
+        collapsedProcessIDs.remove(key)
+      } else {
+        collapsedProcessIDs.insert(key)
+      }
+    }
+    if reduceMotion {
+      update()
     } else {
-      editingProcess = ProcessPresentation(process: process)
+      withAnimation(.easeOut(duration: 0.18)) {
+        update()
+      }
     }
   }
 
-  private func categoryTone(for category: ProcessCategory?) -> SubStoreTone {
-    switch category {
-    case .filter: .blue
-    case .sortAndRename: .ok
-    case .networkAndMerge: .attention
-    case .scriptAndResponse: .violet
-    case nil: .neutral
+  private func toggleAllCollapsed() {
+    let update = {
+      if areAllCollapsed {
+        collapsedProcessIDs.removeAll()
+      } else {
+        collapsedProcessIDs = allProcessIDs
+      }
     }
-  }
-
-  private func enabledBinding(
-    for process: SubscriptionProcess,
-    fallbackIndex: Int
-  ) -> Binding<Bool> {
-    ProcessChainBinding.makeEnabledBinding(
-      for: process,
-      fallbackIndex: fallbackIndex,
-      processes: $processes
-    )
+    if reduceMotion {
+      update()
+    } else {
+      withAnimation(.easeOut(duration: 0.18)) {
+        update()
+      }
+    }
   }
 
   private func moveProcess(at index: Int, offset: Int) {
@@ -585,11 +550,31 @@ struct ProcessChainEditor: View {
     processes.swapAt(index, target)
   }
 
+  private func reorderProcess(fromID: String, toID: String) -> Bool {
+    guard fromID != toID,
+      let fromIndex = processes.enumerated().first(where: {
+        processKey(for: $0.element, index: $0.offset) == fromID
+      })?.offset,
+      let toIndex = processes.enumerated().first(where: {
+        processKey(for: $0.element, index: $0.offset) == toID
+      })?.offset
+    else {
+      return false
+    }
+    let destination = toIndex > fromIndex ? toIndex + 1 : toIndex
+    processes.move(fromOffsets: IndexSet(integer: fromIndex), toOffset: destination)
+    return true
+  }
+
   private func duplicateProcess(_ process: SubscriptionProcess, after index: Int) {
     let existingIDs = Set(processes.compactMap(\.id))
     let cloned = ProcessChainJSONSync.duplicate(process, existingIDs: existingIDs)
     let insertIndex = min(index + 1, processes.count)
     processes.insert(cloned, at: insertIndex)
+    if let clonedID = cloned.id {
+      collapsedProcessIDs.remove(clonedID)
+      onDidAddProcess?(clonedID)
+    }
   }
 
   private func isParticipatingInPreview(_ process: SubscriptionProcess) -> Bool {
@@ -632,6 +617,7 @@ struct ProcessChainEditor: View {
     do {
       let parsed = try ProcessChainJSONSync.decode(value)
       var existingIDs = Set(processes.compactMap(\.id))
+      var lastAddedID: String?
       for item in parsed {
         let copy: SubscriptionProcess
         if let id = item.id, !existingIDs.contains(id) {
@@ -642,9 +628,15 @@ struct ProcessChainEditor: View {
           if let id = copy.id { existingIDs.insert(id) }
         }
         processes.append(copy)
+        if let id = copy.id {
+          collapsedProcessIDs.remove(id)
+          lastAddedID = id
+        }
       }
       if viewMode == .json {
         rawJSONText = ProcessChainJSONSync.encode(processes)
+      } else if let lastAddedID {
+        onDidAddProcess?(lastAddedID)
       }
     } catch {
       importError = "剪贴板内容不是有效的 Sub-Store 操作 JSON"
@@ -673,6 +665,7 @@ struct ProcessChainEditor: View {
     }
     if let id = process.id {
       previewExcludedProcessIDs.remove(id)
+      collapsedProcessIDs.remove(id)
     }
   }
 }
@@ -718,7 +711,7 @@ private struct ProcessCatalogSheet: View {
           Text("添加节点操作")
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
-          Text("按 4 大分类选择处理器，追加至管线末尾后立即配置")
+          Text("按 4 大分类选择处理器，追加至管线末尾后自动展开并定位")
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
         }
@@ -811,13 +804,14 @@ private struct ProcessCatalogSheet: View {
             }
           }
           .padding(.horizontal, 18)
-          .padding(.vertical, 12)
+          .padding(.top, 8)
+          .padding(.bottom, 22)
         }
       }
     }
-    .frame(minWidth: 560, idealWidth: 620, minHeight: 500, idealHeight: 580)
+    .frame(minWidth: 580, idealWidth: 640, minHeight: 520, idealHeight: 580)
     .background(SubStorePalette.desk)
-    .accessibilityIdentifier("添加操作目录")
+    .accessibilityIdentifier("节点操作目录")
   }
 
   private func tone(for category: ProcessCategory) -> SubStoreTone {

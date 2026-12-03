@@ -13,36 +13,6 @@ nonisolated struct CodeHighlightSpan: Equatable, Sendable {
   }
 }
 
-/// 扩展 `SubStoreCodeColors` 提供动态 Light/Dark `NSColor`，确保 `NSTextView` 自动跟随外观切换。
-nonisolated extension SubStoreCodeColors {
-  static func nsColor(_ token: Token) -> NSColor {
-    switch token {
-    case .plain, .entity:
-      NSColor.subStoreDynamic(light: 0x1F1F1F, dark: 0xF2F2F2)
-    case .comment:
-      NSColor.subStoreDynamic(light: 0x6B7785, dark: 0x7F8C98)
-    case .keyword:
-      NSColor.subStoreDynamic(light: 0xAD3DA4, dark: 0xFF7AB2)
-    case .constant:
-      NSColor.subStoreDynamic(light: 0x272AD8, dark: 0xD9C97C)
-    case .function, .tag:
-      NSColor.subStoreDynamic(light: 0x0F68A0, dark: 0x6BDFFF)
-    case .string:
-      NSColor.subStoreDynamic(light: 0xC41A16, dark: 0xFF8170)
-    case .invalid:
-      NSColor.subStoreDynamic(light: 0x82071E, dark: 0xFFA198)
-    }
-  }
-
-  static var matchNSColor: NSColor {
-    NSColor.subStoreDynamic(light: 0xFBE8A7, dark: 0x5B4E2D)
-  }
-
-  static var activeMatchNSColor: NSColor {
-    NSColor.subStoreDynamic(light: 0xFFD060, dark: 0x9E7A2B)
-  }
-}
-
 /// 纯 Swift 零依赖词法高亮引擎（单遍线性扫描，严格 `nonisolated Sendable`，内置大文件保护）。
 nonisolated enum SubStoreSyntaxHighlighter {
   /// 大文件保护字节阈值（150 KB）。
@@ -90,6 +60,8 @@ nonisolated enum SubStoreSyntaxHighlighter {
       return tokenizeJSON(units)
     case .yaml:
       return tokenizeYAML(units)
+    case .ini:
+      return tokenizeINI(units)
     case .javascript:
       return tokenizeScript(units, isTypeScript: false)
     case .typescript:
@@ -246,10 +218,11 @@ nonisolated enum SubStoreSyntaxHighlighter {
         }
       }
 
-      // 引号字符串（若后续紧跟冒号则是 JSON key）
+      // 引号字符串（若后续紧跟冒号则是 JSON key；若未闭合则标记为 invalid）
       if ch == 0x22 || ch == 0x27 {
         let quote = ch
         let start = i
+        var closed = false
         i += 1
         while i < n {
           if u[i] == 0x5C {  // '\'
@@ -258,6 +231,7 @@ nonisolated enum SubStoreSyntaxHighlighter {
           }
           if u[i] == quote {
             i += 1
+            closed = true
             break
           }
           if u[i] == 0x0A {
@@ -267,12 +241,20 @@ nonisolated enum SubStoreSyntaxHighlighter {
         }
         var lookahead = i
         while lookahead < n && isInlineSpace(u[lookahead]) { lookahead += 1 }
-        let isKey = lookahead < n && u[lookahead] == 0x3A  // ':'
+        let isKey = closed && lookahead < n && u[lookahead] == 0x3A  // ':'
+        let token: SubStoreCodeColors.Token =
+          if !closed {
+            .invalid
+          } else if isKey {
+            .tag
+          } else {
+            .string
+          }
         spans.append(
           CodeHighlightSpan(
             utf16Location: start,
             utf16Length: i - start,
-            token: isKey ? .tag : .string
+            token: token
           )
         )
         continue
@@ -343,6 +325,12 @@ nonisolated enum SubStoreSyntaxHighlighter {
       return
     }
 
+    // YAML 指令行（%YAML / %TAG）
+    if u[i] == 0x25 {  // '%'
+      spans.append(CodeHighlightSpan(utf16Location: i, utf16Length: end - i, token: .keyword))
+      return
+    }
+
     // 文档分隔符 --- / ...
     if end - i >= 3,
       (u[i] == 0x2D && u[i + 1] == 0x2D && u[i + 2] == 0x2D)
@@ -371,7 +359,7 @@ nonisolated enum SubStoreSyntaxHighlighter {
       valueStart = colonIndex + 1
     }
 
-    // 扫描值区域（引号字符串、注释、锚点/别名、布尔/null/数字）
+    // 扫描值区域（引号字符串、注释、块标量标识、锚点/别名、类型标签、布尔/null/数字）
     var cursor = valueStart
     while cursor < end {
       let ch = u[cursor]
@@ -387,10 +375,27 @@ nonisolated enum SubStoreSyntaxHighlighter {
         return
       }
 
-      // 引号字符串
+      // 块标量标识符（| / > / |- / >- / |+ / >+）
+      if ch == 0x7C || ch == 0x3E, cursor == valueStart || isInlineSpace(u[cursor - 1]) {
+        let blockStart = cursor
+        cursor += 1
+        if cursor < end && (u[cursor] == 0x2D || u[cursor] == 0x2B) {
+          cursor += 1
+        }
+        if cursor == end || isInlineSpace(u[cursor]) {
+          spans.append(
+            CodeHighlightSpan(
+              utf16Location: blockStart, utf16Length: cursor - blockStart, token: .keyword))
+          continue
+        }
+        cursor = blockStart
+      }
+
+      // 引号字符串（未闭合时标记为 invalid）
       if ch == 0x22 || ch == 0x27 {
         let quote = ch
         let strStart = cursor
+        var closed = false
         cursor += 1
         while cursor < end {
           if quote == 0x22 && u[cursor] == 0x5C {
@@ -399,18 +404,40 @@ nonisolated enum SubStoreSyntaxHighlighter {
           }
           if u[cursor] == quote {
             cursor += 1
+            closed = true
             break
           }
           cursor += 1
         }
         spans.append(
-          CodeHighlightSpan(utf16Location: strStart, utf16Length: cursor - strStart, token: .string)
+          CodeHighlightSpan(
+            utf16Location: strStart,
+            utf16Length: cursor - strStart,
+            token: closed ? .string : .invalid
+          )
         )
         continue
       }
 
-      // 锚点 &name / 别名 *name / 标签 !!type
-      if ch == 0x26 || ch == 0x2A || ch == 0x21 {
+      // 锚点 &name / 别名 *name（归类为 keyword）
+      if ch == 0x26 || ch == 0x2A {
+        let anchorStart = cursor
+        cursor += 1
+        while cursor < end && !isInlineSpace(u[cursor]) && u[cursor] != 0x2C && u[cursor] != 0x5D
+          && u[cursor] != 0x7D
+        {
+          cursor += 1
+        }
+        if cursor - anchorStart > 1 {
+          spans.append(
+            CodeHighlightSpan(
+              utf16Location: anchorStart, utf16Length: cursor - anchorStart, token: .keyword))
+        }
+        continue
+      }
+
+      // YAML 特殊类型标签 !!type / !custom（归类为 type）
+      if ch == 0x21 {
         let tagStart = cursor
         cursor += 1
         while cursor < end && !isInlineSpace(u[cursor]) && u[cursor] != 0x2C && u[cursor] != 0x5D
@@ -421,7 +448,7 @@ nonisolated enum SubStoreSyntaxHighlighter {
         if cursor - tagStart > 1 {
           spans.append(
             CodeHighlightSpan(
-              utf16Location: tagStart, utf16Length: cursor - tagStart, token: .function))
+              utf16Location: tagStart, utf16Length: cursor - tagStart, token: .type))
         }
         continue
       }
@@ -504,6 +531,323 @@ nonisolated enum SubStoreSyntaxHighlighter {
       i += 1
     }
     return nil
+  }
+
+  // MARK: - Conf / INI / Shadowrocket / Surge 配置扫描器
+
+  private static func tokenizeINI(_ u: [UInt16]) -> [CodeHighlightSpan] {
+    var spans: [CodeHighlightSpan] = []
+    let n = u.count
+    var lineStart = 0
+
+    while lineStart < n {
+      var lineEnd = lineStart
+      while lineEnd < n && u[lineEnd] != 0x0A { lineEnd += 1 }
+      tokenizeINILine(u, start: lineStart, end: lineEnd, spans: &spans)
+      lineStart = lineEnd + 1
+    }
+
+    return spans
+  }
+
+  private static func tokenizeINILine(
+    _ u: [UInt16],
+    start: Int,
+    end: Int,
+    spans: inout [CodeHighlightSpan]
+  ) {
+    var i = start
+    while i < end && isInlineSpace(u[i]) { i += 1 }
+    guard i < end else { return }
+
+    // 整行注释：# / ; / //
+    if u[i] == 0x23 || u[i] == 0x3B
+      || (u[i] == 0x2F && i + 1 < end && u[i + 1] == 0x2F)
+    {
+      spans.append(CodeHighlightSpan(utf16Location: i, utf16Length: end - i, token: .comment))
+      return
+    }
+
+    // [Section] 节头
+    if u[i] == 0x5B {  // '['
+      var closeIdx = i + 1
+      while closeIdx < end && u[closeIdx] != 0x5D { closeIdx += 1 }
+      if closeIdx < end && u[closeIdx] == 0x5D {
+        spans.append(
+          CodeHighlightSpan(
+            utf16Location: i,
+            utf16Length: closeIdx - i + 1,
+            token: .keyword
+          )
+        )
+        var tail = closeIdx + 1
+        while tail < end && isInlineSpace(u[tail]) { tail += 1 }
+        if tail < end && (u[tail] == 0x23 || u[tail] == 0x3B) {
+          spans.append(
+            CodeHighlightSpan(utf16Location: tail, utf16Length: end - tail, token: .comment)
+          )
+        }
+        return
+      }
+    }
+
+    // 定位行尾注释（要求前导空白，避免误伤 URL 中的 # 锚点）
+    let contentEnd = findINICommentStart(u, from: i, end: end) ?? end
+    var effectiveEnd = contentEnd
+    while effectiveEnd > i && isInlineSpace(u[effectiveEnd - 1]) { effectiveEnd -= 1 }
+
+    // 1. key = value 配置行
+    if let eqIndex = findINIEqualsSign(u, from: i, end: effectiveEnd) {
+      var keyEnd = eqIndex
+      while keyEnd > i && isInlineSpace(u[keyEnd - 1]) { keyEnd -= 1 }
+      if keyEnd > i {
+        spans.append(
+          CodeHighlightSpan(utf16Location: i, utf16Length: keyEnd - i, token: .tag)
+        )
+      }
+      var valStart = eqIndex + 1
+      while valStart < effectiveEnd && isInlineSpace(u[valStart]) { valStart += 1 }
+      if valStart < effectiveEnd {
+        tokenizeINIValue(u, start: valStart, end: effectiveEnd, spans: &spans)
+      }
+    } else if tokenizeINIRuleLine(u, start: i, end: effectiveEnd, spans: &spans) {
+      // 2. 代理规则行（DOMAIN-SUFFIX,apple.com,DIRECT 等）已完成着色
+    } else {
+      // 3. 通用配置行（例如 URL Rewrite / Host / 裸值）
+      tokenizeINIValue(u, start: i, end: effectiveEnd, spans: &spans)
+    }
+
+    if contentEnd < end {
+      spans.append(
+        CodeHighlightSpan(utf16Location: contentEnd, utf16Length: end - contentEnd, token: .comment)
+      )
+    }
+  }
+
+  private static func findINICommentStart(_ u: [UInt16], from start: Int, end: Int) -> Int? {
+    var i = start
+    var activeQuote: UInt16 = 0
+    while i < end {
+      let c = u[i]
+      if activeQuote != 0 {
+        if c == 0x5C {
+          i += 2
+          continue
+        }
+        if c == activeQuote {
+          activeQuote = 0
+        }
+        i += 1
+        continue
+      }
+      if c == 0x22 || c == 0x27 {
+        activeQuote = c
+        i += 1
+        continue
+      }
+      if c == 0x23 || c == 0x3B, i > start && isInlineSpace(u[i - 1]) {
+        return i
+      }
+      if c == 0x2F, i + 1 < end && u[i + 1] == 0x2F, i > start && isInlineSpace(u[i - 1]) {
+        return i
+      }
+      i += 1
+    }
+    return nil
+  }
+
+  private static func findINIEqualsSign(_ u: [UInt16], from start: Int, end: Int) -> Int? {
+    var i = start
+    while i < end {
+      let c = u[i]
+      if c == 0x3D {  // '='
+        return i
+      }
+      if c == 0x2C || c == 0x22 || c == 0x27 {
+        return nil
+      }
+      i += 1
+    }
+    return nil
+  }
+
+  private static func tokenizeINIRuleLine(
+    _ u: [UInt16],
+    start: Int,
+    end: Int,
+    spans: inout [CodeHighlightSpan]
+  ) -> Bool {
+    var comma = start
+    while comma < end && u[comma] != 0x2C { comma += 1 }
+    guard comma < end else { return false }
+
+    var prefixEnd = comma
+    while prefixEnd > start && isInlineSpace(u[prefixEnd - 1]) { prefixEnd -= 1 }
+    guard prefixEnd > start else { return false }
+
+    let prefix = sliceASCII(u, start, prefixEnd).uppercased()
+    guard iniRulePrefixes.contains(prefix) else { return false }
+
+    // 规则前缀（如 DOMAIN-SUFFIX / IP-CIDR / GEOIP / FINAL）
+    spans.append(
+      CodeHighlightSpan(utf16Location: start, utf16Length: prefixEnd - start, token: .type)
+    )
+
+    // 依次扫描逗号分隔的参数段
+    var segStart = comma + 1
+    var segmentIndex = 1
+    while segStart <= end {
+      var segEnd = segStart
+      while segEnd < end && u[segEnd] != 0x2C { segEnd += 1 }
+
+      var s = segStart
+      while s < segEnd && isInlineSpace(u[s]) { s += 1 }
+      var e = segEnd
+      while e > s && isInlineSpace(u[e - 1]) { e -= 1 }
+
+      if e > s {
+        let tokenText = sliceASCII(u, s, e)
+        let upper = tokenText.uppercased()
+        if iniPolicyKeywords.contains(upper) {
+          spans.append(CodeHighlightSpan(utf16Location: s, utf16Length: e - s, token: .keyword))
+        } else if isINIIPOrCIDR(tokenText) || isYAMLNumber(tokenText)
+          || iniLiterals.contains(tokenText.lowercased())
+        {
+          spans.append(CodeHighlightSpan(utf16Location: s, utf16Length: e - s, token: .constant))
+        } else if segmentIndex == 1 {
+          spans.append(CodeHighlightSpan(utf16Location: s, utf16Length: e - s, token: .string))
+        } else {
+          spans.append(CodeHighlightSpan(utf16Location: s, utf16Length: e - s, token: .function))
+        }
+      }
+
+      if segEnd >= end { break }
+      segStart = segEnd + 1
+      segmentIndex += 1
+    }
+
+    return true
+  }
+
+  private static func tokenizeINIValue(
+    _ u: [UInt16],
+    start: Int,
+    end: Int,
+    spans: inout [CodeHighlightSpan]
+  ) {
+    var cursor = start
+    while cursor < end {
+      let ch = u[cursor]
+      if isInlineSpace(ch) || ch == 0x2C {  // 空白或逗号
+        cursor += 1
+        continue
+      }
+
+      // 引号字符串
+      if ch == 0x22 || ch == 0x27 {
+        let quote = ch
+        let strStart = cursor
+        var closed = false
+        cursor += 1
+        while cursor < end {
+          if quote == 0x22 && u[cursor] == 0x5C {
+            cursor += 2
+            continue
+          }
+          if u[cursor] == quote {
+            cursor += 1
+            closed = true
+            break
+          }
+          cursor += 1
+        }
+        spans.append(
+          CodeHighlightSpan(
+            utf16Location: strStart,
+            utf16Length: cursor - strStart,
+            token: closed ? .string : .invalid
+          )
+        )
+        continue
+      }
+
+      // 扫描一个值词元（支持 key=val 子参数或逗号分隔项）
+      let wordStart = cursor
+      while cursor < end && !isInlineSpace(u[cursor]) && u[cursor] != 0x2C {
+        cursor += 1
+      }
+      let len = cursor - wordStart
+      guard len > 0 else { continue }
+
+      let word = sliceASCII(u, wordStart, cursor)
+      let lowered = word.lowercased()
+      if iniLiterals.contains(lowered) || isYAMLNumber(word) || isINIIPOrCIDR(word) {
+        spans.append(
+          CodeHighlightSpan(utf16Location: wordStart, utf16Length: len, token: .constant)
+        )
+      } else if iniProxyKeywords.contains(lowered)
+        || iniPolicyKeywords.contains(word.uppercased())
+      {
+        spans.append(CodeHighlightSpan(utf16Location: wordStart, utf16Length: len, token: .keyword))
+      } else if lowered.hasPrefix("http://") || lowered.hasPrefix("https://")
+        || lowered.hasPrefix("tls://") || lowered.hasPrefix("quic://")
+      {
+        spans.append(CodeHighlightSpan(utf16Location: wordStart, utf16Length: len, token: .string))
+      } else if let subEq = word.firstIndex(of: "=") {
+        // 子参数如 encrypt-method=aes-256-gcm、tls=true
+        let keyUTF16Count = word[..<subEq].utf16.count
+        if keyUTF16Count > 0 {
+          spans.append(
+            CodeHighlightSpan(utf16Location: wordStart, utf16Length: keyUTF16Count, token: .tag)
+          )
+        }
+        let valStart = wordStart + keyUTF16Count + 1
+        if valStart < cursor {
+          let subVal = sliceASCII(u, valStart, cursor)
+          let subLower = subVal.lowercased()
+          let subToken: SubStoreCodeColors.Token =
+            if iniLiterals.contains(subLower) || isYAMLNumber(subVal) || isINIIPOrCIDR(subVal) {
+              .constant
+            } else {
+              .string
+            }
+          spans.append(
+            CodeHighlightSpan(
+              utf16Location: valStart,
+              utf16Length: cursor - valStart,
+              token: subToken
+            )
+          )
+        }
+      } else {
+        spans.append(CodeHighlightSpan(utf16Location: wordStart, utf16Length: len, token: .string))
+      }
+    }
+  }
+
+  private static func isINIIPOrCIDR(_ word: String) -> Bool {
+    guard !word.isEmpty else { return false }
+    let base: Substring
+    if let slash = word.firstIndex(of: "/") {
+      let mask = word[word.index(after: slash)...]
+      guard !mask.isEmpty, mask.allSatisfy(\.isNumber) else { return false }
+      base = word[..<slash]
+    } else {
+      base = Substring(word)
+    }
+    let parts = base.split(separator: ".", omittingEmptySubsequences: false)
+    if parts.count == 4 {
+      return parts.allSatisfy { part in
+        guard let num = Int(part) else { return false }
+        return num >= 0 && num <= 255
+      }
+    }
+    // 简化的 IPv6 识别（至少 2 个冒号且仅含十六进制与冒号）
+    let colonCount = base.filter { $0 == ":" }.count
+    if colonCount >= 2 {
+      return base.allSatisfy { $0 == ":" || $0.isHexDigit }
+    }
+    return false
   }
 
   // MARK: - JavaScript / TypeScript 扫描器
@@ -610,7 +954,7 @@ nonisolated enum SubStoreSyntaxHighlighter {
         continue
       }
 
-      // 标识符 / 关键字 / 内置常量 / 函数调用
+      // 标识符 / 关键字 / 内置常量 / 类型 / 函数调用
       if isIdentStart(ch) {
         let start = i
         i += 1
@@ -626,6 +970,12 @@ nonisolated enum SubStoreSyntaxHighlighter {
         } else if jsConstants.contains(word) {
           spans.append(
             CodeHighlightSpan(utf16Location: start, utf16Length: i - start, token: .constant))
+        } else if jsBuiltInTypes.contains(word)
+          || (isTypeScript && tsPrimitiveTypes.contains(word))
+          || isPascalCaseTypeName(word)
+        {
+          spans.append(
+            CodeHighlightSpan(utf16Location: start, utf16Length: i - start, token: .type))
         } else if lookahead < n && u[lookahead] == 0x28 {  // '('
           spans.append(
             CodeHighlightSpan(utf16Location: start, utf16Length: i - start, token: .function))
@@ -651,6 +1001,25 @@ nonisolated enum SubStoreSyntaxHighlighter {
   private static let yamlLiterals: Set<String> = [
     "true", "false", "null", "~", "yes", "no", "on", "off",
   ]
+  private static let iniLiterals: Set<String> = [
+    "true", "false", "yes", "no", "on", "off", "enabled", "disabled", "none", "auto", "system",
+  ]
+  private static let iniRulePrefixes: Set<String> = [
+    "DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "DOMAIN-SET", "DOMAIN-WILDCARD",
+    "IP-CIDR", "IP-CIDR6", "IP-ASN", "GEOIP", "FINAL", "MATCH", "RULE-SET",
+    "USER-AGENT", "URL-REGEX", "PROCESS-NAME", "DEST-PORT", "SRC-IP", "PROTOCOL",
+    "SUBNET", "AND", "OR", "NOT", "SCRIPT", "HOST", "HOST-SUFFIX", "HOST-KEYWORD",
+  ]
+  private static let iniPolicyKeywords: Set<String> = [
+    "DIRECT", "REJECT", "REJECT-TINYGIF", "REJECT-DROP", "REJECT-NO-DROP",
+    "PROXY", "FINAL", "NO-RESOLVE", "FORCE-REMOTE-DNS", "PRE-MATCHING",
+  ]
+  private static let iniProxyKeywords: Set<String> = [
+    "select", "url-test", "fallback", "load-balance", "subnet", "smart",
+    "direct", "reject", "http", "https", "socks5", "socks5-tls", "ss", "ssr",
+    "vmess", "vless", "trojan", "snell", "tuic", "hysteria", "hysteria2",
+    "wireguard", "ssh", "external",
+  ]
   private static let regexPredecessors: Set<UInt16> = [
     0, 0x28, 0x3D, 0x2C, 0x3A, 0x5B, 0x21, 0x26, 0x7C, 0x3F, 0x3B, 0x7B, 0x0A,
   ]
@@ -666,16 +1035,30 @@ nonisolated enum SubStoreSyntaxHighlighter {
   private static let tsExtraKeywords: Set<String> = [
     "interface", "type", "enum", "implements", "namespace", "readonly",
     "private", "public", "protected", "declare", "abstract", "as",
-    "satisfies", "keyof", "infer", "unknown", "never", "any", "string",
-    "number", "boolean", "bigint", "symbol",
+    "satisfies", "keyof", "infer",
+  ]
+
+  private static let tsPrimitiveTypes: Set<String> = [
+    "unknown", "never", "any", "string", "number", "boolean", "bigint", "symbol",
   ]
 
   private static let jsConstants: Set<String> = [
     "true", "false", "null", "undefined", "NaN", "Infinity",
     "$content", "$files", "$res", "$arguments", "$options", "$server",
-    "console", "JSON", "Math", "Promise", "RegExp", "Date", "Array",
-    "Object", "Map", "Set", "URL", "Error", "Buffer", "Proxy",
+    "console",
   ]
+
+  private static let jsBuiltInTypes: Set<String> = [
+    "JSON", "Math", "Promise", "RegExp", "Date", "Array",
+    "Object", "Map", "Set", "URL", "Error", "Buffer", "Proxy",
+    "Record", "Partial", "Required", "Readonly", "Pick", "Omit",
+    "Uint8Array", "URLSearchParams", "Response", "Request", "Headers",
+  ]
+
+  private static func isPascalCaseTypeName(_ word: String) -> Bool {
+    guard word.count >= 2, let first = word.first, first.isUppercase else { return false }
+    return word.dropFirst().contains(where: \.isLowercase)
+  }
 
   private static func isSpace(_ c: UInt16) -> Bool {
     c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D

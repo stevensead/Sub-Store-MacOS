@@ -1,144 +1,188 @@
 import SwiftUI
 
-/// macOS 同步产物列表行视图：
-/// - 左侧展示自定义图标、产物标题、平台标签、来源与最后同步时间、Cron 徽标；
-/// - 悬停展示桌面快捷操作（立即同步、复制远端直链、编辑）；
-/// - 右侧保留直控 `SoftSwitch`（加入 / 退出一键全量同步）。
-struct ArtifactRowView: View {
+/// macOS 同步产物方案 A 三段式资源卡片视图：
+/// - 顶区：32×32pt 圆角图标 + 完整标题 + 右侧平台徽标与 `SoftSwitch` 直控开关 + 下方 3pt 聚合来源/时间摘要与标签胶囊；
+/// - 底区：微浅操作槽 + 由网格层 `CardFooterDensity` 离散档位驱动的单套按钮组（零 `ViewThatFits` 探测）。
+struct ArtifactRowView: View, Equatable {
+  @Environment(\.cardFooterDensity) private var footerDensity
+
   let artifact: Artifact
   let showsCustomIcon: Bool
   let defaultIconColor: Bool
   let defaultIconFit: ImageFitMode
   let isSyncing: Bool
   let hasRemoteURL: Bool
+  var isReordering: Bool = false
+  var isDropTargeted: Bool = false
   let onOpen: () -> Void
   let onSyncNow: () -> Void
   let onCopyRemoteURL: () -> Void
+  var onCopyConfig: () -> Void = {}
   let onToggleSync: (Bool) -> Void
 
-  @State private var isHovered = false
+  nonisolated static func == (lhs: ArtifactRowView, rhs: ArtifactRowView) -> Bool {
+    lhs.artifact == rhs.artifact
+      && lhs.showsCustomIcon == rhs.showsCustomIcon
+      && lhs.defaultIconColor == rhs.defaultIconColor
+      && lhs.defaultIconFit == rhs.defaultIconFit
+      && lhs.isSyncing == rhs.isSyncing
+      && lhs.hasRemoteURL == rhs.hasRemoteURL
+      && lhs.isReordering == rhs.isReordering
+      && lhs.isDropTargeted == rhs.isDropTargeted
+  }
 
   var body: some View {
-    HStack(spacing: 12) {
-      Button(action: onOpen) {
-        HStack(spacing: 12) {
+    SubStoreResourceCard(
+      fixedHeight: SubStoreResourceCardHeight.artifact,
+      isReordering: isReordering,
+      isDropTargeted: isDropTargeted,
+      onPrimaryTap: onOpen,
+      primaryTapAccessibilityLabel: "编辑同步产物 \(artifact.displayTitle)",
+      header: {
+        HStack(alignment: .top, spacing: 9) {
           ResourceIconView(
             urlString: showsCustomIcon ? artifact.icon : nil,
             name: artifact.displayTitle,
             isIconColor: artifact.isIconColor ?? defaultIconColor,
             iconFit: artifact.iconFit ?? defaultIconFit,
             fallbackSystemImage: artifact.type?.systemImage ?? "arrow.triangle.2.circlepath",
-            size: 36,
-            cornerRadius: 10
+            size: 32,
+            cornerRadius: 8
           )
 
           VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
+            HStack(alignment: .center, spacing: 6) {
               Text(verbatim: artifact.displayTitle)
-                .font(SubStoreTypography.rowTitle)
+                .font(SubStoreTypography.cardTitle)
                 .foregroundStyle(SubStorePalette.ink)
                 .lineLimit(1)
+                .truncationMode(.tail)
+                .layoutPriority(1)
+
+              Spacer(minLength: 4)
 
               KindTag(verbatim: artifact.platform?.title ?? "待补全")
 
-              if artifact.upload == false {
-                StatusPill("仅本地生成", tone: .neutral)
-              }
-
-              if let tags = artifact.tag, !tags.isEmpty {
-                ForEach(tags.prefix(3), id: \.self) { tag in
-                  KindTag(verbatim: tag)
-                }
-              }
+              SoftSwitch(
+                on: Binding(
+                  get: { artifact.sync == true },
+                  set: { onToggleSync($0) }
+                )
+              )
+              .help("加入或退出一键全部同步")
+              .accessibilityLabel("加入全部同步")
+              .accessibilityIdentifier("Artifact同步开关-\(artifact.name)")
             }
 
-            HStack(spacing: 6) {
+            HStack(alignment: .center, spacing: 5) {
               Text(verbatim: subtitleText)
-                .font(SubStoreTypography.facts)
+                .font(SubStoreTypography.scaled(11.5, .regular, relativeTo: .caption))
                 .monospacedDigit()
                 .foregroundStyle(SubStorePalette.ink3)
                 .lineLimit(1)
+                .truncationMode(.tail)
 
-              if let cron = artifact.cron?.trimmingCharacters(in: .whitespacesAndNewlines),
-                !cron.isEmpty
-              {
-                Text(verbatim: "·")
-                  .font(SubStoreTypography.facts)
-                  .foregroundStyle(SubStorePalette.faint)
-                Label {
-                  Text(verbatim: cron)
-                    .font(SubStoreTypography.pill)
-                    .monospacedDigit()
-                } icon: {
-                  Image(systemName: "clock")
-                    .font(SubStoreTypography.icon(10, .semibold))
-                }
-                .foregroundStyle(SubStorePalette.ink3)
-                .lineLimit(1)
-              }
+              metaTagsRow
             }
           }
-
-          Spacer(minLength: 8)
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .contentShape(Rectangle())
+      },
+      bodyContent: {
+        EmptyView()
+      },
+      footer: {
+        footerActions
       }
-      .buttonStyle(.plain)
-      .accessibilityIdentifier("Artifact-\(artifact.name)")
-
-      if isHovered {
-        HStack(spacing: 4) {
-          Button(action: onSyncNow) {
-            Image(systemName: "icloud.and.arrow.up")
-              .font(SubStoreTypography.icon(13, .medium))
-              .frame(width: 26, height: 26)
-          }
-          .buttonStyle(.quiet(.small))
-          .disabled(isSyncing)
-          .help("立即同步此产物")
-
-          if hasRemoteURL {
-            Button(action: onCopyRemoteURL) {
-              Image(systemName: "doc.on.doc")
-                .font(SubStoreTypography.icon(13, .medium))
-                .frame(width: 26, height: 26)
-            }
-            .buttonStyle(.quiet(.small))
-            .help("复制远程直链")
-          }
-
-          Button(action: onOpen) {
-            Image(systemName: "pencil")
-              .font(SubStoreTypography.icon(13, .medium))
-              .frame(width: 26, height: 26)
-          }
-          .buttonStyle(.quiet(.small))
-          .help("编辑同步产物")
-        }
-        .transition(.opacity)
-      }
-
-      SoftSwitch(
-        on: Binding(
-          get: { artifact.sync == true },
-          set: { onToggleSync($0) }
-        )
-      )
-      .help("加入或退出一键全部同步")
-      .accessibilityLabel("加入全部同步")
-      .accessibilityIdentifier("Artifact同步开关-\(artifact.name)")
-    }
-    .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
-    .padding(.vertical, 10)
-    .background(
-      isHovered ? SubStorePalette.hover.opacity(0.65) : Color.clear,
-      in: RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.option, style: .continuous)
     )
-    .padding(.horizontal, 6)
-    .onHover { hovering in
-      withAnimation(.easeInOut(duration: 0.14)) {
-        isHovered = hovering
+    .accessibilityIdentifier("Artifact-\(artifact.name)")
+  }
+
+  private var footerActions: some View {
+    HStack(spacing: 4) {
+      editButton
+      syncButton(compact: false)
+      if hasRemoteURL {
+        directLinkButton(compact: false)
       }
+      Spacer(minLength: 0)
+      copyConfigButton
+    }
+  }
+
+  private func syncButton(compact: Bool) -> some View {
+    ResourceCardFooterButton(
+      compact ? "同步" : "立即同步",
+      systemImage: "arrow.triangle.2.circlepath",
+      helpText: "立即同步此产物",
+      accessibilityLabelText: "立即同步",
+      isBusy: isSyncing,
+      accessibilityIdentifierValue: "立即同步Artifact-\(artifact.name)",
+      action: onSyncNow
+    )
+    .disabled(isSyncing)
+  }
+
+  private var editButton: some View {
+    ResourceCardFooterButton(
+      "编辑",
+      systemImage: "pencil",
+      style: .primary,
+      helpText: "编辑同步产物配置",
+      accessibilityLabelText: "编辑同步产物配置",
+      accessibilityIdentifierValue: "编辑Artifact-\(artifact.name)",
+      action: onOpen
+    )
+  }
+
+  private func directLinkButton(compact: Bool) -> some View {
+    ResourceCardFooterButton(
+      compact ? nil : "直链",
+      systemImage: "link",
+      helpText: "复制远程直链",
+      accessibilityLabelText: "复制远程直链",
+      accessibilityIdentifierValue: "复制Artifact直链-\(artifact.name)",
+      action: onCopyRemoteURL
+    )
+  }
+
+  private var copyConfigButton: some View {
+    ResourceCardFooterButton(
+      "复制",
+      systemImage: "doc.on.doc",
+      helpText: "复制产物 JSON 配置",
+      accessibilityLabelText: "复制产物配置",
+      accessibilityIdentifierValue: "复制Artifact配置-\(artifact.name)",
+      action: onCopyConfig
+    )
+  }
+
+  @ViewBuilder
+  private var metaTagsRow: some View {
+    let trimmedCron = artifact.cron?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let tags = artifact.tag ?? []
+    let showsLocalOnly = artifact.upload == false
+    let prefixCount = (showsLocalOnly ? 1 : 0) + (trimmedCron.isEmpty ? 0 : 1)
+    let allowedTags = max(0, 3 - prefixCount)
+    let visibleTags = Array(tags.prefix(allowedTags))
+    let overflowCount = max(0, tags.count - visibleTags.count)
+
+    if showsLocalOnly || !trimmedCron.isEmpty || !tags.isEmpty {
+      HStack(spacing: 4) {
+        if showsLocalOnly {
+          KindTag(verbatim: "仅本地")
+        }
+        if !trimmedCron.isEmpty {
+          KindTag(verbatim: trimmedCron, systemImage: "clock")
+        }
+        ForEach(visibleTags, id: \.self) { tag in
+          KindTag(verbatim: tag)
+        }
+        if overflowCount > 0 {
+          KindTag(verbatim: "+\(overflowCount)")
+        }
+      }
+      .fixedSize()
     }
   }
 
@@ -152,7 +196,7 @@ struct ArtifactRowView: View {
     }
 
     if let date = artifact.lastUpdated {
-      return "\(sourcePart) · 更新于 \(date.formatted(.relative(presentation: .named)))"
+      return "\(sourcePart) · \(date.formatted(.relative(presentation: .named)))"
     }
     return "\(sourcePart) · 尚未同步"
   }

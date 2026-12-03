@@ -52,16 +52,14 @@ struct ArtifactEditorView: View {
     VStack(spacing: 0) {
       topHeaderBar
 
-      Group {
+      ZStack {
         if isLoading {
-          VStack(spacing: 10) {
-            ProgressView()
-            Text("正在加载同步产物配置…")
-              .font(SubStoreTypography.facts)
-              .foregroundStyle(SubStorePalette.ink2)
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(SubStorePalette.desk)
+          MacFormEditorSkeleton(
+            showsSegmented: false,
+            showsIconCard: true,
+            accessibilityLabelText: "正在加载同步产物配置"
+          )
+          .transition(.opacity)
         } else if let loadError {
           ScrollView {
             EmptyStateCard(
@@ -79,13 +77,16 @@ struct ArtifactEditorView: View {
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .background(SubStorePalette.desk)
+          .transition(.opacity)
         } else {
           editorBody
+            .transition(.opacity)
         }
       }
+      .subStoreContentReveal(value: isLoading ? 0 : (loadError != nil ? 1 : 2))
     }
     .frame(minWidth: 660, idealWidth: 740, minHeight: 560, idealHeight: 650)
-    .background(SubStorePalette.desk)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .interactiveDismissDisabled(isDirty || store.writeState == .submitting)
     .task { await loadDraft() }
     .sheet(isPresented: $showsTagPicker) {
@@ -476,11 +477,12 @@ struct ArtifactEditorView: View {
 
   private var outputPlatformSection: some View {
     Section {
-      Picker("输出平台", selection: $draft.platform) {
-        ForEach(platformOptions, id: \.rawValue) { platform in
-          Text(verbatim: platform.title).tag(platform)
-        }
-      }
+      SubStoreMenuSelectRow(
+        "输出平台",
+        selection: $draft.platform,
+        options: platformOptions,
+        optionLabel: \.title
+      )
 
       Toggle("包含不支持的代理协议", isOn: $draft.includeUnsupportedProxy)
         .toggleStyle(.soft)

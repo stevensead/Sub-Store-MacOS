@@ -8,8 +8,23 @@ struct SyntaxHighlighterTests {
   func 自动语言检测覆盖JSON与YAML与JS与TS与纯文本() {
     #expect(SubStoreCodeLanguage.detect(content: "", filenameHint: "clash.yaml") == .yaml)
     #expect(SubStoreCodeLanguage.detect(content: "", filenameHint: "config.json5") == .json)
+    #expect(
+      SubStoreCodeLanguage.detect(content: "", filenameHint: "WddzzzShadowrocket.conf") == .ini
+    )
+    #expect(SubStoreCodeLanguage.detect(content: "", filenameHint: "surge.ini") == .ini)
     #expect(SubStoreCodeLanguage.detect(content: "", filenameHint: "script.ts") == .typescript)
     #expect(SubStoreCodeLanguage.detect(content: "", filenameHint: "op.js") == .javascript)
+
+    let conf = """
+      # Shadowrocket config
+      [General]
+      bypass-system = true
+      dns-server = 223.5.5.5, 119.29.29.29
+      [Rule]
+      DOMAIN-SUFFIX,apple.com,DIRECT
+      FINAL,PROXY
+      """
+    #expect(SubStoreCodeLanguage.detect(content: conf) == .ini)
 
     let json = #"{"name": "hk", "port": 443, "udp": true}"#
     #expect(SubStoreCodeLanguage.detect(content: json) == .json)
@@ -83,6 +98,25 @@ struct SyntaxHighlighterTests {
       language: .typescript
     )
     #expect(tsSpans.contains { $0.token == .keyword })
+
+    // Conf / INI
+    let iniSpans = SubStoreSyntaxHighlighter.tokenize(
+      """
+      # Shadowrocket 配置
+      [General]
+      bypass-system = true
+      dns-server = 223.5.5.5
+      [Rule]
+      DOMAIN-SUFFIX,apple.com,DIRECT
+      """,
+      language: .ini
+    )
+    #expect(iniSpans.contains { $0.token == .comment })
+    #expect(iniSpans.contains { $0.token == .keyword })
+    #expect(iniSpans.contains { $0.token == .tag })
+    #expect(iniSpans.contains { $0.token == .constant })
+    #expect(iniSpans.contains { $0.token == .type })
+    #expect(iniSpans.contains { $0.token == .string })
   }
 
   @Test

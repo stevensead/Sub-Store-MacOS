@@ -16,7 +16,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "6A74BA3EF0B05343E1D8DE68"
-               BuildableName = "SubStoreMac.app"
+               BuildableName = "Sub Store.app"
                BlueprintName = "SubStoreMac"
                ReferencedContainer = "container:SubStoreMac.xcodeproj">
             </BuildableReference>
@@ -34,7 +34,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "6A74BA3EF0B05343E1D8DE68"
-            BuildableName = "SubStoreMac.app"
+            BuildableName = "Sub Store.app"
             BlueprintName = "SubStoreMac"
             ReferencedContainer = "container:SubStoreMac.xcodeproj">
          </BuildableReference>
@@ -70,7 +70,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "6A74BA3EF0B05343E1D8DE68"
-            BuildableName = "SubStoreMac.app"
+            BuildableName = "Sub Store.app"
             BlueprintName = "SubStoreMac"
             ReferencedContainer = "container:SubStoreMac.xcodeproj">
          </BuildableReference>
@@ -89,7 +89,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "6A74BA3EF0B05343E1D8DE68"
-            BuildableName = "SubStoreMac.app"
+            BuildableName = "Sub Store.app"
             BlueprintName = "SubStoreMac"
             ReferencedContainer = "container:SubStoreMac.xcodeproj">
          </BuildableReference>

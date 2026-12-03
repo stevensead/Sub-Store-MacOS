@@ -317,7 +317,7 @@ struct BackendManagementView: View {
 
 // MARK: - 编辑后端弹窗
 
-private struct BackendProfileEditorSheet: View {
+struct BackendProfileEditorSheet: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(AppState.self) private var appState
   @Environment(AppNotificationCenter.self) private var notifications

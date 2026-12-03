@@ -40,18 +40,10 @@ nonisolated enum SubStoreCodeFormatter {
       return try formatJSON(text)
     case .yaml:
       return formatYAML(text)
+    case .ini:
+      return formatINI(text)
     case .javascript, .typescript:
-      let normalized = normalizeTrailingWhitespace(text)
-      let validation = validateBrackets(normalized)
-      let message =
-        validation.isValid
-        ? (normalized == text ? "代码已规整，括号与引号平衡" : "已清理行尾空白，语法检查通过")
-        : validation.message
-      return CodeFormatResult(
-        formatted: normalized,
-        message: message,
-        didChange: normalized != text
-      )
+      return formatScript(text)
     case .plainText:
       let normalized = normalizeTrailingWhitespace(text)
       return CodeFormatResult(
@@ -72,6 +64,8 @@ nonisolated enum SubStoreCodeFormatter {
       return validateJSON(text)
     case .yaml:
       return validateYAML(text)
+    case .ini:
+      return validateINI(text)
     case .javascript, .typescript:
       return validateBrackets(text)
     case .plainText:
@@ -210,6 +204,7 @@ nonisolated enum SubStoreCodeFormatter {
     let rawLines = unified.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
     var replacedTabs = 0
     var trimmedLines = 0
+    var collapsedBlankLines = 0
 
     let cleanedLines = rawLines.map { line -> String in
       var current = line
@@ -230,7 +225,30 @@ nonisolated enum SubStoreCodeFormatter {
       return trimmed
     }
 
-    let formatted = cleanedLines.joined(separator: "\n")
+    // 合并超过 1 行的连续空行（保留末尾单换行）
+    var normalizedLines: [String] = []
+    normalizedLines.reserveCapacity(cleanedLines.count)
+    var consecutiveEmpty = 0
+    for (idx, line) in cleanedLines.enumerated() {
+      if line.isEmpty {
+        // 保留文件结尾的尾随换行标记
+        if idx == cleanedLines.count - 1 {
+          normalizedLines.append(line)
+        } else {
+          consecutiveEmpty += 1
+          if consecutiveEmpty <= 1 {
+            normalizedLines.append(line)
+          } else {
+            collapsedBlankLines += 1
+          }
+        }
+      } else {
+        consecutiveEmpty = 0
+        normalizedLines.append(line)
+      }
+    }
+
+    let formatted = normalizedLines.joined(separator: "\n")
     let validation = validateYAML(formatted)
     if !validation.isValid {
       return CodeFormatResult(
@@ -241,8 +259,9 @@ nonisolated enum SubStoreCodeFormatter {
     }
 
     var notes: [String] = []
-    if replacedTabs > 0 { notes.append("已转换 \(replacedTabs) 处缩进 Tab") }
+    if replacedTabs > 0 { notes.append("已转换 \(replacedTabs) 处缩进 Tab 为 2 空格") }
     if trimmedLines > 0 { notes.append("已清理 \(trimmedLines) 行尾空白") }
+    if collapsedBlankLines > 0 { notes.append("已规范 \(collapsedBlankLines) 处多余空行") }
     let message = notes.isEmpty ? "YAML 格式规范，未发现语法问题" : notes.joined(separator: "，")
     return CodeFormatResult(formatted: formatted, message: message, didChange: formatted != text)
   }
@@ -328,7 +347,260 @@ nonisolated enum SubStoreCodeFormatter {
     return activeQuote.map(String.init)
   }
 
-  // MARK: - JavaScript / TypeScript 括号与引号平衡检查
+  // MARK: - Conf / INI 规范化与基础校验
+
+  private static func formatINI(_ text: String) -> CodeFormatResult {
+    let unified = text.replacingOccurrences(of: "\r\n", with: "\n")
+      .replacingOccurrences(of: "\r", with: "\n")
+    let rawLines = unified.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+    var trimmedLines = 0
+    var collapsedBlankLines = 0
+    var normalizedLines: [String] = []
+    normalizedLines.reserveCapacity(rawLines.count)
+
+    var consecutiveEmpty = 0
+    for (idx, rawLine) in rawLines.enumerated() {
+      let cleaned = trimTrailingSpaces(rawLine)
+      if cleaned != rawLine { trimmedLines += 1 }
+      if cleaned.isEmpty {
+        if idx == rawLines.count - 1 {
+          normalizedLines.append("")
+        } else {
+          consecutiveEmpty += 1
+          if consecutiveEmpty <= 1 {
+            normalizedLines.append("")
+          } else {
+            collapsedBlankLines += 1
+          }
+        }
+      } else {
+        consecutiveEmpty = 0
+        normalizedLines.append(cleaned)
+      }
+    }
+
+    let formatted = normalizedLines.joined(separator: "\n")
+    let validation = validateINI(formatted)
+    if !validation.isValid {
+      return CodeFormatResult(
+        formatted: formatted,
+        message: "已清理行尾空白，但存在问题：\(validation.message)",
+        didChange: formatted != text
+      )
+    }
+
+    var notes: [String] = []
+    if trimmedLines > 0 { notes.append("已清理 \(trimmedLines) 行尾空白") }
+    if collapsedBlankLines > 0 { notes.append("已规范 \(collapsedBlankLines) 处多余空行") }
+    let message = notes.isEmpty ? "Conf / INI 格式规范，未发现语法问题" : notes.joined(separator: "，")
+    return CodeFormatResult(formatted: formatted, message: message, didChange: formatted != text)
+  }
+
+  private static func validateINI(_ text: String) -> CodeValidationResult {
+    let lines = text.replacingOccurrences(of: "\r\n", with: "\n")
+      .split(separator: "\n", omittingEmptySubsequences: false)
+    for (idx, rawLine) in lines.enumerated() {
+      let lineNumber = idx + 1
+      let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+      if trimmed.isEmpty || trimmed.hasPrefix("#") || trimmed.hasPrefix(";")
+        || trimmed.hasPrefix("//")
+      {
+        continue
+      }
+      if trimmed.hasPrefix("["), !trimmed.contains("]") {
+        return CodeValidationResult(
+          isValid: false,
+          message: "第 \(lineNumber) 行配置节头缺少闭合的 ]",
+          line: lineNumber
+        )
+      }
+    }
+    return CodeValidationResult(isValid: true, message: "Conf / INI 基础语法校验通过", line: nil)
+  }
+
+  // MARK: - JavaScript / TypeScript 基础缩进与括号平衡检查
+
+  private static func formatScript(_ text: String) -> CodeFormatResult {
+    let cleaned = normalizeTrailingWhitespace(text)
+    let validation = validateBrackets(cleaned)
+    guard validation.isValid else {
+      return CodeFormatResult(
+        formatted: cleaned,
+        message: validation.message,
+        didChange: cleaned != text
+      )
+    }
+
+    let indented = reindentScriptLines(cleaned)
+    let didChange = indented != text
+    let message =
+      didChange
+      ? "已按 2 空格规整缩进并清理行尾空白，语法检查通过"
+      : "代码缩进与语法已规范"
+    return CodeFormatResult(formatted: indented, message: message, didChange: didChange)
+  }
+
+  /// 对 JS/TS 执行基于括号栈的 2 空格自动缩进（跳过多行模板字符串与块注释内部）。
+  private static func reindentScriptLines(_ text: String) -> String {
+    let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+    var result: [String] = []
+    result.reserveCapacity(lines.count)
+
+    var bracketIndentStack: [Int] = []
+    var inBlockComment = false
+    var inTemplateString = false
+
+    for rawLine in lines {
+      if inTemplateString {
+        result.append(rawLine)
+        scanScriptLine(
+          rawLine,
+          startIndex: 0,
+          lineIndent: bracketIndentStack.last.map { $0 + 1 } ?? 0,
+          bracketIndentStack: &bracketIndentStack,
+          inBlockComment: &inBlockComment,
+          inTemplateString: &inTemplateString
+        )
+        continue
+      }
+
+      let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+      if trimmed.isEmpty {
+        result.append("")
+        continue
+      }
+
+      let currentIndent = bracketIndentStack.last.map { $0 + 1 } ?? 0
+
+      if inBlockComment {
+        let indent = String(repeating: "  ", count: currentIndent)
+        let prefix = trimmed.hasPrefix("*") ? " " : ""
+        result.append("\(indent)\(prefix)\(trimmed)")
+        scanScriptLine(
+          trimmed,
+          startIndex: 0,
+          lineIndent: currentIndent,
+          bracketIndentStack: &bracketIndentStack,
+          inBlockComment: &inBlockComment,
+          inTemplateString: &inTemplateString
+        )
+        continue
+      }
+
+      // 行首连续闭合符号逐个回退到对应开括号所在行的缩进层级（如 `})` 回到 `.map(p => {` 所在层级）
+      let chars = Array(trimmed)
+      var leadingIndex = 0
+      var lineIndent = currentIndent
+      while leadingIndex < chars.count {
+        let ch = chars[leadingIndex]
+        if ch == "}" || ch == "]" || ch == ")" {
+          if let matchedIndent = bracketIndentStack.popLast() {
+            lineIndent = matchedIndent
+          } else {
+            lineIndent = max(0, lineIndent - 1)
+          }
+          leadingIndex += 1
+        } else {
+          break
+        }
+      }
+
+      let indent = String(repeating: "  ", count: lineIndent)
+      result.append("\(indent)\(trimmed)")
+
+      scanScriptLine(
+        trimmed,
+        startIndex: leadingIndex,
+        lineIndent: lineIndent,
+        bracketIndentStack: &bracketIndentStack,
+        inBlockComment: &inBlockComment,
+        inTemplateString: &inTemplateString
+      )
+    }
+
+    return result.joined(separator: "\n")
+  }
+
+  private static func scanScriptLine(
+    _ line: String,
+    startIndex: Int,
+    lineIndent: Int,
+    bracketIndentStack: inout [Int],
+    inBlockComment: inout Bool,
+    inTemplateString: inout Bool
+  ) {
+    let chars = Array(line)
+    let count = chars.count
+    var i = startIndex
+
+    while i < count {
+      let ch = chars[i]
+
+      if inBlockComment {
+        if ch == "*", i + 1 < count, chars[i + 1] == "/" {
+          inBlockComment = false
+          i += 2
+          continue
+        }
+        i += 1
+        continue
+      }
+
+      if inTemplateString {
+        if ch == "\\" {
+          i += 2
+          continue
+        }
+        if ch == "`" {
+          inTemplateString = false
+        }
+        i += 1
+        continue
+      }
+
+      if ch == "/", i + 1 < count {
+        if chars[i + 1] == "/" {
+          break
+        }
+        if chars[i + 1] == "*" {
+          inBlockComment = true
+          i += 2
+          continue
+        }
+      }
+
+      if ch == "\"" || ch == "'" {
+        let quote = ch
+        i += 1
+        while i < count {
+          if chars[i] == "\\" {
+            i += 2
+            continue
+          }
+          if chars[i] == quote {
+            i += 1
+            break
+          }
+          i += 1
+        }
+        continue
+      }
+
+      if ch == "`" {
+        inTemplateString = true
+        i += 1
+        continue
+      }
+
+      if ch == "{" || ch == "[" || ch == "(" {
+        bracketIndentStack.append(lineIndent)
+      } else if ch == "}" || ch == "]" || ch == ")" {
+        _ = bracketIndentStack.popLast()
+      }
+
+      i += 1
+    }
+  }
 
   private static func validateBrackets(_ text: String) -> CodeValidationResult {
     struct OpenToken {

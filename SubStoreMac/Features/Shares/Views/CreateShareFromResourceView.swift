@@ -13,17 +13,16 @@ struct CreateShareFromResourceView: View {
   @State private var store = SharesStore()
 
   var body: some View {
-    Group {
+    ZStack {
       switch store.loadState {
       case .idle, .loading:
-        VStack(spacing: 10) {
-          ProgressView()
-          Text("正在加载分享配置…")
-            .font(SubStoreTypography.facts)
-            .foregroundStyle(SubStorePalette.ink2)
-        }
+        MacFormEditorSkeleton(
+          showsSegmented: false,
+          showsIconCard: false,
+          accessibilityLabelText: "正在加载分享配置"
+        )
         .frame(minWidth: 660, idealWidth: 740, minHeight: 580, idealHeight: 680)
-        .background(SubStorePalette.desk)
+        .transition(.opacity)
 
       case .failed(let message):
         VStack(spacing: 16) {
@@ -46,7 +45,8 @@ struct CreateShareFromResourceView: View {
         }
         .padding(32)
         .frame(minWidth: 660, idealWidth: 740, minHeight: 580, idealHeight: 680)
-        .background(SubStorePalette.desk)
+        .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
+        .transition(.opacity)
 
       default:
         ShareEditorView(
@@ -57,8 +57,10 @@ struct CreateShareFromResourceView: View {
         )
         .environment(appState)
         .environment(notifications)
+        .transition(.opacity)
       }
     }
+    .subStoreContentReveal(value: store.loadState.skeletonVisualStage)
     .tint(SubStorePalette.control)
     .task(id: appState.connectionContextID) {
       store.configure(

@@ -1,21 +1,35 @@
 import SwiftUI
 
-/// macOS 桌面文件与 Mihomo 配置列表行：
-/// - 展示自定义图标、普通文件 / Mihomo 配置徽章、来源与标签摘要；
-/// - 鼠标悬停显现快捷操作（预览、代码编辑、编辑配置、复制下载链接）；
-/// - 预览加载中行尾显示轻量菊花。
-struct FileRowView: View {
+/// macOS 桌面文件与 Mihomo 配置方案 A 三段式资源卡片：
+/// - 顶区：32×32pt 圆角图标 + 完整标题 + 右侧语言/类型徽标 + 下方 3pt 聚合来源摘要、处理步数与最多 3 枚标签胶囊；
+/// - 底区：微浅操作槽 + 由网格层 `CardFooterDensity` 离散档位驱动的单套按钮组（零 `ViewThatFits` 探测）。
+struct FileRowView: View, Equatable {
+  @Environment(\.cardFooterDensity) private var footerDensity
+
   let file: FileDefinition
   let isPreviewing: Bool
   let showsCustomIcon: Bool
   let defaultIconColor: Bool
   let defaultIconFit: ImageFitMode
+  var canShare: Bool = true
+  var isReordering: Bool = false
+  var isDropTargeted: Bool = false
   let onPreview: () -> Void
   let onCodeEdit: () -> Void
   let onEdit: () -> Void
+  var onShare: () -> Void = {}
   let onCopyLink: () -> Void
 
-  @State private var isHovered = false
+  nonisolated static func == (lhs: FileRowView, rhs: FileRowView) -> Bool {
+    lhs.file == rhs.file
+      && lhs.isPreviewing == rhs.isPreviewing
+      && lhs.showsCustomIcon == rhs.showsCustomIcon
+      && lhs.defaultIconColor == rhs.defaultIconColor
+      && lhs.defaultIconFit == rhs.defaultIconFit
+      && lhs.canShare == rhs.canShare
+      && lhs.isReordering == rhs.isReordering
+      && lhs.isDropTargeted == rhs.isDropTargeted
+  }
 
   private var isLocalEditable: Bool {
     if file.normalizedType == .mihomo {
@@ -25,116 +39,169 @@ struct FileRowView: View {
     return file.source != "remote"
   }
 
+  private var processStepCount: Int {
+    file.process?.filter { $0.type != "Quick Setting Operator" }.count ?? 0
+  }
+
+  private var visibleTags: [String] {
+    Array((file.tag ?? []).prefix(3))
+  }
+
+  private var overflowTagCount: Int {
+    max(0, (file.tag?.count ?? 0) - 3)
+  }
+
+  private var kindOrLanguageBadge: String {
+    if file.normalizedType == .mihomo {
+      return "Mihomo"
+    }
+    if let language = file.editorLanguage.flatMap({ EditorLanguage(rawValue: $0) }),
+      language != .auto
+    {
+      return language.title
+    }
+    return "文件"
+  }
+
   var body: some View {
-    HStack(spacing: 12) {
-      ResourceIconView(
-        urlString: showsCustomIcon ? file.icon : nil,
-        name: file.displayTitle,
-        isIconColor: file.isIconColor ?? defaultIconColor,
-        iconFit: file.iconFit ?? defaultIconFit,
-        fallbackSystemImage: file.normalizedType == .mihomo ? "slider.horizontal.3" : "doc.text",
-        size: 38,
-        cornerRadius: 10
-      )
-
-      VStack(alignment: .leading, spacing: 3) {
-        HStack(spacing: 6) {
-          Text(verbatim: file.displayTitle)
-            .font(SubStoreTypography.rowTitle)
-            .foregroundStyle(SubStorePalette.ink)
-            .lineLimit(1)
-
-          StatusPill(
-            Text(verbatim: file.normalizedType.title),
-            tone: file.normalizedType == .mihomo ? .attention : .blue
+    SubStoreResourceCard(
+      fixedHeight: SubStoreResourceCardHeight.file,
+      isReordering: isReordering,
+      isDropTargeted: isDropTargeted,
+      onPrimaryTap: onPreview,
+      primaryTapAccessibilityLabel: "预览 \(file.displayTitle)",
+      header: {
+        HStack(alignment: .top, spacing: 9) {
+          ResourceIconView(
+            urlString: showsCustomIcon ? file.icon : nil,
+            name: file.displayTitle,
+            isIconColor: file.isIconColor ?? defaultIconColor,
+            iconFit: file.iconFit ?? defaultIconFit,
+            fallbackSystemImage: file.normalizedType == .mihomo
+              ? "slider.horizontal.3" : "doc.text",
+            size: 32,
+            cornerRadius: 8
           )
 
-          if let processCount = file.process?.filter({ $0.type != "Quick Setting Operator" }).count,
-            processCount > 0
-          {
-            KindTag(verbatim: "\(processCount) 步操作")
-          }
-        }
+          VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .center, spacing: 6) {
+              Text(verbatim: file.displayTitle)
+                .font(SubStoreTypography.cardTitle)
+                .foregroundStyle(SubStorePalette.ink)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .layoutPriority(1)
 
-        HStack(spacing: 6) {
-          Text(verbatim: subtitleText)
-            .font(SubStoreTypography.facts)
-            .foregroundStyle(SubStorePalette.ink3)
-            .lineLimit(1)
+              Spacer(minLength: 4)
 
-          if let tags = file.tag, !tags.isEmpty {
-            ForEach(tags.prefix(3), id: \.self) { tag in
-              KindTag(verbatim: tag)
+              KindTag(verbatim: kindOrLanguageBadge)
             }
-            if tags.count > 3 {
-              Text(verbatim: "+\(tags.count - 3)")
-                .font(SubStoreTypography.tag)
-                .foregroundStyle(SubStorePalette.faint)
+
+            HStack(alignment: .center, spacing: 5) {
+              Text(verbatim: subtitleText)
+                .font(SubStoreTypography.scaled(11.5, .regular, relativeTo: .caption))
+                .monospacedDigit()
+                .foregroundStyle(SubStorePalette.ink3)
+                .lineLimit(1)
+                .truncationMode(.tail)
+
+              if processStepCount > 0 {
+                KindTag(verbatim: "\(processStepCount) 步")
+              }
+
+              if !visibleTags.isEmpty {
+                ForEach(visibleTags, id: \.self) { tag in
+                  KindTag(verbatim: tag)
+                }
+                if overflowTagCount > 0 {
+                  KindTag(verbatim: "+\(overflowTagCount)")
+                }
+              }
             }
           }
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
+      },
+      bodyContent: {
+        EmptyView()
+      },
+      footer: {
+        footerActions
       }
+    )
+  }
 
-      Spacer(minLength: 10)
-
-      if isPreviewing {
-        ProgressView()
-          .controlSize(.small)
-          .accessibilityLabel("正在加载预览")
-      } else if isHovered {
-        HStack(spacing: 6) {
-          Button {
-            onPreview()
-          } label: {
-            Label("预览", systemImage: "eye")
-          }
-          .buttonStyle(.quiet(.small))
-          .help("预览处理后的文件内容")
-
-          if isLocalEditable {
-            Button {
-              onCodeEdit()
-            } label: {
-              Label("代码", systemImage: "chevron.left.forwardslash.chevron.right")
-            }
-            .buttonStyle(.quiet(.small))
-            .help("直接打开宽屏代码编辑器")
-          }
-
-          Button {
-            onEdit()
-          } label: {
-            Label("编辑", systemImage: "pencil")
-          }
-          .buttonStyle(.secondary(.small))
-          .help("编辑文件与来源配置")
-
-          Button {
-            onCopyLink()
-          } label: {
-            Image(systemName: "link")
-          }
-          .buttonStyle(.quiet(.small))
-          .help("复制原始下载直链")
-        }
-        .transition(.opacity)
+  private var footerActions: some View {
+    HStack(spacing: 4) {
+      editButton
+      previewButton
+      if isLocalEditable {
+        codeButton
       }
+      if footerDensity == .expanded, canShare {
+        shareButton
+      }
+      Spacer(minLength: 0)
+      copyButton(compact: false)
     }
-    .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
-    .padding(.vertical, 11)
-    .background {
-      if isHovered {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-          .fill(SubStorePalette.hover.opacity(0.7))
-          .padding(.horizontal, 8)
-      }
-    }
-    .contentShape(Rectangle())
-    .onHover { hovering in
-      withAnimation(.easeOut(duration: 0.14)) {
-        isHovered = hovering
-      }
-    }
+  }
+
+  private var editButton: some View {
+    ResourceCardFooterButton(
+      "编辑",
+      systemImage: "pencil",
+      style: .primary,
+      helpText: "编辑文件与来源配置",
+      accessibilityLabelText: "编辑文件与来源配置",
+      accessibilityIdentifierValue: "编辑文件-\(file.name)",
+      action: onEdit
+    )
+  }
+
+  private var codeButton: some View {
+    ResourceCardFooterButton(
+      "代码",
+      systemImage: "chevron.left.forwardslash.chevron.right",
+      helpText: "直接打开宽屏代码编辑器",
+      accessibilityLabelText: "代码编辑器打开",
+      accessibilityIdentifierValue: "代码编辑文件-\(file.name)",
+      action: onCodeEdit
+    )
+  }
+
+  private var previewButton: some View {
+    ResourceCardFooterButton(
+      "预览",
+      systemImage: "eye",
+      helpText: "预览处理后的文件内容",
+      accessibilityLabelText: "预览处理后的文件内容",
+      isBusy: isPreviewing,
+      accessibilityIdentifierValue: "预览文件-\(file.name)",
+      action: onPreview
+    )
+    .disabled(isPreviewing)
+  }
+
+  private var shareButton: some View {
+    ResourceCardFooterButton(
+      "分享",
+      systemImage: "paperplane",
+      helpText: "创建公开分享链接",
+      accessibilityLabelText: "创建公开分享",
+      accessibilityIdentifierValue: "分享文件-\(file.name)",
+      action: onShare
+    )
+  }
+
+  private func copyButton(compact: Bool) -> some View {
+    ResourceCardFooterButton(
+      compact ? nil : "复制",
+      systemImage: "doc.on.doc",
+      helpText: "复制原始下载直链",
+      accessibilityLabelText: "复制原始下载直链",
+      accessibilityIdentifierValue: "复制文件链接-\(file.name)",
+      action: onCopyLink
+    )
   }
 
   private var subtitleText: String {
@@ -149,13 +216,13 @@ struct FileRowView: View {
       switch sourceType {
       case .subscription:
         if let name = file.sourceName, !name.isEmpty {
-          parts.append("单条订阅「\(name)」")
+          parts.append("单条「\(name)」")
         } else {
           parts.append("单条订阅")
         }
       case .collection:
         if let name = file.sourceName, !name.isEmpty {
-          parts.append("组合订阅「\(name)」")
+          parts.append("组合「\(name)」")
         } else {
           parts.append("组合订阅")
         }
@@ -168,11 +235,6 @@ struct FileRowView: View {
       }
     } else {
       parts.append(file.source == "remote" ? "远程文件" : "本地文件")
-      if let language = file.editorLanguage.flatMap({ EditorLanguage(rawValue: $0) }),
-        language != .auto
-      {
-        parts.append(language.title)
-      }
     }
     if file.download?.boolValue == true {
       parts.append("附件下载")

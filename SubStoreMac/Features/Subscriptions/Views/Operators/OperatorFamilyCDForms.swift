@@ -103,7 +103,7 @@ final class RegexNSTextField: NSTextField {
 }
 
 /// 桌面正则快捷符号插入胶囊栏（点击直接追加常用正则片段）。
-private struct RegexSnippetBar: View {
+struct RegexSnippetBar: View {
   private static let snippets = [".*", "(?i)", "^", "$", "|", "()", "[]", "\\", "\\d+", "\\s+"]
   let onInsert: (String) -> Void
 

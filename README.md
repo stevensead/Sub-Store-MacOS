@@ -98,6 +98,12 @@ xcodebuild -project SubStoreMac.xcodeproj \
 
 # 使用 Xcode 自带 swift-format 执行严格代码格式检查
 ./Scripts/lint.sh
+
+# 打包无开发者签名（ad-hoc 签名、未公证）的 Release DMG 与 SHA-256 校验文件
+# 默认读取 Config/Shared.xcconfig 中的 MARKETING_VERSION，ARCH 默认 arm64（支持 arm64|x86_64|universal）
+./Scripts/package-dmg.sh
+# 示例：打包通用二进制（Apple Silicon + Intel）
+# ARCH=universal ./Scripts/package-dmg.sh
 ```
 
 ---
@@ -108,7 +114,7 @@ xcodebuild -project SubStoreMac.xcodeproj \
 Sub-Store-MacOS/
 ├── project.yml                  # XcodeGen 工程描述文件（Swift 6.0 严格并发）
 ├── Config/                      # Shared / Debug / Release xcconfig
-├── Scripts/                     # lint.sh（swift-format 严格检查）
+├── Scripts/                     # lint.sh（swift-format 严格检查）、package-dmg.sh 与 make-dmg-bg.swift（DMG 打包）
 ├── SubStoreMac/
 │   ├── App/                     # 应用入口、菜单快捷键、双栏主窗口、独立 Settings 窗口与跨模块同步总线
 │   ├── Core/

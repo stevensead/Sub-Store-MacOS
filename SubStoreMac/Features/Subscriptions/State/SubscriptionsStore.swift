@@ -38,8 +38,12 @@ final class SubscriptionsStore {
 
   private(set) var loadState: LoadState = .idle
   private(set) var writeState: WriteState = .ready
-  private(set) var subscriptions: [Subscription] = []
-  private(set) var collections: [Collection] = []
+  private(set) var subscriptions: [Subscription] = [] {
+    didSet { dataRevision &+= 1 }
+  }
+  private(set) var collections: [Collection] = [] {
+    didSet { dataRevision &+= 1 }
+  }
   /// 当前正在拉取即时预览的条目键（如 `"sub:机场A"` / `"col:日常"`），用于行尾菊花与防重复点击。
   private(set) var previewingKey: String?
   /// 当前内存缓存归属的连接上下文标识。
@@ -74,6 +78,16 @@ final class SubscriptionsStore {
   @ObservationIgnored private var inFlightFlowKeys = Set<String>()
   @ObservationIgnored private var pendingFlowQueue: [String] = []
   @ObservationIgnored private var nowProvider: () -> Date
+  @ObservationIgnored private var dataRevision: UInt64 = 0
+  @ObservationIgnored private var cachedMetadataRevision: UInt64 = .max
+  @ObservationIgnored private var cachedTags: [String] = []
+  @ObservationIgnored private var cachedHasRemote = false
+  @ObservationIgnored private var cachedHasLocal = false
+  @ObservationIgnored private var cachedHasUntagged = false
+  @ObservationIgnored private var cachedFilteredSubsKey: (UInt64, ListFilter, String)?
+  @ObservationIgnored private var cachedFilteredSubs: [Subscription] = []
+  @ObservationIgnored private var cachedFilteredColsKey: (UInt64, ListFilter, String)?
+  @ObservationIgnored private var cachedFilteredCols: [Collection] = []
 
   /// 内存流量缓存有效期（10 分钟）。
   static let flowCacheTTL: TimeInterval = 10 * 60
@@ -84,71 +98,131 @@ final class SubscriptionsStore {
     self.nowProvider = nowProvider
   }
 
-  var tags: [String] {
-    orderedUniqueTags(
-      subscriptions.map { $0.tag ?? [] } + collections.map { $0.tag ?? [] }
+  private func ensureMetadataCache() {
+    let subs = subscriptions
+    let cols = collections
+    guard cachedMetadataRevision != dataRevision else { return }
+    cachedMetadataRevision = dataRevision
+    cachedTags = orderedUniqueTags(
+      subs.map { $0.tag ?? [] } + cols.map { $0.tag ?? [] }
     )
+    cachedHasRemote = subs.contains { $0.source == .remote }
+    cachedHasLocal = subs.contains { $0.source == .local }
+    cachedHasUntagged =
+      subs.contains { ($0.tag ?? []).isEmpty }
+      || cols.contains { ($0.tag ?? []).isEmpty }
+  }
+
+  var tags: [String] {
+    ensureMetadataCache()
+    return cachedTags
   }
 
   var hasRemoteSubscriptions: Bool {
-    subscriptions.contains { $0.source == .remote }
+    ensureMetadataCache()
+    return cachedHasRemote
   }
 
   var hasLocalSubscriptions: Bool {
-    subscriptions.contains { $0.source == .local }
+    ensureMetadataCache()
+    return cachedHasLocal
   }
 
   var hasUntaggedItems: Bool {
-    subscriptions.contains { ($0.tag ?? []).isEmpty }
-      || collections.contains { ($0.tag ?? []).isEmpty }
+    ensureMetadataCache()
+    return cachedHasUntagged
   }
 
   var filteredSubscriptions: [Subscription] {
-    subscriptions.filter { subscription in
-      let matchesFilter: Bool =
-        switch listFilter {
-        case .all:
-          true
-        case .remote:
-          subscription.source == .remote
-        case .local:
-          subscription.source == .local
-        case .untagged:
-          (subscription.tag ?? []).isEmpty
-        case .tag(let tag):
-          (subscription.tag ?? []).contains(tag)
-        }
-      guard matchesFilter else { return false }
-      return matchesSearch(
-        name: subscription.displayName ?? subscription.name,
-        rawName: subscription.name,
-        remark: subscription.remark,
-        tags: subscription.tag ?? []
-      )
+    let subs = subscriptions
+    let filter = listFilter
+    let query = searchText
+    if let cached = cachedFilteredSubsKey,
+      cached.0 == dataRevision,
+      cached.1 == filter,
+      cached.2 == query
+    {
+      return cachedFilteredSubs
     }
+    let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    let result: [Subscription]
+    if filter == .all && keyword.isEmpty {
+      result = subs
+    } else {
+      result = subs.filter { subscription in
+        let matchesFilter: Bool =
+          switch filter {
+          case .all:
+            true
+          case .remote:
+            subscription.source == .remote
+          case .local:
+            subscription.source == .local
+          case .untagged:
+            (subscription.tag ?? []).isEmpty
+          case .tag(let tag):
+            (subscription.tag ?? []).contains(tag)
+          }
+        guard matchesFilter else { return false }
+        guard !keyword.isEmpty else { return true }
+        return matchesSearch(
+          keyword: keyword,
+          name: subscription.displayName ?? subscription.name,
+          rawName: subscription.name,
+          remark: subscription.remark,
+          tags: subscription.tag ?? []
+        )
+      }
+    }
+    cachedFilteredSubsKey = (dataRevision, filter, query)
+    cachedFilteredSubs = result
+    return result
   }
 
   var filteredCollections: [Collection] {
-    collections.filter { collection in
-      let matchesFilter: Bool =
-        switch listFilter {
-        case .all:
-          true
-        case .remote, .local:
-          false
-        case .untagged:
-          (collection.tag ?? []).isEmpty
-        case .tag(let tag):
-          (collection.tag ?? []).contains(tag)
-        }
-      guard matchesFilter else { return false }
-      return matchesSearch(
-        name: collection.displayName ?? collection.name,
-        rawName: collection.name,
-        remark: collection.remark,
-        tags: collection.tag ?? []
-      )
+    let cols = collections
+    let filter = listFilter
+    let query = searchText
+    if let cached = cachedFilteredColsKey,
+      cached.0 == dataRevision,
+      cached.1 == filter,
+      cached.2 == query
+    {
+      return cachedFilteredCols
     }
+    let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    let result: [Collection]
+    if filter == .all && keyword.isEmpty {
+      result = cols
+    } else if filter == .remote || filter == .local {
+      result = []
+    } else {
+      result = cols.filter { collection in
+        let matchesFilter: Bool =
+          switch filter {
+          case .all:
+            true
+          case .remote, .local:
+            false
+          case .untagged:
+            (collection.tag ?? []).isEmpty
+          case .tag(let tag):
+            (collection.tag ?? []).contains(tag)
+          }
+        guard matchesFilter else { return false }
+        guard !keyword.isEmpty else { return true }
+        return matchesSearch(
+          keyword: keyword,
+          name: collection.displayName ?? collection.name,
+          rawName: collection.name,
+          remark: collection.remark,
+          tags: collection.tag ?? []
+        )
+      }
+    }
+    cachedFilteredColsKey = (dataRevision, filter, query)
+    cachedFilteredCols = result
+    return result
   }
 
   var isFiltering: Bool {
@@ -755,12 +829,12 @@ final class SubscriptionsStore {
   }
 
   private func matchesSearch(
+    keyword: String,
     name: String,
     rawName: String,
     remark: String?,
     tags: [String]
   ) -> Bool {
-    let keyword = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !keyword.isEmpty else { return true }
     return name.localizedCaseInsensitiveContains(keyword)
       || rawName.localizedCaseInsensitiveContains(keyword)

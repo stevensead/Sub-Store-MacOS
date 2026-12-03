@@ -30,6 +30,7 @@ struct FileListView: View {
   @Environment(AppNotificationCenter.self) private var notifications
   @Environment(ResourceSyncBus.self) private var syncBus
   @Environment(AppTabStores.self) private var tabStores
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private var store: FilesStore { tabStores.files }
   private var isSectionActive: Bool { coordinator.isActive(section: .files) }
@@ -44,6 +45,7 @@ struct FileListView: View {
   @State private var quickCodePresentation: QuickCodeEditorPresentation?
   @State private var previewError: String?
   @State private var previewTask: Task<Void, Never>?
+  @State private var isReordering = false
 
   private var visibleFiles: [FileDefinition] {
     store.filteredFiles.filter { file in
@@ -63,59 +65,74 @@ struct FileListView: View {
     store.files.filter { $0.normalizedType == .mihomo }.count
   }
 
-  private var canReorder: Bool {
+  private var canAllowReorder: Bool {
     !store.isFiltering && kindScope == .all
+  }
+
+  private var isDragReorderActive: Bool {
+    isReordering && canAllowReorder
+  }
+
+  private var supportsShare: Bool {
+    appState.environment?.supportsShare == true
   }
 
   var body: some View {
     @Bindable var bindableStore = store
 
-    Group {
-      switch store.loadState {
-      case .idle, .loading:
-        VStack(spacing: 10) {
-          ProgressView()
-          Text("正在加载文件与 Mihomo 配置…")
-            .font(SubStoreTypography.facts)
-            .foregroundStyle(SubStorePalette.ink2)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(SubStorePalette.app)
-
-      case .failed(let message):
-        ScrollView {
-          VStack(spacing: 16) {
-            EmptyStateCard(
-              systemImage: "exclamationmark.triangle",
-              title: "文件加载失败",
-              message: "\(message)",
-              tone: .bad,
-              actionTitle: "重试",
-              actionSystemImage: "arrow.clockwise"
-            ) {
-              Task { await store.load(force: true) }
-            }
-            .frame(maxWidth: 460)
-          }
-          .padding(32)
-          .frame(maxWidth: .infinity)
-        }
-        .background(SubStorePalette.app)
-
-      default:
-        workspaceContent
+    VStack(spacing: 0) {
+      MacPageHeaderBar(
+        "文件",
+        subtitle: "\(regularCount) 个普通文件 · \(mihomoCount) 个 Mihomo 配置",
+        searchText: $bindableStore.searchText,
+        searchPrompt: "搜索文件名称、备注或标签"
+      ) {
+        headerActions
       }
+
+      ZStack {
+        switch store.loadState {
+        case .idle, .loading:
+          MacCardGridSkeleton(
+            cardHeight: SubStoreResourceCardHeight.file,
+            cardCount: 9,
+            showsFilterBar: true,
+            showsMetricBand: false,
+            accessibilityLabelText: "正在加载文件与 Mihomo 配置"
+          )
+          .transition(.opacity)
+
+        case .failed(let message):
+          ScrollView {
+            VStack(spacing: 16) {
+              EmptyStateCard(
+                systemImage: "exclamationmark.triangle",
+                title: "文件加载失败",
+                message: "\(message)",
+                tone: .bad,
+                actionTitle: "重试",
+                actionSystemImage: "arrow.clockwise"
+              ) {
+                Task { await store.load(force: true) }
+              }
+              .frame(maxWidth: 460)
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity)
+          }
+          .background(SubStorePalette.app)
+          .transition(.opacity)
+
+        default:
+          workspaceContent
+            .transition(.opacity)
+        }
+      }
+      .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+      .subStoreContentReveal(value: store.loadState.skeletonVisualStage)
     }
-    .navigationTitle("文件")
-    .navigationSubtitle("\(regularCount) 个普通文件 · \(mihomoCount) 个 Mihomo 配置")
-    .searchable(
-      text: $bindableStore.searchText,
-      placement: .toolbar,
-      prompt: "搜索文件名称、备注或标签"
-    )
-    .toolbar {
-      toolbarItems
-    }
+    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+    .background(SubStorePalette.app)
     .sheet(
       item: $activeSheet,
       onDismiss: {
@@ -250,64 +267,71 @@ struct FileListView: View {
       handleNavigationTarget()
     }
     .onAppear(perform: handleNavigationTarget)
+    .onChange(of: canAllowReorder) { _, allowed in
+      if !allowed && isReordering {
+        isReordering = false
+      }
+    }
     .onDisappear {
       previewTask?.cancel()
     }
   }
 
-  // MARK: - 桌面工具栏
+  // MARK: - 顶栏操作区
 
-  @ToolbarContentBuilder
-  private var toolbarItems: some ToolbarContent {
-    ToolbarItemGroup(placement: .primaryAction) {
-      Button {
-        Task { await store.load(force: true) }
-      } label: {
-        if store.loadState == .refreshing {
-          ProgressView()
-            .controlSize(.small)
-        } else {
-          Label("刷新列表", systemImage: "arrow.clockwise")
-        }
-      }
-      .help("重新加载文件与 Mihomo 配置列表 (⌘R)")
+  @ViewBuilder
+  private var headerActions: some View {
+    MacHeaderActionButton(
+      title: "刷新",
+      systemImage: "arrow.clockwise",
+      isLoading: store.loadState == .refreshing,
+      help: "重新加载文件与 Mihomo 配置列表 (⌘R)",
+      accessibilityIdentifierValue: "刷新文件列表"
+    ) {
+      Task { await store.load(force: true) }
+    }
 
-      Menu {
-        Button("新建普通文件…", systemImage: "doc.text") {
-          activeSheet = .editor(.create(.regular))
-        }
-        Button("新建 Mihomo 配置…", systemImage: "slider.horizontal.3") {
-          activeSheet = .editor(.create(.mihomo))
-        }
-        Divider()
-        Button("导入 Sub-Store JSON 定义…", systemImage: "square.and.arrow.down") {
-          showsImporter = true
-        }
-        Button("打开新建向导…", systemImage: "plus.rectangle.on.rectangle") {
-          activeSheet = .createType
-        }
-        Divider()
-        Button("清理后端缓存", systemImage: "sparkles") {
-          refreshBackendCache()
-        }
-      } label: {
-        Label("新建与导入", systemImage: "plus")
+    MacHeaderActionMenu(
+      title: "新建文件",
+      systemImage: "plus",
+      style: .primary,
+      help: "新建或导入文件 (⌘N)",
+      accessibilityIdentifierValue: "新建文件菜单"
+    ) {
+      Button("新建普通文件…", systemImage: "doc.text") {
+        activeSheet = .editor(.create(.regular))
       }
-      .help("新建或导入文件 (⌘N)")
+      Button("新建 Mihomo 配置…", systemImage: "slider.horizontal.3") {
+        activeSheet = .editor(.create(.mihomo))
+      }
+      Divider()
+      Button("导入 Sub-Store JSON 定义…", systemImage: "square.and.arrow.down") {
+        showsImporter = true
+      }
+      Button("打开新建向导…", systemImage: "plus.rectangle.on.rectangle") {
+        activeSheet = .createType
+      }
+      Divider()
+      Button("清理后端缓存", systemImage: "sparkles") {
+        refreshBackendCache()
+      }
     }
   }
 
-  // MARK: - 主工作台列表
+  // MARK: - 主工作台卡片网格
 
   private var workspaceContent: some View {
-    VStack(spacing: 0) {
+    let files = visibleFiles
+
+    return VStack(spacing: 0) {
       headerFilterBar
 
-      Divider()
-        .overlay(SubStorePalette.line)
+      Rectangle()
+        .fill(SubStorePalette.line)
+        .frame(height: SubStoreMetrics.Size.hairline)
 
-      List {
-        if store.files.isEmpty {
+      if store.files.isEmpty {
+        ScrollView {
           EmptyStateCard(
             systemImage: "doc.badge.plus",
             title: "还没有文件",
@@ -320,9 +344,12 @@ struct FileListView: View {
           }
           .frame(maxWidth: 480)
           .frame(maxWidth: .infinity)
-          .padding(.top, 36)
-          .plainRow()
-        } else if visibleFiles.isEmpty {
+          .padding(.top, 44)
+        }
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .background(SubStorePalette.desk)
+      } else if files.isEmpty {
+        ScrollView {
           EmptyStateCard(
             systemImage: "magnifyingglass",
             title: "没有匹配的文件",
@@ -336,30 +363,23 @@ struct FileListView: View {
           }
           .frame(maxWidth: 460)
           .frame(maxWidth: .infinity)
-          .padding(.top, 36)
-          .plainRow()
-        } else {
-          Section {
-            ForEach(Array(visibleFiles.enumerated()), id: \.element.id) { index, file in
-              fileCell(file, index: index, total: visibleFiles.count)
-                .plainRow()
-            }
-            .onMove { offsets, destination in
-              guard canReorder else { return }
-              Task { await store.move(from: offsets, to: destination) }
-            }
-          } header: {
-            SubStoreSectionTitle(
-              verbatim: kindScope == .all ? "全部文件" : kindScope.title,
-              count: visibleFiles.count,
-              topPadding: SubStoreMetrics.Spacing.sectionTopFirst
-            )
-          }
+          .padding(.top, 44)
         }
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .background(SubStorePalette.desk)
+      } else {
+        MacNativeResourceGridView(
+          sections: makeNativeFileSections(files: files),
+          topContentInset: 8,
+          bottomContentInset: SubStoreMetrics.Spacing.tabBottomClearance,
+          callbacks: makeNativeFileCallbacks(files: files)
+        )
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .background(SubStorePalette.desk)
       }
-      .plainList(bottomMargin: SubStoreMetrics.Spacing.tabBottomClearance)
     }
-    .background(SubStorePalette.app)
+    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+    .background(SubStorePalette.desk)
   }
 
   private var headerFilterBar: some View {
@@ -384,130 +404,333 @@ struct FileListView: View {
 
         Spacer(minLength: 8)
 
-        if canReorder && !store.files.isEmpty {
-          Label("支持拖拽排序 · 单击行预览原文", systemImage: "hand.draw")
-            .font(SubStoreTypography.tag)
-            .foregroundStyle(SubStorePalette.ink3)
-        } else if store.isFiltering || kindScope != .all {
+        if store.isFiltering || kindScope != .all {
           Button("清除筛选") {
             kindScope = .all
             store.clearFilters()
           }
           .buttonStyle(.quiet(.small))
+        } else if !store.files.isEmpty {
+          MacReorderToggleButton(isReordering: $isReordering)
         }
       }
 
-      ScrollView(.horizontal) {
-        HStack(spacing: 7) {
-          SubStoreFilterChip("全部标签", selected: store.listFilter == .all) {
-            store.listFilter = .all
-          }
-          ForEach(store.tags, id: \.self) { tag in
-            SubStoreFilterChip(
-              Text(verbatim: tag),
-              selected: store.listFilter == .tag(tag)
-            ) {
-              store.listFilter = .tag(tag)
+      ScrollViewReader { scrollProxy in
+        ScrollView(.horizontal) {
+          HStack(spacing: 7) {
+            SubStoreFilterChip("全部标签", selected: store.listFilter == .all) {
+              selectFilter(.all, scrollProxy: scrollProxy)
+            }
+            .id(FilesStore.ListFilter.all)
+
+            ForEach(store.tags, id: \.self) { tag in
+              let filter = FilesStore.ListFilter.tag(tag)
+              SubStoreFilterChip(
+                Text(verbatim: tag),
+                selected: store.listFilter == filter
+              ) {
+                selectFilter(filter, scrollProxy: scrollProxy)
+              }
+              .id(filter)
+            }
+            if store.hasRemoteFiles {
+              SubStoreFilterChip("远程来源", selected: store.listFilter == .remote) {
+                selectFilter(.remote, scrollProxy: scrollProxy)
+              }
+              .id(FilesStore.ListFilter.remote)
+            }
+            if store.hasLocalFiles {
+              SubStoreFilterChip("本地来源", selected: store.listFilter == .local) {
+                selectFilter(.local, scrollProxy: scrollProxy)
+              }
+              .id(FilesStore.ListFilter.local)
+            }
+            if !store.tags.isEmpty && store.hasUntaggedFiles {
+              SubStoreFilterChip("未分组", selected: store.listFilter == .untagged) {
+                selectFilter(.untagged, scrollProxy: scrollProxy)
+              }
+              .id(FilesStore.ListFilter.untagged)
             }
           }
-          if store.hasRemoteFiles {
-            SubStoreFilterChip("远程来源", selected: store.listFilter == .remote) {
-              store.listFilter = .remote
-            }
-          }
-          if store.hasLocalFiles {
-            SubStoreFilterChip("本地来源", selected: store.listFilter == .local) {
-              store.listFilter = .local
-            }
-          }
-          if !store.tags.isEmpty && store.hasUntaggedFiles {
-            SubStoreFilterChip("未分组", selected: store.listFilter == .untagged) {
-              store.listFilter = .untagged
-            }
-          }
+          .padding(.vertical, 2)
         }
-        .padding(.vertical, 2)
+        .scrollIndicators(.hidden)
       }
-      .scrollIndicators(.hidden)
     }
     .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
     .padding(.vertical, 12)
     .background(SubStorePalette.app)
   }
 
-  private func fileCell(_ file: FileDefinition, index: Int, total: Int) -> some View {
-    FileRowView(
-      file: file,
-      isPreviewing: store.previewingFileName == file.name,
-      showsCustomIcon: preferences.showResourceIcons,
-      defaultIconColor: preferences.defaultResourceIconColor,
-      defaultIconFit: preferences.defaultResourceIconFit,
-      onPreview: { preview(file.name) },
-      onCodeEdit: { openQuickCodeEditor(for: file.name) },
-      onEdit: { activeSheet = .editor(.edit(file.name)) },
-      onCopyLink: { copyDirectLink(for: file) }
-    )
-    .onTapGesture {
-      preview(file.name)
-    }
-    .accessibilityIdentifier("文件资源-\(file.name)")
-    .contextMenu {
-      fileContextMenu(for: file, index: index, total: total)
+  private func selectFilter(_ filter: FilesStore.ListFilter, scrollProxy: ScrollViewProxy) {
+    store.listFilter = filter
+    withAnimation(reduceMotion ? nil : SubStoreMetrics.Motion.chipEaseOut) {
+      scrollProxy.scrollTo(filter, anchor: .center)
     }
   }
 
-  @ViewBuilder
-  private func fileContextMenu(for file: FileDefinition, index: Int, total: Int) -> some View {
-    Button("预览处理后原文…", systemImage: "eye") {
-      preview(file.name)
+  // MARK: - 原生 NSCollectionView 数据与交互映射
+
+  private func makeNativeFileSections(files: [FileDefinition]) -> [MacNativeGridSectionModel] {
+    [
+      MacNativeGridSectionModel(
+        id: "files",
+        title: kindScope == .all ? "全部文件" : kindScope.title,
+        count: files.count,
+        topPadding: SubStoreMetrics.Spacing.sectionTopFirst,
+        canReorderItems: isDragReorderActive,
+        items: files.map(makeFileCardModel)
+      )
+    ]
+  }
+
+  private func makeFileCardModel(_ file: FileDefinition) -> MacNativeCardModel {
+    let isLocalEditable: Bool
+    if file.normalizedType == .mihomo {
+      let sourceType = FileSourceType(rawValue: file.sourceType ?? "") ?? .collection
+      isLocalEditable = sourceType == .local
+    } else {
+      isLocalEditable = file.source != "remote"
     }
-    Button("编辑文件配置…", systemImage: "pencil") {
-      activeSheet = .editor(.edit(file.name))
+    let processStepCount = file.process?.filter { $0.type != "Quick Setting Operator" }.count ?? 0
+    let badge: String
+    if file.normalizedType == .mihomo {
+      badge = "Mihomo"
+    } else if let language = file.editorLanguage.flatMap({ EditorLanguage(rawValue: $0) }),
+      language != .auto
+    {
+      badge = language.title
+    } else {
+      badge = "文件"
     }
-    Button("代码编辑器打开…", systemImage: "chevron.left.forwardslash.chevron.right") {
-      openQuickCodeEditor(for: file.name)
+
+    var tags: [MacNativeCardTagModel] = []
+    if processStepCount > 0 {
+      tags.append(MacNativeCardTagModel(text: "\(processStepCount) 步"))
     }
-    Button("复制原始下载链接", systemImage: "doc.on.doc") {
-      copyDirectLink(for: file)
+    let rawTags = file.tag ?? []
+    for tag in rawTags.prefix(3) {
+      tags.append(MacNativeCardTagModel(text: tag))
     }
-    Button("创建公开分享…", systemImage: "paperplane") {
-      activeSheet = .createShare(file.name)
+    if rawTags.count > 3 {
+      tags.append(MacNativeCardTagModel(text: "+\(rawTags.count - 3)"))
     }
-    Divider()
-    Button("一键克隆文件", systemImage: "plus.square.on.square") {
-      Task {
-        if await store.cloneFile(file) != nil {
-          syncBus.notifyFilesChanged(source: .files)
+
+    let isPreviewing = store.previewingFileName == file.name
+    var buttons: [MacNativeCardFooterButtonModel] = [
+      MacNativeCardFooterButtonModel(
+        id: "edit",
+        title: "编辑",
+        systemImage: "pencil",
+        isPrimary: true,
+        helpText: "编辑文件与来源配置",
+        accessibilityIdentifier: "编辑文件-\(file.name)"
+      ),
+      MacNativeCardFooterButtonModel(
+        id: "preview",
+        title: "预览",
+        systemImage: "eye",
+        isBusy: isPreviewing,
+        isEnabled: !isPreviewing,
+        helpText: "预览处理后的文件内容",
+        accessibilityIdentifier: "预览文件-\(file.name)"
+      ),
+    ]
+    if isLocalEditable {
+      buttons.append(
+        MacNativeCardFooterButtonModel(
+          id: "code",
+          title: "代码",
+          systemImage: "chevron.left.forwardslash.chevron.right",
+          helpText: "直接打开宽屏代码编辑器",
+          accessibilityIdentifier: "代码编辑文件-\(file.name)"
+        )
+      )
+    }
+    if supportsShare {
+      buttons.append(
+        MacNativeCardFooterButtonModel(
+          id: "share",
+          title: "分享",
+          systemImage: "paperplane",
+          helpText: "创建公开分享链接",
+          accessibilityIdentifier: "分享文件-\(file.name)",
+          expandedOnly: true
+        )
+      )
+    }
+    buttons.append(
+      MacNativeCardFooterButtonModel(
+        id: "copy",
+        title: "复制",
+        systemImage: "doc.on.doc",
+        helpText: "复制原始下载直链",
+        accessibilityIdentifier: "复制文件链接-\(file.name)",
+        alignsTrailing: true
+      )
+    )
+
+    return MacNativeCardModel(
+      id: "file:\(file.name)",
+      accessibilityIdentifier: "文件资源-\(file.name)",
+      title: file.displayTitle,
+      subtitle: makeFileSubtitle(file),
+      tags: tags,
+      iconURL: preferences.showResourceIcons ? file.icon : nil,
+      isIconColor: file.isIconColor ?? preferences.defaultResourceIconColor,
+      iconFit: file.iconFit ?? preferences.defaultResourceIconFit,
+      fallbackSystemImage: file.normalizedType == .mihomo ? "slider.horizontal.3" : "doc.text",
+      trailingBadgeText: badge,
+      trailingBadgeStyle: .tag,
+      footerButtons: buttons,
+      isReordering: isDragReorderActive,
+      fixedHeight: SubStoreResourceCardHeight.file,
+      dragPayload: "file:\(file.name)"
+    )
+  }
+
+  private func makeFileSubtitle(_ file: FileDefinition) -> String {
+    if let remark = file.remark?.trimmingCharacters(in: .whitespacesAndNewlines), !remark.isEmpty {
+      return remark
+    }
+    var parts: [String] = []
+    if file.normalizedType == .mihomo {
+      let sourceType = FileSourceType(rawValue: file.sourceType ?? "") ?? .collection
+      switch sourceType {
+      case .subscription:
+        parts.append(
+          file.sourceName?.isEmpty == false ? "单条「\(file.sourceName!)」" : "单条订阅"
+        )
+      case .collection:
+        parts.append(
+          file.sourceName?.isEmpty == false ? "组合「\(file.sourceName!)」" : "组合订阅"
+        )
+      case .remote: parts.append("远程模板")
+      case .local: parts.append("本地模板")
+      case .none: parts.append("无外部来源")
+      }
+    } else {
+      parts.append(file.source == "remote" ? "远程文件" : "本地文件")
+    }
+    if file.download?.boolValue == true {
+      parts.append("附件下载")
+    }
+    return parts.joined(separator: " · ")
+  }
+
+  private func makeNativeFileCallbacks(files: [FileDefinition]) -> MacNativeResourceGridCallbacks {
+    let map = Dictionary(uniqueKeysWithValues: files.map { ("file:\($0.name)", $0) })
+    return MacNativeResourceGridCallbacks(
+      onPrimaryTap: { itemID in
+        guard let file = map[itemID] else { return }
+        preview(file.name)
+      },
+      onFooterButtonTap: { itemID, buttonID in
+        guard let file = map[itemID] else { return }
+        switch buttonID {
+        case "edit": activeSheet = .editor(.edit(file.name))
+        case "code": openQuickCodeEditor(for: file.name)
+        case "preview": preview(file.name)
+        case "share": activeSheet = .createShare(file.name)
+        case "copy": copyDirectLink(for: file)
+        default: break
+        }
+      },
+      onContextMenu: { itemID in
+        guard let file = map[itemID] else { return nil }
+        return makeNativeFileMenu(for: file)
+      },
+      onMoveItem: { _, fromIndex, toIndex in
+        Task {
+          await store.move(from: IndexSet(integer: fromIndex), to: toIndex)
         }
       }
-    }
-    if canReorder && total > 1 {
-      Divider()
+    )
+  }
+
+  private func makeNativeFileMenu(for file: FileDefinition) -> NSMenu {
+    let menu = NSMenu()
+    let index = store.files.firstIndex(where: { $0.id == file.id })
+    let total = store.files.count
+
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "预览处理后原文…", systemImage: "eye") {
+        preview(file.name)
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "编辑文件配置…", systemImage: "pencil") {
+        activeSheet = .editor(.edit(file.name))
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(
+        title: "代码编辑器打开…",
+        systemImage: "chevron.left.forwardslash.chevron.right"
+      ) {
+        openQuickCodeEditor(for: file.name)
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "复制原始下载链接", systemImage: "doc.on.doc") {
+        copyDirectLink(for: file)
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "创建公开分享…", systemImage: "paperplane") {
+        activeSheet = .createShare(file.name)
+      }
+    )
+    menu.addItem(.separator())
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "一键克隆文件", systemImage: "plus.square.on.square") {
+        Task {
+          if await store.cloneFile(file) != nil {
+            syncBus.notifyFilesChanged(source: .files)
+          }
+        }
+      }
+    )
+    if canAllowReorder, let index, total > 1 {
+      menu.addItem(.separator())
       if index > 0 {
-        Button("置顶", systemImage: "arrow.up.to.line") {
-          Task { await store.move(from: IndexSet(integer: index), to: 0) }
-        }
-        Button("上移一位", systemImage: "arrow.up") {
-          Task { await store.move(from: IndexSet(integer: index), to: index - 1) }
-        }
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "置顶", systemImage: "arrow.up.to.line") {
+            Task { await store.move(from: IndexSet(integer: index), to: 0) }
+          }
+        )
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "上移一位", systemImage: "arrow.up") {
+            Task { await store.move(from: IndexSet(integer: index), to: index - 1) }
+          }
+        )
       }
       if index < total - 1 {
-        Button("下移一位", systemImage: "arrow.down") {
-          Task { await store.move(from: IndexSet(integer: index), to: index + 2) }
-        }
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "下移一位", systemImage: "arrow.down") {
+            Task { await store.move(from: IndexSet(integer: index), to: index + 2) }
+          }
+        )
       }
     }
-    Divider()
-    Button("下载处理后文件…", systemImage: "arrow.down.circle") {
-      saveExportedFile(name: file.name, processed: true)
-    }
-    Button("导出原始 JSON 定义…", systemImage: "curlybraces") {
-      saveExportedFile(name: file.name, processed: false)
-    }
-    Divider()
-    Button("归档 / 删除…", systemImage: "trash", role: .destructive) {
-      deletion = FileDeletion(file: file)
-    }
+    menu.addItem(.separator())
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "下载处理后文件…", systemImage: "arrow.down.circle") {
+        saveExportedFile(name: file.name, processed: true)
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "导出原始 JSON 定义…", systemImage: "curlybraces") {
+        saveExportedFile(name: file.name, processed: false)
+      }
+    )
+    menu.addItem(.separator())
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "归档 / 删除…", systemImage: "trash", isDestructive: true) {
+        deletion = FileDeletion(file: file)
+      }
+    )
+    return menu
   }
 
   // MARK: - 业务动作
@@ -663,7 +886,7 @@ struct FileListView: View {
     case .refresh:
       coordinator.consumeCommand(command.id)
       Task { await store.load(force: true) }
-    case .manageBackends:
+    case .manageBackends, .toggleSidebar:
       break
     }
   }

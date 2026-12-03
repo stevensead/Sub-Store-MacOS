@@ -47,7 +47,7 @@ struct ConnectionSetupView: View {
   }
 
   private var canReturnToExistingBackend: Bool {
-    isAddBackendMode || appState.currentProfile != nil || !appState.profiles.isEmpty
+    !isAddBackendMode && appState.canReturnToWorkspace
   }
 
   private var isConnecting: Bool {
@@ -102,7 +102,7 @@ struct ConnectionSetupView: View {
       .padding(.vertical, isAddBackendMode ? 20 : 32)
       .frame(maxWidth: .infinity)
     }
-    .background(SubStorePalette.desk)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .onAppear {
       if !isAddBackendMode {
         applyPendingLink()
@@ -128,27 +128,7 @@ struct ConnectionSetupView: View {
   // MARK: - 顶部快捷语言/外观切换（仅首次引导页展示）
 
   private var onboardingTopBar: some View {
-    let languageBinding = Binding<AppPreferences.Language>(
-      get: { preferences.language },
-      set: { newValue in
-        guard preferences.language != newValue else { return }
-        WindowCrossFade.perform {
-          preferences.language = newValue
-        }
-      }
-    )
-
-    let appearanceBinding = Binding<AppPreferences.Appearance>(
-      get: { preferences.appearance },
-      set: { newValue in
-        guard preferences.appearance != newValue else { return }
-        WindowCrossFade.perform {
-          preferences.appearance = newValue
-        }
-      }
-    )
-
-    return HStack(spacing: 10) {
+    HStack(spacing: 8) {
       if canReturnToExistingBackend {
         Button {
           handleCancel()
@@ -156,27 +136,56 @@ struct ConnectionSetupView: View {
           Label("返回工作台", systemImage: "chevron.left")
         }
         .buttonStyle(.quiet(.small))
+        .accessibilityIdentifier("引导页返回工作台")
       }
 
       Spacer()
 
-      Picker("外观", selection: appearanceBinding) {
+      OnboardingMenuCapsule(
+        systemImage: "circle.lefthalf.filled",
+        prefix: "外观",
+        value: preferences.appearance.title,
+        helpText: "切换界面外观模式",
+        accessibilityIdentifier: "引导页外观选择"
+      ) {
         ForEach(AppPreferences.Appearance.allCases) { item in
-          Text(verbatim: item.title).tag(item)
+          Button {
+            guard preferences.appearance != item else { return }
+            WindowCrossFade.perform {
+              preferences.appearance = item
+            }
+          } label: {
+            if preferences.appearance == item {
+              Label(item.title, systemImage: "checkmark")
+            } else {
+              Text(verbatim: item.title)
+            }
+          }
         }
       }
-      .pickerStyle(.menu)
-      .labelsHidden()
-      .frame(width: 96)
 
-      Picker("语言", selection: languageBinding) {
+      OnboardingMenuCapsule(
+        systemImage: "globe",
+        prefix: "语言",
+        value: preferences.language.title,
+        helpText: "切换应用显示语言",
+        accessibilityIdentifier: "引导页语言选择"
+      ) {
         ForEach(AppPreferences.Language.allCases) { item in
-          Text(verbatim: item.title).tag(item)
+          Button {
+            guard preferences.language != item else { return }
+            WindowCrossFade.perform {
+              preferences.language = item
+            }
+          } label: {
+            if preferences.language == item {
+              Label(item.title, systemImage: "checkmark")
+            } else {
+              Text(verbatim: item.title)
+            }
+          }
         }
       }
-      .pickerStyle(.menu)
-      .labelsHidden()
-      .frame(width: 112)
     }
   }
 
@@ -184,19 +193,13 @@ struct ConnectionSetupView: View {
 
   private var headerSection: some View {
     HStack(alignment: .center, spacing: 14) {
-      if let brandImage = NSImage(named: NSImage.Name("BrandAppIcon")) {
-        Image(nsImage: brandImage)
-          .resizable()
-          .scaledToFit()
-          .frame(width: 48, height: 48)
-          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-          .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-              .strokeBorder(SubStorePalette.lineSubtle, lineWidth: SubStoreMetrics.Size.hairline)
-          }
-      } else {
-        SubStoreTile(systemImage: "server.rack", tone: .blue, size: .large)
-      }
+      SubStoreBrandIconView(
+        size: 48,
+        cornerRadius: 12,
+        respectsBrandFollowSetting: true,
+        showsBorder: true,
+        animated: false
+      )
 
       VStack(alignment: .leading, spacing: 3) {
         Text(showsAddBackendCopy ? "添加新后端" : "连接 Sub-Store 后端")
@@ -634,5 +637,69 @@ struct ConnectionSetupView: View {
       if case .connect = $0 { return true }
       return false
     }
+  }
+}
+
+/// 引导页顶栏语义化选择菜单胶囊（图标 + 含义前缀 + 当前选中值 + 双箭头，0.5pt 发丝描边与 Hover 提亮）。
+private struct OnboardingMenuCapsule<MenuContent: View>: View {
+  let systemImage: String
+  let prefix: String
+  let value: String
+  let helpText: String
+  let accessibilityIdentifier: String
+  @ViewBuilder var menuContent: () -> MenuContent
+
+  @State private var isHovered = false
+
+  var body: some View {
+    let shape = RoundedRectangle(
+      cornerRadius: SubStoreMetrics.Radius.smallButton,
+      style: .continuous
+    )
+    Menu {
+      menuContent()
+    } label: {
+      HStack(spacing: 5) {
+        Image(systemName: systemImage)
+          .font(SubStoreTypography.icon(12, .medium))
+          .foregroundStyle(SubStorePalette.iconInk)
+
+        Text(verbatim: prefix)
+          .font(SubStoreTypography.scaled(12, .medium, relativeTo: .caption))
+          .foregroundStyle(SubStorePalette.ink3)
+
+        Text(verbatim: "·")
+          .font(SubStoreTypography.scaled(12, .regular, relativeTo: .caption))
+          .foregroundStyle(SubStorePalette.faint)
+
+        Text(verbatim: value)
+          .font(SubStoreTypography.scaled(12, .medium, relativeTo: .caption))
+          .foregroundStyle(SubStorePalette.ink)
+          .lineLimit(1)
+
+        Image(systemName: "chevron.up.chevron.down")
+          .font(SubStoreTypography.icon(9.5, .semibold))
+          .foregroundStyle(SubStorePalette.faint)
+      }
+      .padding(.horizontal, 10)
+      .frame(height: 28)
+      .background(SubStorePalette.subtle, in: shape)
+      .overlay {
+        shape.strokeBorder(
+          isHovered ? SubStorePalette.lineStrong : SubStorePalette.lineSubtle,
+          lineWidth: SubStoreMetrics.Size.hairline
+        )
+      }
+      .contentShape(shape)
+    }
+    .menuStyle(.borderlessButton)
+    .menuIndicator(.hidden)
+    .fixedSize()
+    .onHover { hovering in
+      isHovered = hovering
+    }
+    .help(helpText)
+    .accessibilityLabel("\(prefix)：\(value)")
+    .accessibilityIdentifier(accessibilityIdentifier)
   }
 }

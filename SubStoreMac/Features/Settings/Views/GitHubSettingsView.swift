@@ -73,209 +73,230 @@ struct GitHubSettingsView: View {
   }
 
   var body: some View {
-    Form {
-      // 1. 原生 macOS 本地全量备份与恢复
-      Section {
-        HStack(spacing: 12) {
-          SubStoreTile(systemImage: "externaldrive.badge.checkmark", tone: .violet, size: .regular)
-          VStack(alignment: .leading, spacing: 3) {
-            Text("本地全量备份与恢复")
-              .font(SubStoreTypography.rowTitle)
-              .foregroundStyle(SubStorePalette.ink)
-            Text("使用原生保存/打开面板导出或恢复包含订阅、文件、产物、分享、归档与设置的完整 JSON 快照。")
-              .font(SubStoreTypography.facts)
-              .foregroundStyle(SubStorePalette.ink2)
-          }
-          Spacer(minLength: 8)
+    ZStack {
+      if store.loadState == .loading {
+        ScrollView(.vertical) {
+          MacSettingsSkeletonView(
+            groupRowCounts: [2, 2, 4],
+            showsFooter: false,
+            accessibilityLabelText: "正在加载同步与备份配置"
+          )
+          .padding(20)
         }
-        .padding(.vertical, 4)
-
-        HStack(spacing: 10) {
-          Button {
-            Task { await exportLocalBackup() }
-          } label: {
-            Label("导出本地备份 JSON…", systemImage: "square.and.arrow.up")
-          }
-          .buttonStyle(.secondary(.regular))
-          .disabled(isSubmitting)
-          .accessibilityIdentifier("导出本地全量备份")
-
-          Button {
-            openLocalBackupPanel()
-          } label: {
-            Label("从本地文件恢复…", systemImage: "square.and.arrow.down")
-          }
-          .buttonStyle(.secondary(.regular))
-          .disabled(isSubmitting)
-          .accessibilityIdentifier("恢复本地全量备份")
-
-          Spacer()
-        }
-      } header: {
-        Text("原生本地备份")
-      }
-
-      // 2. 云端一键上传 / 下载恢复
-      Section {
-        HStack(spacing: 12) {
-          SubStoreTile(systemImage: "icloud.and.arrow.up", tone: .blue, size: .regular)
-          VStack(alignment: .leading, spacing: 3) {
-            Text("云端 Gist / Snippet 同步")
-              .font(SubStoreTypography.rowTitle)
-              .foregroundStyle(SubStorePalette.ink)
-            Text(verbatim: lastSyncSummary)
-              .font(SubStoreTypography.facts)
-              .monospacedDigit()
-              .foregroundStyle(SubStorePalette.ink3)
-          }
-          Spacer()
-        }
-        .padding(.vertical, 4)
-
-        HStack(spacing: 10) {
-          Button {
-            confirmSheet = .uploadGist
-          } label: {
-            Label("上传备份至云端", systemImage: "icloud.and.arrow.up")
-          }
-          .buttonStyle(.primary(.regular))
-          .disabled(isSubmitting || draft.gistToken.isEmpty)
-          .accessibilityIdentifier("上传Gist备份")
-
-          Button {
-            if draft.gistDownloadTokenStrategy == .ask {
-              showsTokenStrategyDialog = true
-            } else {
-              confirmSheet = .downloadGist
+        .scrollDisabled(true)
+        .background(SubStorePalette.desk)
+        .transition(.opacity)
+      } else {
+        Form {
+          // 1. 原生 macOS 本地全量备份与恢复
+          Section {
+            HStack(spacing: 12) {
+              SubStoreTile(
+                systemImage: "externaldrive.badge.checkmark", tone: .violet, size: .regular)
+              VStack(alignment: .leading, spacing: 3) {
+                Text("本地全量备份与恢复")
+                  .font(SubStoreTypography.rowTitle)
+                  .foregroundStyle(SubStorePalette.ink)
+                Text("使用原生保存/打开面板导出或恢复包含订阅、文件、产物、分享、归档与设置的完整 JSON 快照。")
+                  .font(SubStoreTypography.facts)
+                  .foregroundStyle(SubStorePalette.ink2)
+              }
+              Spacer(minLength: 8)
             }
-          } label: {
-            Label("从云端下载恢复", systemImage: "icloud.and.arrow.down")
-          }
-          .buttonStyle(.secondary(.regular))
-          .disabled(isSubmitting || draft.gistToken.isEmpty)
-          .accessibilityIdentifier("下载Gist备份")
+            .padding(.vertical, 4)
 
-          Spacer()
-        }
-      } header: {
-        Text("云端同步操作")
-      } footer: {
-        Text("执行云端上传或下载前，请先填写并保存下方的同步凭据配置。")
-      }
+            HStack(spacing: 10) {
+              Button {
+                Task { await exportLocalBackup() }
+              } label: {
+                Label("导出本地备份 JSON…", systemImage: "square.and.arrow.up")
+              }
+              .buttonStyle(.secondary(.regular))
+              .disabled(isSubmitting)
+              .accessibilityIdentifier("导出本地全量备份")
 
-      // 3. 账号与 Gist 同步凭据
-      Section {
-        Picker("同步平台", selection: syncPlatformBinding) {
-          ForEach(SyncPlatformOption.allCases) { option in
-            Text(verbatim: option.title).tag(option)
-          }
-        }
-        .pickerStyle(.segmented)
+              Button {
+                openLocalBackupPanel()
+              } label: {
+                Label("从本地文件恢复…", systemImage: "square.and.arrow.down")
+              }
+              .buttonStyle(.secondary(.regular))
+              .disabled(isSubmitting)
+              .accessibilityIdentifier("恢复本地全量备份")
 
-        LabeledContent("GitHub / GitLab 用户名") {
-          TextField("例如 sub-store-user", text: $draft.githubUser)
-            .textFieldStyle(.roundedBorder)
-            .autocorrectionDisabled()
-            .frame(maxWidth: 320)
-        }
-
-        LabeledContent("Gist / Snippet Token") {
-          SecureField("ghp_… / glpat-…", text: $draft.gistToken)
-            .textFieldStyle(.roundedBorder)
-            .autocorrectionDisabled()
-            .frame(maxWidth: 320)
-            .accessibilityIdentifier("Gist Token")
-        }
-
-        Picker("上传编码方式", selection: $draft.gistUpload) {
-          ForEach(GistUploadMode.allCases) { mode in
-            Text(verbatim: mode.title).tag(mode)
-          }
-        }
-
-        Picker("下载 Token 策略", selection: $draft.gistDownloadTokenStrategy) {
-          ForEach(GistDownloadTokenStrategy.allCases) { strategy in
-            Text(verbatim: strategy.title).tag(strategy)
-          }
-        }
-      } header: {
-        Text("账号与凭据")
-      }
-
-      if draft.gistUpload == .age {
-        Section {
-          LabeledContent("age 解密私钥") {
-            SecureField("AGE-SECRET-KEY-…", text: $draft.ageSecretKey)
-              .textFieldStyle(.roundedBorder)
-              .autocorrectionDisabled()
-              .font(SubStoreTypography.code)
-              .frame(maxWidth: 320)
-          }
-
-          HStack {
-            Text("需要生成新密钥对或推导公钥？")
-              .font(SubStoreTypography.facts)
-              .foregroundStyle(SubStorePalette.ink3)
-            Spacer()
-            Button {
-              showsAgeKeyHelper = true
-            } label: {
-              Label("打开 age 密钥助手", systemImage: "key.horizontal")
+              Spacer()
             }
-            .buttonStyle(.secondary(.small))
-            .accessibilityIdentifier("打开 age 密钥助手")
+          } header: {
+            Text("原生本地备份")
           }
-        } header: {
-          Text("age 加密同步")
-        } footer: {
-          Text("私钥仅同步至后端设置和本机 macOS 钥匙串，不写入普通偏好或日志。")
-        }
-      }
 
-      // 4. API 与代理参数
-      Section {
-        LabeledContent("GitHub API URL") {
-          TextField("https://api.github.com", text: $draft.githubApiURL)
-            .textFieldStyle(.roundedBorder)
-            .autocorrectionDisabled()
-            .frame(maxWidth: 320)
-        }
+          // 2. 云端一键上传 / 下载恢复
+          Section {
+            HStack(spacing: 12) {
+              SubStoreTile(systemImage: "icloud.and.arrow.up", tone: .blue, size: .regular)
+              VStack(alignment: .leading, spacing: 3) {
+                Text("云端 Gist / Snippet 同步")
+                  .font(SubStoreTypography.rowTitle)
+                  .foregroundStyle(SubStorePalette.ink)
+                Text(verbatim: lastSyncSummary)
+                  .font(SubStoreTypography.facts)
+                  .monospacedDigit()
+                  .foregroundStyle(SubStorePalette.ink3)
+              }
+              Spacer()
+            }
+            .padding(.vertical, 4)
 
-        LabeledContent("API 超时（毫秒）") {
-          TextField("15000", text: $draft.githubAPITimeout)
-            .textFieldStyle(.roundedBorder)
-            .multilineTextAlignment(.trailing)
-            .monospacedDigit()
-            .frame(width: 120)
-        }
+            HStack(spacing: 10) {
+              Button {
+                confirmSheet = .uploadGist
+              } label: {
+                Label("上传备份至云端", systemImage: "icloud.and.arrow.up")
+              }
+              .buttonStyle(.primary(.regular))
+              .disabled(isSubmitting || draft.gistToken.isEmpty)
+              .accessibilityIdentifier("上传Gist备份")
 
-        LabeledContent("Artifact 同步批次") {
-          TextField("5", text: $draft.artifactSyncBatchSize)
-            .textFieldStyle(.roundedBorder)
-            .multilineTextAlignment(.trailing)
-            .monospacedDigit()
-            .frame(width: 120)
-        }
+              Button {
+                if draft.gistDownloadTokenStrategy == .ask {
+                  showsTokenStrategyDialog = true
+                } else {
+                  confirmSheet = .downloadGist
+                }
+              } label: {
+                Label("从云端下载恢复", systemImage: "icloud.and.arrow.down")
+              }
+              .buttonStyle(.secondary(.regular))
+              .disabled(isSubmitting || draft.gistToken.isEmpty)
+              .accessibilityIdentifier("下载Gist备份")
 
-        LabeledContent("GitHub Proxy（可选）") {
-          TextField("https://mirror.example.com", text: $draft.githubProxy)
-            .textFieldStyle(.roundedBorder)
-            .autocorrectionDisabled()
-            .frame(maxWidth: 320)
-        }
+              Spacer()
+            }
+          } header: {
+            Text("云端同步操作")
+          } footer: {
+            Text("执行云端上传或下载前，请先填写并保存下方的同步凭据配置。")
+          }
 
-        LabeledContent("Proxy 匹配正则（可选）") {
-          TextField("例如 raw\\.githubusercontent\\.com", text: $draft.githubProxyRegex)
-            .textFieldStyle(.roundedBorder)
-            .autocorrectionDisabled()
-            .font(SubStoreTypography.code)
-            .frame(maxWidth: 320)
+          // 3. 账号与 Gist 同步凭据
+          Section {
+            Picker("同步平台", selection: syncPlatformBinding) {
+              ForEach(SyncPlatformOption.allCases) { option in
+                Text(verbatim: option.title).tag(option)
+              }
+            }
+            .pickerStyle(.segmented)
+
+            LabeledContent("GitHub / GitLab 用户名") {
+              TextField("例如 sub-store-user", text: $draft.githubUser)
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .frame(maxWidth: 320)
+            }
+
+            LabeledContent("Gist / Snippet Token") {
+              SecureField("ghp_… / glpat-…", text: $draft.gistToken)
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .frame(maxWidth: 320)
+                .accessibilityIdentifier("Gist Token")
+            }
+
+            SubStoreMenuSelectRow(
+              "上传编码方式",
+              selection: $draft.gistUpload,
+              options: GistUploadMode.allCases,
+              optionLabel: \.title
+            )
+
+            SubStoreMenuSelectRow(
+              "下载 Token 策略",
+              selection: $draft.gistDownloadTokenStrategy,
+              options: GistDownloadTokenStrategy.allCases,
+              optionLabel: \.title
+            )
+          } header: {
+            Text("账号与凭据")
+          }
+
+          if draft.gistUpload == .age {
+            Section {
+              LabeledContent("age 解密私钥") {
+                SecureField("AGE-SECRET-KEY-…", text: $draft.ageSecretKey)
+                  .textFieldStyle(.roundedBorder)
+                  .autocorrectionDisabled()
+                  .font(SubStoreTypography.code)
+                  .frame(maxWidth: 320)
+              }
+
+              HStack {
+                Text("需要生成新密钥对或推导公钥？")
+                  .font(SubStoreTypography.facts)
+                  .foregroundStyle(SubStorePalette.ink3)
+                Spacer()
+                Button {
+                  showsAgeKeyHelper = true
+                } label: {
+                  Label("打开 age 密钥助手", systemImage: "key.horizontal")
+                }
+                .buttonStyle(.secondary(.small))
+                .accessibilityIdentifier("打开 age 密钥助手")
+              }
+            } header: {
+              Text("age 加密同步")
+            } footer: {
+              Text("私钥仅同步至后端设置和本机 macOS 钥匙串，不写入普通偏好或日志。")
+            }
+          }
+
+          // 4. API 与代理参数
+          Section {
+            LabeledContent("GitHub API URL") {
+              TextField("https://api.github.com", text: $draft.githubApiURL)
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .frame(maxWidth: 320)
+            }
+
+            LabeledContent("API 超时（毫秒）") {
+              TextField("15000", text: $draft.githubAPITimeout)
+                .textFieldStyle(.roundedBorder)
+                .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .frame(width: 120)
+            }
+
+            LabeledContent("Artifact 同步批次") {
+              TextField("5", text: $draft.artifactSyncBatchSize)
+                .textFieldStyle(.roundedBorder)
+                .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .frame(width: 120)
+            }
+
+            LabeledContent("GitHub Proxy（可选）") {
+              TextField("https://mirror.example.com", text: $draft.githubProxy)
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .frame(maxWidth: 320)
+            }
+
+            LabeledContent("Proxy 匹配正则（可选）") {
+              TextField("例如 raw\\.githubusercontent\\.com", text: $draft.githubProxyRegex)
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .font(SubStoreTypography.code)
+                .frame(maxWidth: 320)
+            }
+          } header: {
+            Text("API 与加速代理")
+          }
         }
-      } header: {
-        Text("API 与加速代理")
+        .deskForm(.compact, bottomMargin: 28)
+        .transition(.opacity)
       }
     }
-    .deskForm(.compact, bottomMargin: 28)
+    .subStoreContentReveal(value: store.loadState.skeletonVisualStage)
     .safeAreaInset(edge: .bottom, spacing: 0) {
       FormBottomActionBar {
         Text(

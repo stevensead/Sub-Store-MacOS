@@ -59,7 +59,7 @@ struct ProcessChainHelpSheet: View {
       }
     }
     .frame(minWidth: 500, idealWidth: 540, minHeight: 420, idealHeight: 460)
-    .background(SubStorePalette.desk)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .accessibilityIdentifier("节点操作帮助")
   }
 

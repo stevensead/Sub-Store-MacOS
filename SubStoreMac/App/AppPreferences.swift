@@ -84,8 +84,71 @@ final class AppPreferences {
   var appearance: Appearance {
     didSet { defaults.set(appearance.rawValue, forKey: Keys.appearance) }
   }
+  /// 15 套主题配色（默认 `.system` 严格保持原生外观）。
+  var themePalette: SubStoreThemePalette {
+    didSet {
+      defaults.set(themePalette.rawValue, forKey: Keys.themePalette)
+      syncThemeRuntime(bumpRevision: true)
+      if dockIconFollowsTheme {
+        applyCurrentDockIcon()
+      }
+    }
+  }
+  /// 画布背景模式（默认 `.standard` 纯色默认，保持原生外观）。
+  var backdropMode: SubStoreBackdropMode {
+    didSet {
+      defaults.set(backdropMode.rawValue, forKey: Keys.backdropMode)
+      syncThemeRuntime(bumpRevision: true)
+    }
+  }
+  /// 四档卡片材质（纯色 / 渐变 / 亚克力 / 液态玻璃；仅在开启流光渐变画布后呈现透明材质差异）。
+  var cardMaterial: SubStoreCardMaterial {
+    didSet {
+      defaults.set(cardMaterial.rawValue, forKey: Keys.cardMaterial)
+      syncThemeRuntime(bumpRevision: true)
+    }
+  }
+  /// 缓流渐变速度倍率（`0.5...2.0`，默认 `1.0`）。
+  var flowSpeed: Double {
+    didSet {
+      let clamped = SubStoreThemeRuntime.clampedFlowSpeed(flowSpeed)
+      if abs(clamped - flowSpeed) > 1e-9 || !flowSpeed.isFinite {
+        flowSpeed = clamped
+        return
+      }
+      defaults.set(flowSpeed, forKey: Keys.flowSpeed)
+      syncThemeRuntime(bumpRevision: false)
+    }
+  }
+  /// 当前选中的应用图标（12 款与 Sub-Store iOS 一致，默认 `.original`）。
+  var selectedAppIcon: SubStoreAppIcon {
+    didSet {
+      defaults.set(selectedAppIcon.rawValue, forKey: Keys.selectedAppIcon)
+      applyCurrentDockIcon()
+    }
+  }
+  /// 程序坞图标随主题色（关闭时使用 `selectedAppIcon` 选定样式，默认关闭以保持默认图标）。
+  var dockIconFollowsTheme: Bool {
+    didSet {
+      defaults.set(dockIconFollowsTheme, forKey: Keys.dockIconFollowsTheme)
+      applyCurrentDockIcon()
+    }
+  }
+  /// 应用内品牌标志跟随所选图标（侧边栏、启动页、关于页与引导页同步显示所选图标）。
+  var brandFollowsIcon: Bool {
+    didSet { defaults.set(brandFollowsIcon, forKey: Keys.brandFollowsIcon) }
+  }
+  /// 品牌标志待机微呼吸动画。
+  var brandAnimationsEnabled: Bool {
+    didSet { defaults.set(brandAnimationsEnabled, forKey: Keys.brandAnimationsEnabled) }
+  }
+  /// 主题/画布/材质修订号，用于驱动 AppKit 原生视图与动态语义色即时重绘。
+  var themeRevision: Int = 0
   var language: Language {
     didSet { defaults.set(language.rawValue, forKey: Keys.language) }
+  }
+  var defaultLaunchSection: AppSection {
+    didSet { defaults.set(defaultLaunchSection.rawValue, forKey: Keys.defaultLaunchSection) }
   }
   var subscriptionListViewMode: ListPageViewMode {
     didSet {
@@ -180,8 +243,30 @@ final class AppPreferences {
     self.defaults = defaults
     appearance =
       Appearance(rawValue: defaults.string(forKey: Keys.appearance) ?? "") ?? .system
+    themePalette =
+      SubStoreThemePalette(rawValue: defaults.string(forKey: Keys.themePalette) ?? "") ?? .system
+    backdropMode =
+      SubStoreBackdropMode(rawValue: defaults.string(forKey: Keys.backdropMode) ?? "") ?? .standard
+    cardMaterial =
+      SubStoreCardMaterial(rawValue: defaults.string(forKey: Keys.cardMaterial) ?? "")
+      ?? .liquidGlass
+    let rawSpeed =
+      (defaults.object(forKey: Keys.flowSpeed) as? NSNumber)?.doubleValue
+      ?? SubStoreThemeRuntime.defaultFlowSpeed
+    flowSpeed = SubStoreThemeRuntime.clampedFlowSpeed(rawSpeed)
+    selectedAppIcon =
+      SubStoreAppIcon(rawValue: defaults.string(forKey: Keys.selectedAppIcon) ?? "") ?? .original
+    dockIconFollowsTheme =
+      defaults.object(forKey: Keys.dockIconFollowsTheme) as? Bool ?? false
+    brandFollowsIcon =
+      defaults.object(forKey: Keys.brandFollowsIcon) as? Bool ?? true
+    brandAnimationsEnabled =
+      defaults.object(forKey: Keys.brandAnimationsEnabled) as? Bool ?? true
     language =
       Language(rawValue: defaults.string(forKey: Keys.language) ?? "") ?? .system
+    defaultLaunchSection =
+      AppSection(rawValue: defaults.string(forKey: Keys.defaultLaunchSection) ?? "")
+      ?? .subscriptions
     subscriptionListViewMode =
       ListPageViewMode(rawValue: defaults.string(forKey: Keys.subscriptionListViewMode) ?? "")
       ?? .singleColumn
@@ -226,11 +311,47 @@ final class AppPreferences {
     } else {
       quotaDisplayMode = resolvedProgressStyle == .background ? .progressBackground : .ringAndText
     }
+    syncThemeRuntime(bumpRevision: false)
+  }
+
+  /// 点选主题配色预设：仅更新主题配色，严格保持用户当前选择的画布背景与卡片材质不变。
+  func selectThemePalette(_ palette: SubStoreThemePalette) {
+    themePalette = palette
+  }
+
+  /// 将当前图标与主题联动设置即时同步至 macOS 程序坞（运行期动态设置，不修改 `.app` 代码签名）。
+  func applyCurrentDockIcon() {
+    SubStoreDockIconManager.apply(
+      icon: selectedAppIcon,
+      followsTheme: dockIconFollowsTheme,
+      palette: themePalette
+    )
+  }
+
+  private func syncThemeRuntime(bumpRevision: Bool) {
+    SubStoreThemeRuntime.update(
+      palette: themePalette,
+      backdrop: backdropMode,
+      material: cardMaterial,
+      flowSpeed: flowSpeed
+    )
+    if bumpRevision {
+      themeRevision &+= 1
+    }
   }
 
   func resetInterfacePreferences() {
     appearance = .system
+    themePalette = .system
+    backdropMode = .standard
+    cardMaterial = .liquidGlass
+    flowSpeed = SubStoreThemeRuntime.defaultFlowSpeed
+    selectedAppIcon = .original
+    dockIconFollowsTheme = false
+    brandFollowsIcon = true
+    brandAnimationsEnabled = true
     language = .system
+    defaultLaunchSection = .subscriptions
     subscriptionListViewMode = .singleColumn
     showFloatingRefreshButton = true
     showFloatingAddButton = true
@@ -267,7 +388,16 @@ final class AppPreferences {
 
   private enum Keys {
     static let appearance = "app.appearance"
+    static let themePalette = "app.theme-palette"
+    static let backdropMode = "app.backdrop-mode"
+    static let cardMaterial = "app.card-material"
+    static let flowSpeed = "app.flow-speed"
+    static let selectedAppIcon = "app.selected-app-icon"
+    static let dockIconFollowsTheme = "app.dock-icon-follows-theme"
+    static let brandFollowsIcon = "app.brand-follows-icon"
+    static let brandAnimationsEnabled = "app.brand-animations-enabled"
     static let language = "app.language"
+    static let defaultLaunchSection = "app.default-launch-section"
     static let subscriptionListViewMode = "app.subscription-list-view-mode"
     static let showFloatingRefreshButton = "app.show-floating-refresh-button"
     static let showFloatingAddButton = "app.show-floating-add-button"

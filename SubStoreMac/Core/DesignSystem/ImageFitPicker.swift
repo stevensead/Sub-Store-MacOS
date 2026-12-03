@@ -5,20 +5,21 @@ struct ImageFitPicker: View {
   @Binding var selection: ImageFitMode?
   @State private var showsHelp = false
 
+  private var options: [ImageFitMode?] {
+    [nil] + ImageFitMode.allCases.map(Optional.some)
+  }
+
   var body: some View {
-    LabeledContent {
-      Picker("", selection: $selection) {
-        Text("跟随全局设置").tag(ImageFitMode?.none)
-        ForEach(ImageFitMode.allCases, id: \.self) { mode in
-          Text(mode.title).tag(ImageFitMode?.some(mode))
-        }
+    SubStoreMenuSelectRow(
+      selection: $selection,
+      options: options,
+      optionLabel: { mode in
+        mode?.title ?? "跟随全局设置"
       }
-      .labelsHidden()
-      .frame(maxWidth: 180)
-      .accessibilityIdentifier("图标填充模式选择")
-    } label: {
+    ) {
       HStack(spacing: DesignToken.Spacing.extraSmall) {
         Text("图标填充模式")
+          .foregroundStyle(SubStorePalette.ink)
         Button {
           showsHelp = true
         } label: {
@@ -31,6 +32,7 @@ struct ImageFitPicker: View {
         .accessibilityLabel("图标填充模式说明")
       }
     }
+    .accessibilityIdentifier("图标填充模式选择")
     .alert("图标填充模式", isPresented: $showsHelp) {
       Button("关闭") {}
     } message: {

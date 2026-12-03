@@ -45,12 +45,22 @@ struct SubStoreLogsContentView: View {
   let presentedInSheet: Bool
 
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @Environment(AppState.self) private var appState
+  @Environment(AppPreferences.self) private var preferences: AppPreferences?
   @Environment(NavigationCoordinator.self) private var coordinator
   @Environment(AppNotificationCenter.self) private var notifications
 
   @State private var store = LogsStore()
   @State private var showsClearConfirmation = false
+
+  private var isPureLiquidGlass: Bool {
+    guard !reduceTransparency else { return false }
+    let snap = SubStoreThemeRuntime.snapshot
+    let themed = preferences?.backdropMode.isThemed ?? snap.backdrop.isThemed
+    let material = preferences?.cardMaterial ?? snap.material
+    return themed && material == .liquidGlass
+  }
 
   private var isSectionActive: Bool {
     presentedInSheet || coordinator.isActive(section: .logs)
@@ -62,6 +72,10 @@ struct SubStoreLogsContentView: View {
     VStack(spacing: 0) {
       if presentedInSheet {
         sheetHeaderBar
+      } else {
+        MacPageHeaderBar("日志", subtitle: subtitleText) {
+          mainHeaderActions
+        }
       }
 
       filterHeader
@@ -70,16 +84,15 @@ struct SubStoreLogsContentView: View {
         .fill(SubStorePalette.line)
         .frame(height: SubStoreMetrics.Size.hairline)
 
-      Group {
+      ZStack {
         switch store.loadState {
         case .idle, .loading:
-          VStack(spacing: 10) {
-            ProgressView()
-            Text("正在加载后端日志…")
-              .font(SubStoreTypography.facts)
-              .foregroundStyle(SubStorePalette.ink2)
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          MacCodeLinesSkeleton(
+            lineCount: 14,
+            cardStyle: false,
+            accessibilityLabelText: "正在加载后端日志"
+          )
+          .transition(.opacity)
 
         case .failed(let message):
           ScrollView {
@@ -97,6 +110,7 @@ struct SubStoreLogsContentView: View {
             .padding(32)
             .frame(maxWidth: .infinity)
           }
+          .transition(.opacity)
 
         case .empty:
           ScrollView {
@@ -120,20 +134,16 @@ struct SubStoreLogsContentView: View {
             .padding(32)
             .frame(maxWidth: .infinity)
           }
+          .transition(.opacity)
 
         case .loaded:
           logsScrollBody
+            .transition(.opacity)
         }
       }
+      .subStoreContentReveal(value: store.loadState.skeletonVisualStage)
     }
     .background(SubStorePalette.desk)
-    .navigationTitle("日志")
-    .navigationSubtitle(subtitleText)
-    .toolbar {
-      if !presentedInSheet {
-        mainToolbarItems
-      }
-    }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       selectionTray
     }
@@ -251,57 +261,66 @@ struct SubStoreLogsContentView: View {
     }
   }
 
-  @ToolbarContentBuilder
-  private var mainToolbarItems: some ToolbarContent {
-    ToolbarItemGroup(placement: .primaryAction) {
-      if store.isSelectionMode {
-        Button("完成多选") {
+  @ViewBuilder
+  private var mainHeaderActions: some View {
+    if store.isSelectionMode {
+      Button("完成多选") {
+        withAnimation(.snappy) {
+          store.exitSelectionMode()
+        }
+      }
+      .buttonStyle(.secondary(.small))
+    } else {
+      MacHeaderActionButton(
+        title: "刷新",
+        systemImage: "arrow.clockwise",
+        isLoading: store.loadState == .loading,
+        help: "重新拉取后端日志（⌘R）",
+        accessibilityIdentifierValue: "刷新日志"
+      ) {
+        Task { await store.load() }
+      }
+
+      MacHeaderActionButton(
+        title: "复制",
+        systemImage: "doc.on.doc",
+        help: "复制当前可见全部日志",
+        accessibilityIdentifierValue: "复制全部日志"
+      ) {
+        copyAllVisible()
+      }
+      .disabled(store.visibleLogs.isEmpty)
+
+      MacHeaderActionButton(
+        title: "导出",
+        systemImage: "square.and.arrow.down",
+        help: "通过保存面板导出 .log 文件",
+        accessibilityIdentifierValue: "导出后端日志"
+      ) {
+        exportLogs()
+      }
+      .disabled(store.visibleLogs.isEmpty)
+
+      MacHeaderActionMenu(
+        title: "更多",
+        systemImage: "ellipsis.circle",
+        style: .secondary,
+        help: "更多日志操作",
+        accessibilityIdentifierValue: "更多日志操作"
+      ) {
+        Button("批量选择复制", systemImage: "checkmark.circle") {
           withAnimation(.snappy) {
-            store.exitSelectionMode()
+            store.isSelectionMode = true
           }
-        }
-      } else {
-        Button {
-          Task { await store.load() }
-        } label: {
-          Label("刷新日志", systemImage: "arrow.clockwise")
-        }
-        .help("重新拉取后端日志（⌘R）")
-
-        Button {
-          copyAllVisible()
-        } label: {
-          Label("复制全部", systemImage: "doc.on.doc")
         }
         .disabled(store.visibleLogs.isEmpty)
-        .help("复制当前可见全部日志")
 
-        Button {
-          exportLogs()
-        } label: {
-          Label("导出日志…", systemImage: "square.and.arrow.down")
+        Divider()
+
+        Button("清空后端日志…", systemImage: "trash", role: .destructive) {
+          showsClearConfirmation = true
         }
-        .disabled(store.visibleLogs.isEmpty)
-        .help("通过保存面板导出 .log 文件")
-        .accessibilityIdentifier("导出后端日志")
-
-        Menu {
-          Button("批量选择复制", systemImage: "checkmark.circle") {
-            withAnimation(.snappy) {
-              store.isSelectionMode = true
-            }
-          }
-          .disabled(store.visibleLogs.isEmpty)
-
-          Divider()
-
-          Button("清空后端日志…", systemImage: "trash", role: .destructive) {
-            showsClearConfirmation = true
-          }
-          .disabled(store.total == 0)
-        } label: {
-          Label("更多操作", systemImage: "ellipsis.circle")
-        }
+        .disabled(store.total == 0)
       }
     }
   }
@@ -338,6 +357,7 @@ struct SubStoreLogsContentView: View {
           Task { await store.load(showsProgress: false) }
         }
 
+        let isAutoRefreshOn = store.autoRefreshInterval != .off
         Menu {
           ForEach(LogsStore.AutoRefreshInterval.allCases) { interval in
             Button {
@@ -351,34 +371,53 @@ struct SubStoreLogsContentView: View {
             }
           }
         } label: {
-          HStack(spacing: 4) {
+          HStack(spacing: 5) {
             Image(systemName: "clock.arrow.circlepath")
-              .font(SubStoreTypography.icon(12, .semibold))
+              .font(SubStoreTypography.icon(13, .medium))
             Text(
-              store.autoRefreshInterval == .off
-                ? "自动刷新：关"
-                : "每 \(store.autoRefreshInterval.title)"
+              isAutoRefreshOn
+                ? "自动刷新：\(store.autoRefreshInterval.title)"
+                : "自动刷新：关"
             )
-            .font(SubStoreTypography.pill)
+            .font(SubStoreTypography.chip)
             .monospacedDigit()
+            .lineLimit(1)
+            Image(systemName: "chevron.down")
+              .font(SubStoreTypography.icon(9.5, .medium))
+              .opacity(0.75)
           }
-          .foregroundStyle(
-            store.autoRefreshInterval == .off ? SubStorePalette.ink2 : SubStorePalette.primaryInk
-          )
-          .padding(.horizontal, 10)
-          .frame(height: 30)
-          .background(
-            store.autoRefreshInterval == .off ? SubStorePalette.card : SubStorePalette.primaryBg,
-            in: Capsule()
-          )
-          .overlay {
-            if store.autoRefreshInterval == .off {
+          .foregroundStyle(isAutoRefreshOn ? SubStorePalette.onFill : SubStorePalette.ink2)
+          .padding(.horizontal, 12)
+          .frame(minHeight: 32)
+          .background {
+            if isAutoRefreshOn {
+              Capsule().fill(SubStorePalette.inkFill)
+            } else if isPureLiquidGlass {
+              Color.clear.subStoreThemedSurface(
+                in: Capsule(),
+                solidFill: SubStorePalette.solidCard,
+                isMainSheet: false,
+                allowsNativeGlass: true,
+                interactive: true
+              )
+            } else {
               Capsule()
-                .strokeBorder(SubStorePalette.lineStrong, lineWidth: SubStoreMetrics.Size.hairline)
+                .fill(SubStorePalette.card)
+                .overlay {
+                  Capsule()
+                    .strokeBorder(
+                      SubStorePalette.lineStrong,
+                      lineWidth: SubStoreMetrics.Size.hairline
+                    )
+                }
+                .shadow(color: SubStorePalette.raiseContactShadow, radius: 1, y: 1)
             }
           }
+          .contentShape(Capsule())
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityIdentifier("日志自动刷新")
 
@@ -400,7 +439,7 @@ struct SubStoreLogsContentView: View {
     }
     .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
     .padding(.vertical, 12)
-    .background(SubStorePalette.card.opacity(0.65))
+    .background(SubStorePalette.desk)
   }
 
   // MARK: - 等宽日志列表
@@ -498,15 +537,31 @@ struct SubStoreLogsContentView: View {
     }
     .padding(12)
     .background {
-      RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.option, style: .continuous)
-        .fill(isSelected ? SubStorePalette.selected : SubStorePalette.card)
+      let shape = RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.option, style: .continuous)
+      if isPureLiquidGlass {
+        ZStack {
+          Color.clear.subStoreThemedSurface(
+            in: shape,
+            solidFill: SubStorePalette.solidCard,
+            isMainSheet: false,
+            allowsNativeGlass: true
+          )
+          if isSelected {
+            shape.fill(SubStorePalette.controlTint)
+          }
+        }
+      } else {
+        shape.fill(isSelected ? SubStorePalette.selected : SubStorePalette.card)
+      }
     }
     .overlay {
-      RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.option, style: .continuous)
-        .strokeBorder(
-          isSelected ? SubStorePalette.control : SubStorePalette.line,
-          lineWidth: isSelected ? 1 : SubStoreMetrics.Size.hairline
-        )
+      if isSelected || !isPureLiquidGlass {
+        RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.option, style: .continuous)
+          .strokeBorder(
+            isSelected ? SubStorePalette.control : SubStorePalette.line,
+            lineWidth: isSelected ? 1 : SubStoreMetrics.Size.hairline
+          )
+      }
     }
     .accessibilityIdentifier("后端日志-\(log.id)")
     .contextMenu {

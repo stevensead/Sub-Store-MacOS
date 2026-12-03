@@ -26,59 +26,61 @@ struct ArchiveListView: View {
     return store.filteredEntries.filter { $0.itemType == selectedItemType }
   }
 
-  private var hasActiveFilter: Bool {
-    store.isFiltering || selectedItemType != nil
-  }
-
   var body: some View {
     @Bindable var bindableStore = store
 
-    Group {
-      switch store.loadState {
-      case .idle, .loading:
-        VStack(spacing: 10) {
-          ProgressView()
-          Text("正在加载归档回收站…")
-            .font(SubStoreTypography.facts)
-            .foregroundStyle(SubStorePalette.ink2)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(SubStorePalette.app)
-
-      case .failed(let message):
-        ScrollView {
-          VStack(spacing: 16) {
-            EmptyStateCard(
-              systemImage: "exclamationmark.triangle",
-              title: "归档加载失败",
-              message: "\(message)",
-              tone: .bad,
-              actionTitle: "重试",
-              actionSystemImage: "arrow.clockwise"
-            ) {
-              Task { await store.load(force: true) }
-            }
-            .frame(maxWidth: 460)
-          }
-          .padding(32)
-          .frame(maxWidth: .infinity)
-        }
-        .background(SubStorePalette.app)
-
-      default:
-        workspaceContent
+    VStack(spacing: 0) {
+      MacPageHeaderBar(
+        "归档",
+        subtitle: "\(store.entries.count) 条归档快照",
+        searchText: $bindableStore.searchText,
+        searchPrompt: "搜索归档名称或备注"
+      ) {
+        headerActions
       }
+
+      ZStack {
+        switch store.loadState {
+        case .idle, .loading:
+          MacCardGridSkeleton(
+            cardHeight: SubStoreResourceCardHeight.share,
+            cardCount: 6,
+            showsFilterBar: true,
+            showsMetricBand: false,
+            accessibilityLabelText: "正在加载归档回收站"
+          )
+          .transition(.opacity)
+
+        case .failed(let message):
+          ScrollView {
+            VStack(spacing: 16) {
+              EmptyStateCard(
+                systemImage: "exclamationmark.triangle",
+                title: "归档加载失败",
+                message: "\(message)",
+                tone: .bad,
+                actionTitle: "重试",
+                actionSystemImage: "arrow.clockwise"
+              ) {
+                Task { await store.load(force: true) }
+              }
+              .frame(maxWidth: 460)
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity)
+          }
+          .background(SubStorePalette.app)
+          .transition(.opacity)
+
+        default:
+          workspaceContent
+            .transition(.opacity)
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .subStoreContentReveal(value: store.loadState.skeletonVisualStage)
     }
-    .navigationTitle("归档")
-    .navigationSubtitle("\(store.entries.count) 条归档快照")
-    .searchable(
-      text: $bindableStore.searchText,
-      placement: .toolbar,
-      prompt: "搜索归档名称或备注"
-    )
-    .toolbar {
-      toolbarItems
-    }
+    .background(SubStorePalette.app)
     .safeAreaInset(edge: .bottom, spacing: 0) {
       selectionTray
     }
@@ -148,43 +150,47 @@ struct ArchiveListView: View {
     }
   }
 
-  // MARK: - 工具栏
+  // MARK: - 顶栏操作区
 
-  @ToolbarContentBuilder
-  private var toolbarItems: some ToolbarContent {
-    ToolbarItemGroup(placement: .primaryAction) {
-      if store.isSelectionMode {
-        Button("完成多选") {
+  @ViewBuilder
+  private var headerActions: some View {
+    if store.isSelectionMode {
+      Button("完成多选") {
+        withAnimation(.snappy) {
+          store.exitSelectionMode()
+        }
+      }
+      .buttonStyle(.secondary(.small))
+    } else {
+      if !store.entries.isEmpty {
+        MacHeaderActionButton(
+          title: "批量管理",
+          systemImage: "checkmark.circle",
+          help: "进入批量恢复或彻底删除模式",
+          accessibilityIdentifierValue: "归档批量管理"
+        ) {
           withAnimation(.snappy) {
-            store.exitSelectionMode()
+            store.isSelectionMode = true
           }
         }
-      } else {
-        if !store.entries.isEmpty {
-          Button {
-            withAnimation(.snappy) {
-              store.isSelectionMode = true
-            }
-          } label: {
-            Label("批量管理", systemImage: "checkmark.circle")
-          }
-          .help("进入批量恢复或彻底删除模式")
-        }
+      }
 
-        Button {
-          Task { await store.load(force: true) }
-        } label: {
-          Label("刷新", systemImage: "arrow.clockwise")
-        }
-        .help("刷新归档列表（⌘R）")
+      MacHeaderActionButton(
+        title: "刷新",
+        systemImage: "arrow.clockwise",
+        isLoading: store.loadState == .refreshing,
+        help: "刷新归档列表（⌘R）",
+        accessibilityIdentifierValue: "刷新归档列表"
+      ) {
+        Task { await store.load(force: true) }
       }
     }
   }
 
-  // MARK: - 主列表
+  // MARK: - 主卡片网格工作台
 
   private var workspaceContent: some View {
-    List {
+    VStack(spacing: 0) {
       VStack(alignment: .leading, spacing: 8) {
         typeFilterRow
 
@@ -193,89 +199,90 @@ struct ArchiveListView: View {
         }
       }
       .padding(.top, 10)
-      .padding(.bottom, 4)
-      .plainRow()
+      .padding(.bottom, 10)
+      .background(SubStorePalette.desk)
+
+      Rectangle()
+        .fill(SubStorePalette.line)
+        .frame(height: SubStoreMetrics.Size.hairline)
 
       if store.entries.isEmpty {
-        EmptyStateCard(
-          systemImage: "archivebox",
-          title: "归档回收站为空",
-          message: "从订阅、文件、同步产物或分享列表移到归档的资源会暂存在这里，支持随时预览 JSON 快照与恢复。",
-          tone: .neutral
-        )
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
-        .padding(.top, 24)
-        .plainRow()
+        ScrollView {
+          EmptyStateCard(
+            systemImage: "archivebox",
+            title: "归档回收站为空",
+            message: "从订阅、文件、同步产物或分享列表移到归档的资源会暂存在这里，支持随时预览 JSON 快照与恢复。",
+            tone: .neutral
+          )
+          .frame(maxWidth: 520)
+          .frame(maxWidth: .infinity)
+          .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
+          .padding(.top, 32)
+        }
       } else if visibleEntries.isEmpty {
-        EmptyStateCard(
-          systemImage: "magnifyingglass",
-          title: "没有匹配的归档",
-          message: "尝试更改搜索词或清除当前类型与标签筛选。",
-          tone: .neutral,
-          actionTitle: "清除筛选",
-          actionSystemImage: "xmark.circle"
-        ) {
-          store.clearFilters()
-          selectedItemType = nil
+        ScrollView {
+          EmptyStateCard(
+            systemImage: "magnifyingglass",
+            title: "没有匹配的归档",
+            message: "尝试更改搜索词或清除当前类型与标签筛选。",
+            tone: .neutral,
+            actionTitle: "清除筛选",
+            actionSystemImage: "xmark.circle"
+          ) {
+            store.clearFilters()
+            selectedItemType = nil
+          }
+          .frame(maxWidth: 520)
+          .frame(maxWidth: .infinity)
+          .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
+          .padding(.top, 32)
         }
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
-        .padding(.top, 24)
-        .plainRow()
       } else {
-        let visibleKnownTypes = ArchiveItemType.knownCases.filter { type in
-          visibleEntries.contains { $0.itemType == type }
-        }
-        ForEach(Array(visibleKnownTypes.enumerated()), id: \.element) { index, type in
-          let entries = visibleEntries.filter { $0.itemType == type }
-          Section {
-            ForEach(entries) { entry in
-              archiveRow(entry)
-                .plainRow()
+        ScrollView {
+          VStack(alignment: .leading, spacing: 0) {
+            let visibleKnownTypes = ArchiveItemType.knownCases.filter { type in
+              visibleEntries.contains { $0.itemType == type }
             }
-            .onMove { offsets, destination in
-              guard !hasActiveFilter else { return }
-              Task {
-                await store.move(type: type, from: offsets, to: destination)
+            ForEach(Array(visibleKnownTypes.enumerated()), id: \.element) { index, type in
+              let entries = visibleEntries.filter { $0.itemType == type }
+              SubStoreSectionTitle(
+                verbatim: type.title,
+                count: entries.count,
+                topPadding: index == 0
+                  ? SubStoreMetrics.Spacing.sectionTopFirst
+                  : SubStoreMetrics.Spacing.sectionTopSubsequent
+              )
+              SubStoreAdaptiveCardGrid {
+                ForEach(entries) { entry in
+                  archiveCard(entry)
+                }
               }
             }
-          } header: {
-            SubStoreSectionTitle(
-              verbatim: type.title,
-              count: entries.count,
-              topPadding: index == 0
-                ? SubStoreMetrics.Spacing.sectionTopFirst
-                : SubStoreMetrics.Spacing.sectionTopSubsequent
-            )
-          }
-        }
 
-        let unknown = visibleEntries.filter {
-          if case .unknown = $0.itemType { return true }
-          return false
-        }
-        if !unknown.isEmpty {
-          Section {
-            ForEach(unknown) { entry in
-              archiveRow(entry)
-                .plainRow()
+            let unknown = visibleEntries.filter {
+              if case .unknown = $0.itemType { return true }
+              return false
             }
-          } header: {
-            SubStoreSectionTitle(
-              "未知类型",
-              count: unknown.count,
-              topPadding: visibleKnownTypes.isEmpty
-                ? SubStoreMetrics.Spacing.sectionTopFirst
-                : SubStoreMetrics.Spacing.sectionTopSubsequent
-            )
+            if !unknown.isEmpty {
+              SubStoreSectionTitle(
+                "未知类型",
+                count: unknown.count,
+                topPadding: visibleKnownTypes.isEmpty
+                  ? SubStoreMetrics.Spacing.sectionTopFirst
+                  : SubStoreMetrics.Spacing.sectionTopSubsequent
+              )
+              SubStoreAdaptiveCardGrid {
+                ForEach(unknown) { entry in
+                  archiveCard(entry)
+                }
+              }
+            }
           }
+          .padding(.bottom, 64)
         }
       }
     }
-    .plainList(bottomMargin: 64)
+    .background(SubStorePalette.desk)
   }
 
   private var typeFilterRow: some View {
@@ -321,8 +328,8 @@ struct ArchiveListView: View {
     .scrollIndicators(.hidden)
   }
 
-  private func archiveRow(_ entry: ArchiveEntry) -> some View {
-    ArchiveRowItemView(
+  private func archiveCard(_ entry: ArchiveEntry) -> some View {
+    ArchiveCardItemView(
       entry: entry,
       isSelectionMode: store.isSelectionMode,
       isSelected: store.selectedIDs.contains(entry.id),
@@ -432,13 +439,13 @@ struct ArchiveListView: View {
     case .refresh:
       Task { await store.load(force: true) }
       coordinator.consumeCommand(command.id)
-    case .create, .manageBackends:
+    case .create, .manageBackends, .toggleSidebar:
       return
     }
   }
 }
 
-private struct ArchiveRowItemView: View {
+private struct ArchiveCardItemView: View {
   let entry: ArchiveEntry
   let isSelectionMode: Bool
   let isSelected: Bool
@@ -450,120 +457,123 @@ private struct ArchiveRowItemView: View {
   let onRestore: () -> Void
   let onDelete: () -> Void
 
-  @State private var isHovered = false
-
   var body: some View {
     let iconURL = snapshotString(entry, key: "icon")
     let isIconColor = snapshotBool(entry, key: "isIconColor") ?? defaultIconColor
+    let remark = entry.remark?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let tags = entry.tag ?? []
 
-    HStack(spacing: 12) {
-      Button(action: onOpen) {
-        HStack(spacing: 12) {
-          if isSelectionMode {
-            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-              .font(SubStoreTypography.icon(19, .medium))
-              .foregroundStyle(isSelected ? SubStorePalette.control : SubStorePalette.faint)
-              .frame(width: 22, height: 22)
+    SubStoreResourceCard(
+      fixedHeight: SubStoreResourceCardHeight.share,
+      isSelected: isSelected,
+      onPrimaryTap: onOpen,
+      primaryTapAccessibilityLabel: "查看归档 \(entry.displayTitle) 快照"
+    ) {
+      HStack(alignment: .center, spacing: 10) {
+        if isSelectionMode {
+          Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+            .font(SubStoreTypography.icon(17, .medium))
+            .foregroundStyle(isSelected ? SubStorePalette.control : SubStorePalette.faint)
+            .frame(width: 20, height: 20)
+        }
+
+        ResourceIconView(
+          urlString: showsCustomIcon ? iconURL : nil,
+          name: entry.displayTitle,
+          isIconColor: isIconColor,
+          iconFit: defaultIconFit,
+          fallbackSystemImage: entry.itemType.systemImage,
+          size: 34,
+          cornerRadius: 9
+        )
+
+        VStack(alignment: .leading, spacing: 3) {
+          HStack(spacing: 6) {
+            Text(verbatim: entry.displayTitle)
+              .font(SubStoreTypography.rowTitle)
+              .foregroundStyle(SubStorePalette.ink)
+              .lineLimit(1)
+
+            Spacer(minLength: 4)
+
+            KindTag(verbatim: entry.sourceDescription)
           }
 
-          ResourceIconView(
-            urlString: showsCustomIcon ? iconURL : nil,
-            name: entry.displayTitle,
-            isIconColor: isIconColor,
-            iconFit: defaultIconFit,
-            fallbackSystemImage: entry.itemType.systemImage,
-            size: 36,
-            cornerRadius: 10
+          HStack(spacing: 5) {
+            Text(verbatim: entry.itemType.title)
+              .font(SubStoreTypography.facts)
+              .foregroundStyle(SubStorePalette.ink3)
+              .lineLimit(1)
+
+            if !tags.isEmpty {
+              ForEach(tags.prefix(2), id: \.self) { tag in
+                KindTag(verbatim: tag)
+              }
+            }
+          }
+        }
+      }
+    } bodyContent: {
+      HStack(spacing: 6) {
+        Text(verbatim: detailText)
+          .font(SubStoreTypography.facts)
+          .monospacedDigit()
+          .foregroundStyle(SubStorePalette.ink3)
+          .lineLimit(1)
+
+        if !remark.isEmpty {
+          Text(verbatim: "·")
+            .font(SubStoreTypography.facts)
+            .foregroundStyle(SubStorePalette.faint)
+          Text(verbatim: remark)
+            .font(SubStoreTypography.facts)
+            .foregroundStyle(SubStorePalette.ink3)
+            .lineLimit(1)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    } footer: {
+      if isSelectionMode {
+        HStack(spacing: 6) {
+          Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+            .font(SubStoreTypography.icon(12, .medium))
+            .foregroundStyle(isSelected ? SubStorePalette.control : SubStorePalette.ink3)
+          Text(isSelected ? "已加入批量操作" : "点击卡片勾选")
+            .font(SubStoreTypography.scaled(11.5, .medium, relativeTo: .caption))
+            .foregroundStyle(isSelected ? SubStorePalette.control : SubStorePalette.ink3)
+          Spacer(minLength: 4)
+        }
+      } else {
+        HStack(spacing: 4) {
+          ResourceCardFooterButton(
+            "恢复",
+            systemImage: "arrow.uturn.backward",
+            style: .primary,
+            helpText: "一键恢复此归档",
+            action: onRestore
           )
 
-          VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-              Text(verbatim: entry.displayTitle)
-                .font(SubStoreTypography.rowTitle)
-                .foregroundStyle(SubStorePalette.ink)
-                .lineLimit(1)
+          ResourceCardFooterButton(
+            "快照",
+            systemImage: "curlybraces",
+            style: .secondary,
+            helpText: "查看 JSON 快照",
+            action: onOpen
+          )
 
-              KindTag(verbatim: entry.sourceDescription)
+          Spacer(minLength: 4)
 
-              if let tags = entry.tag, !tags.isEmpty {
-                ForEach(tags.prefix(3), id: \.self) { tag in
-                  KindTag(verbatim: tag)
-                }
-              }
-            }
-
-            HStack(spacing: 6) {
-              Text(verbatim: detailText)
-                .font(SubStoreTypography.facts)
-                .monospacedDigit()
-                .foregroundStyle(SubStorePalette.ink3)
-                .lineLimit(1)
-
-              if let remark = entry.remark?.trimmingCharacters(in: .whitespacesAndNewlines),
-                !remark.isEmpty
-              {
-                Text(verbatim: "·")
-                  .font(SubStoreTypography.facts)
-                  .foregroundStyle(SubStorePalette.faint)
-                Text(verbatim: remark)
-                  .font(SubStoreTypography.facts)
-                  .foregroundStyle(SubStorePalette.ink3)
-                  .lineLimit(1)
-              }
-            }
-          }
-
-          Spacer(minLength: 8)
+          ResourceCardFooterButton(
+            "删除",
+            systemImage: "trash",
+            style: .secondary,
+            helpText: "彻底删除此归档",
+            action: onDelete
+          )
         }
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .accessibilityIdentifier("归档-\(entry.displayTitle)")
-
-      if !isSelectionMode, isHovered {
-        HStack(spacing: 4) {
-          Button(action: onOpen) {
-            Image(systemName: "curlybraces")
-              .font(SubStoreTypography.icon(13, .medium))
-              .frame(width: 26, height: 26)
-          }
-          .buttonStyle(.quiet(.small))
-          .help("查看 JSON 快照")
-
-          Button(action: onRestore) {
-            Image(systemName: "arrow.uturn.backward")
-              .font(SubStoreTypography.icon(13, .medium))
-              .frame(width: 26, height: 26)
-          }
-          .buttonStyle(.quiet(.small))
-          .help("一键恢复此归档")
-
-          Button(action: onDelete) {
-            Image(systemName: "trash")
-              .font(SubStoreTypography.icon(13, .medium))
-              .foregroundStyle(SubStorePalette.dangerStrong)
-              .frame(width: 26, height: 26)
-          }
-          .buttonStyle(.quiet(.small))
-          .help("彻底删除此归档")
-        }
-        .transition(.opacity)
       }
     }
-    .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
-    .padding(.vertical, 10)
-    .background(
-      isSelected
-        ? SubStorePalette.selected
-        : (isHovered ? SubStorePalette.hover.opacity(0.65) : Color.clear),
-      in: RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.option, style: .continuous)
-    )
-    .padding(.horizontal, 6)
-    .onHover { hovering in
-      withAnimation(.easeInOut(duration: 0.14)) {
-        isHovered = hovering
-      }
-    }
+    .accessibilityIdentifier("归档-\(entry.displayTitle)")
   }
 
   private func snapshotString(_ entry: ArchiveEntry, key: String) -> String? {

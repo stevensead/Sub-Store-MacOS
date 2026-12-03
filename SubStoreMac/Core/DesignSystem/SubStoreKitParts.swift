@@ -143,6 +143,18 @@ struct SubStoreFilterChip: View {
   var desk = false
   let action: () -> Void
 
+  @Environment(AppPreferences.self) private var preferences: AppPreferences?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+  private var isPureLiquidGlass: Bool {
+    guard !reduceTransparency else { return false }
+    let snap = SubStoreThemeRuntime.snapshot
+    let themed = preferences?.backdropMode.isThemed ?? snap.backdrop.isThemed
+    let material = preferences?.cardMaterial ?? snap.material
+    return themed && material == .liquidGlass
+  }
+
   init(
     _ title: Text,
     systemImage: String? = nil,
@@ -214,6 +226,14 @@ struct SubStoreFilterChip: View {
       .background {
         if selected {
           Capsule().fill(SubStorePalette.inkFill)
+        } else if isPureLiquidGlass {
+          Color.clear.subStoreThemedSurface(
+            in: Capsule(),
+            solidFill: SubStorePalette.solidCard,
+            isMainSheet: false,
+            allowsNativeGlass: true,
+            interactive: true
+          )
         } else if desk {
           Capsule()
             .fill(SubStorePalette.card)
@@ -234,6 +254,7 @@ struct SubStoreFilterChip: View {
       .contentShape(Rectangle().inset(by: -hitExpandY))
     }
     .buttonStyle(.plain)
+    .animation(reduceMotion ? nil : SubStoreMetrics.Motion.chipEaseOut, value: selected)
     .accessibilityAddTraits(selected ? .isSelected : [])
   }
 }
@@ -250,7 +271,17 @@ struct SubStoreSegmented<Value: Hashable>: View {
   let label: (Value) -> Text
 
   @Namespace private var thumbNamespace
+  @Environment(AppPreferences.self) private var preferences: AppPreferences?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+  private var isPureLiquidGlass: Bool {
+    guard !reduceTransparency else { return false }
+    let snap = SubStoreThemeRuntime.snapshot
+    let themed = preferences?.backdropMode.isThemed ?? snap.backdrop.isThemed
+    let material = preferences?.cardMaterial ?? snap.material
+    return themed && material == .liquidGlass
+  }
 
   init(
     selection: Binding<Value>,
@@ -288,7 +319,7 @@ struct SubStoreSegmented<Value: Hashable>: View {
                   ? SubStoreTypography.scaled(14.5, .medium, relativeTo: .subheadline)
                   : SubStoreTypography.segmented)
             )
-            .foregroundStyle(isSelected ? SubStorePalette.ink : SubStorePalette.ink2)
+            .foregroundStyle(isSelected ? SubStorePalette.onFill : SubStorePalette.ink2)
             .lineLimit(1)
             .allowsTightening(true)
             .minimumScaleFactor(compact ? 0.72 : 0.80)
@@ -297,9 +328,9 @@ struct SubStoreSegmented<Value: Hashable>: View {
             .background {
               if isSelected {
                 RoundedRectangle(cornerRadius: thumbRadius, style: .continuous)
-                  .fill(SubStorePalette.raised)
+                  .fill(SubStorePalette.inkFill)
                   .shadow(color: SubStorePalette.segmentedShadow, radius: 1, y: 1)
-                  .matchedGeometryEffect(id: "thumb", in: thumbNamespace)
+                  .matchedGeometryEffect(id: "seg-thumb", in: thumbNamespace)
               }
             }
             .contentShape(Rectangle().inset(by: -hitExpandY))
@@ -314,6 +345,17 @@ struct SubStoreSegmented<Value: Hashable>: View {
         Color.clear.subStoreGlass(
           .surface,
           in: RoundedRectangle(cornerRadius: 19, style: .continuous)
+        )
+      } else if isPureLiquidGlass {
+        let trackShape = RoundedRectangle(
+          cornerRadius: SubStoreMetrics.Radius.segmentedTrack,
+          style: .continuous
+        )
+        Color.clear.subStoreThemedSurface(
+          in: trackShape,
+          solidFill: SubStorePalette.solidCard,
+          isMainSheet: false,
+          allowsNativeGlass: true
         )
       } else {
         RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.segmentedTrack, style: .continuous)
@@ -375,6 +417,17 @@ struct SubStoreSearchField: View {
   /// 置于微灰 `desk` 背景中的下沉态（使用 `selected` 略深底色）。
   var desk = false
 
+  @Environment(AppPreferences.self) private var preferences: AppPreferences?
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+  private var isPureLiquidGlass: Bool {
+    guard !reduceTransparency else { return false }
+    let snap = SubStoreThemeRuntime.snapshot
+    let themed = preferences?.backdropMode.isThemed ?? snap.backdrop.isThemed
+    let material = preferences?.cardMaterial ?? snap.material
+    return themed && material == .liquidGlass
+  }
+
   init(
     _ prompt: LocalizedStringKey,
     text: Binding<String>,
@@ -420,7 +473,14 @@ struct SubStoreSearchField: View {
     .padding(.horizontal, 11)
     .frame(minHeight: SubStoreMetrics.Size.searchFieldHeight)
     .background {
-      if raised {
+      if isPureLiquidGlass {
+        Color.clear.subStoreThemedSurface(
+          in: shape,
+          solidFill: SubStorePalette.solidCard,
+          isMainSheet: false,
+          allowsNativeGlass: true
+        )
+      } else if raised {
         Color.clear.raised(.card, in: shape)
       } else {
         shape.fill(desk ? SubStorePalette.selected : SubStorePalette.subtle)

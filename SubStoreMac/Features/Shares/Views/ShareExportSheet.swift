@@ -47,7 +47,7 @@ struct ShareExportSheet: View {
         }
         .padding(20)
       }
-      .background(SubStorePalette.desk)
+      .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     }
     .frame(
       minWidth: 620,

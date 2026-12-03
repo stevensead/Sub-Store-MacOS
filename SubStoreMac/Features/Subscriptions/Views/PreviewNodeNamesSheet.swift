@@ -104,6 +104,7 @@ struct PreviewNodeNamesSheet: View {
       .background(SubStorePalette.card)
     }
     .frame(minWidth: 540, idealWidth: 600, minHeight: 460, idealHeight: 520)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .overlay(alignment: .bottom) {
       SubStoreToastHost(bottomPadding: 64)
     }

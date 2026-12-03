@@ -35,7 +35,9 @@ final class SharesStore {
 
   private(set) var loadState: LoadState = .idle
   private(set) var writeState: WriteState = .ready
-  private(set) var shares: [ShareRecord] = []
+  private(set) var shares: [ShareRecord] = [] {
+    didSet { dataRevision &+= 1 }
+  }
   private(set) var subscriptions: [Subscription] = []
   private(set) var collections: [Collection] = []
   private(set) var files: [FileDefinition] = []
@@ -64,31 +66,58 @@ final class SharesStore {
   @ObservationIgnored private var baseURL: URL?
   @ObservationIgnored private var shareBaseURL: URL?
   @ObservationIgnored private var currentContextID: String?
+  @ObservationIgnored private var dataRevision: UInt64 = 0
+  @ObservationIgnored private var cachedFilteredKey: (UInt64, ListFilter, String)?
+  @ObservationIgnored private var cachedFilteredShares: [ShareRecord] = []
+  @ObservationIgnored private var cachedTagsRevision: UInt64 = .max
+  @ObservationIgnored private var cachedTags: [String] = []
 
   var filteredShares: [ShareRecord] {
-    let keyword = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-    return shares.filter { share in
-      let matchesSearch =
-        keyword.isEmpty
-        || share.name.localizedCaseInsensitiveContains(keyword)
-        || share.displayTitle.localizedCaseInsensitiveContains(keyword)
-        || (share.remark?.localizedCaseInsensitiveContains(keyword) == true)
-        || (share.token?.localizedCaseInsensitiveContains(keyword) == true)
-      let matchesTag: Bool
-      switch listFilter {
-      case .all:
-        matchesTag = true
-      case .untagged:
-        matchesTag = (share.tag ?? []).isEmpty
-      case .tag(let tag):
-        matchesTag = (share.tag ?? []).contains(tag)
-      }
-      return matchesSearch && matchesTag
+    let sourceShares = shares
+    let filter = listFilter
+    let query = searchText
+    if let cached = cachedFilteredKey,
+      cached.0 == dataRevision,
+      cached.1 == filter,
+      cached.2 == query
+    {
+      return cachedFilteredShares
     }
+    let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    let result: [ShareRecord]
+    if filter == .all && keyword.isEmpty {
+      result = sourceShares
+    } else {
+      result = sourceShares.filter { share in
+        let matchesTag: Bool
+        switch filter {
+        case .all:
+          matchesTag = true
+        case .untagged:
+          matchesTag = (share.tag ?? []).isEmpty
+        case .tag(let tag):
+          matchesTag = (share.tag ?? []).contains(tag)
+        }
+        guard matchesTag else { return false }
+        guard !keyword.isEmpty else { return true }
+        return share.name.localizedCaseInsensitiveContains(keyword)
+          || share.displayTitle.localizedCaseInsensitiveContains(keyword)
+          || (share.remark?.localizedCaseInsensitiveContains(keyword) == true)
+          || (share.token?.localizedCaseInsensitiveContains(keyword) == true)
+      }
+    }
+    cachedFilteredKey = (dataRevision, filter, query)
+    cachedFilteredShares = result
+    return result
   }
 
   var tags: [String] {
-    orderedUniqueTags(shares.map { $0.tag ?? [] })
+    let sourceShares = shares
+    if cachedTagsRevision != dataRevision {
+      cachedTagsRevision = dataRevision
+      cachedTags = orderedUniqueTags(sourceShares.map { $0.tag ?? [] })
+    }
+    return cachedTags
   }
 
   var hasUntaggedShares: Bool {

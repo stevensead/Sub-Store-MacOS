@@ -33,51 +33,37 @@ struct IconLibraryWorkspaceView: View {
     @Bindable var bindableStore = store
 
     VStack(spacing: 0) {
-      IconLibraryCollectionBar(
-        store: store,
-        showsCustomCollectionBar: $showsCustomCollectionBar
-      )
-
-      Rectangle()
-        .fill(SubStorePalette.line)
-        .frame(height: SubStoreMetrics.Size.hairline)
-
-      IconLibraryGridContent(store: store, isPickerMode: false) { item in
-        ClipboardService.copy(item.url)
-        notifications.show(
-          title: "已复制「\(item.name)」图标 URL",
-          kind: .success,
-          channel: "iconlibrary.copy"
-        )
-      }
-    }
-    .background(SubStorePalette.desk)
-    .navigationTitle("图标库")
-    .navigationSubtitle(subtitleText)
-    .searchable(
-      text: $bindableStore.searchText,
-      placement: .toolbar,
-      prompt: "搜索图标名称"
-    )
-    .toolbar {
-      ToolbarItemGroup(placement: .primaryAction) {
-        Button {
+      MacPageHeaderBar(
+        "图标库",
+        subtitle: subtitleText,
+        searchText: $bindableStore.searchText,
+        searchPrompt: "搜索图标名称"
+      ) {
+        MacChromeIconButton(
+          systemImage: "link.badge.plus",
+          help: "添加或切换自定义图标集 JSON URL",
+          accessibilityLabel: "自定义图标集",
+          isActive: showsCustomCollectionBar
+        ) {
           withAnimation(.snappy(duration: 0.2)) {
             showsCustomCollectionBar.toggle()
           }
-        } label: {
-          Label("自定义图标集", systemImage: "link.badge.plus")
         }
-        .help("添加或切换自定义图标集 JSON URL")
 
-        Button {
+        MacChromeIconButton(
+          systemImage: "arrow.clockwise",
+          help: "重新加载当前图标集（⌘R）",
+          accessibilityLabel: "刷新",
+          isLoading: store.loadState == .loading
+        ) {
           Task { await store.selectCollection(store.selectedCollectionURL) }
-        } label: {
-          Label("刷新", systemImage: "arrow.clockwise")
         }
-        .help("重新加载当前图标集（⌘R）")
 
-        Menu {
+        MacChromeIconMenu(
+          systemImage: "ellipsis.circle",
+          help: "更多图标库操作",
+          accessibilityLabel: "更多"
+        ) {
           Button("复制当前图标集 URL", systemImage: "doc.on.doc") {
             ClipboardService.copy(store.selectedCollectionURL)
             notifications.show(
@@ -97,11 +83,28 @@ struct IconLibraryWorkspaceView: View {
               )
             }
           }
-        } label: {
-          Label("更多", systemImage: "ellipsis.circle")
         }
       }
+
+      IconLibraryCollectionBar(
+        store: store,
+        showsCustomCollectionBar: $showsCustomCollectionBar
+      )
+
+      Rectangle()
+        .fill(SubStorePalette.lineSubtle)
+        .frame(height: SubStoreMetrics.Size.hairline)
+
+      IconLibraryGridContent(store: store, isPickerMode: false) { item in
+        ClipboardService.copy(item.url)
+        notifications.show(
+          title: "已复制「\(item.name)」图标 URL",
+          kind: .success,
+          channel: "iconlibrary.copy"
+        )
+      }
     }
+    .background(SubStorePalette.app)
     .task(id: "\(appState.connectionContextID.uuidString)-\(isSectionActive)") {
       guard isSectionActive else { return }
       store.configure(
@@ -132,22 +135,22 @@ struct IconLibraryCollectionBar: View {
       HStack(spacing: 10) {
         SubStoreTile(systemImage: "photo.stack", tone: .blue, size: .small)
 
-        Picker(
-          "图标集源",
+        SubStoreMenuSelect(
           selection: Binding(
             get: { store.selectedCollectionURL },
             set: { newURL in
               guard newURL != store.selectedCollectionURL else { return }
               Task { await store.selectCollection(newURL) }
             }
-          )
-        ) {
-          ForEach(store.options) { option in
-            Text(verbatim: option.name).tag(option.url)
+          ),
+          options: store.options.map(\.url),
+          placeholder: "选择图标集",
+          minWidth: 180,
+          maxWidth: 320,
+          label: { url in
+            store.options.first { $0.url == url }?.name ?? url
           }
-        }
-        .labelsHidden()
-        .frame(maxWidth: 320)
+        )
         .accessibilityIdentifier("切换图标仓库")
 
         if store.proxyIsActive {
@@ -198,82 +201,83 @@ struct IconLibraryGridContent: View {
   let onSelect: (IconLibraryItem) -> Void
 
   var body: some View {
-    switch store.loadState {
-    case .idle, .loading:
-      VStack(spacing: 10) {
-        ProgressView()
-        Text("正在加载图标仓库…")
-          .font(SubStoreTypography.facts)
-          .foregroundStyle(SubStorePalette.ink2)
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
+    ZStack {
+      switch store.loadState {
+      case .idle, .loading:
+        MacIconGridSkeleton(itemCount: 18, accessibilityLabelText: "正在加载图标仓库")
+          .transition(.opacity)
 
-    case .failed(let message):
-      ScrollView {
-        EmptyStateCard(
-          systemImage: "exclamationmark.triangle",
-          title: "图标仓库加载失败",
-          message: "\(message)",
-          tone: .bad,
-          actionTitle: "重试",
-          actionSystemImage: "arrow.clockwise"
-        ) {
-          Task { await store.selectCollection(store.selectedCollectionURL) }
-        }
-        .frame(maxWidth: 480)
-        .padding(32)
-        .frame(maxWidth: .infinity)
-      }
-
-    case .empty:
-      ScrollView {
-        EmptyStateCard(
-          systemImage: "photo.on.rectangle.angled",
-          title: "当前仓库暂无图标",
-          message: "请切换其他内置图标仓库或输入自定义图标集 JSON URL。",
-          tone: .neutral
-        )
-        .frame(maxWidth: 480)
-        .padding(32)
-        .frame(maxWidth: .infinity)
-      }
-
-    case .loaded:
-      ScrollView {
-        if store.filteredIcons.isEmpty {
+      case .failed(let message):
+        ScrollView {
           EmptyStateCard(
-            systemImage: "magnifyingglass",
-            title: "没有匹配的图标",
-            message: "请尝试其他关键词或切换其他图标仓库。",
-            tone: .neutral,
-            actionTitle: "清除搜索",
-            actionSystemImage: "xmark.circle"
+            systemImage: "exclamationmark.triangle",
+            title: "图标仓库加载失败",
+            message: "\(message)",
+            tone: .bad,
+            actionTitle: "重试",
+            actionSystemImage: "arrow.clockwise"
           ) {
-            store.searchText = ""
+            Task { await store.selectCollection(store.selectedCollectionURL) }
           }
           .frame(maxWidth: 480)
           .padding(32)
           .frame(maxWidth: .infinity)
-        } else {
-          LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 94), spacing: 10)],
-            spacing: 10
-          ) {
-            ForEach(store.filteredIcons) { item in
-              IconGridTile(
-                item: item,
-                displayURL: item.systemImage == nil
-                  ? (store.displayURL(for: item)?.absoluteString ?? item.url)
-                  : nil,
-                isPickerMode: isPickerMode,
-                onSelect: { onSelect(item) }
-              )
-            }
-          }
-          .padding(SubStoreMetrics.Spacing.flatListHorizontal)
         }
+        .transition(.opacity)
+
+      case .empty:
+        ScrollView {
+          EmptyStateCard(
+            systemImage: "photo.on.rectangle.angled",
+            title: "当前仓库暂无图标",
+            message: "请切换其他内置图标仓库或输入自定义图标集 JSON URL。",
+            tone: .neutral
+          )
+          .frame(maxWidth: 480)
+          .padding(32)
+          .frame(maxWidth: .infinity)
+        }
+        .transition(.opacity)
+
+      case .loaded:
+        ScrollView {
+          if store.filteredIcons.isEmpty {
+            EmptyStateCard(
+              systemImage: "magnifyingglass",
+              title: "没有匹配的图标",
+              message: "请尝试其他关键词或切换其他图标仓库。",
+              tone: .neutral,
+              actionTitle: "清除搜索",
+              actionSystemImage: "xmark.circle"
+            ) {
+              store.searchText = ""
+            }
+            .frame(maxWidth: 480)
+            .padding(32)
+            .frame(maxWidth: .infinity)
+          } else {
+            LazyVGrid(
+              columns: [GridItem(.adaptive(minimum: 94), spacing: 10)],
+              spacing: 10
+            ) {
+              ForEach(store.filteredIcons) { item in
+                IconGridTile(
+                  item: item,
+                  displayURL: item.systemImage == nil
+                    ? (store.displayURL(for: item)?.absoluteString ?? item.url)
+                    : nil,
+                  isPickerMode: isPickerMode,
+                  onSelect: { onSelect(item) }
+                )
+              }
+            }
+            .padding(SubStoreMetrics.Spacing.flatListHorizontal)
+          }
+        }
+        .transition(.opacity)
       }
     }
+    .subStoreContentReveal(value: store.loadState.skeletonVisualStage)
   }
 }
 

@@ -5,6 +5,7 @@ struct BackendLogsSheet: View {
   var body: some View {
     SubStoreLogsContentView(presentedInSheet: true)
       .frame(minWidth: 720, idealWidth: 820, minHeight: 540, idealHeight: 620)
+      .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
       .tint(SubStorePalette.control)
       .overlay(alignment: .bottom) {
         SubStoreToastHost(bottomPadding: 16)

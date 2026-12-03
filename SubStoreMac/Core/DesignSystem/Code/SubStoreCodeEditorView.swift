@@ -79,19 +79,31 @@ struct SubStoreCodeEditorView: View {
   @Binding var language: SubStoreCodeLanguage
   /// 嵌入其他页面时设为 `true`，隐藏独立关闭按钮。
   var embedded: Bool = false
+  /// 是否展示组件内置顶部工具栏（外层已有单层 Sheet 工具栏时设为 `false`，避免双层堆叠）。
+  var showsToolbar: Bool = true
   /// 是否允许在顶栏切换语言。
   var allowsLanguageSwitching: Bool = true
   /// 是否允许从本地文件导入。
   var allowsFileImport: Bool = true
   /// 是否允许直接格式化。
   var allowsFormatting: Bool = true
+  /// 可选外部自动换行状态绑定（用于外层单层工具栏协同控制）。
+  var externalWrapsLines: Binding<Bool>?
+  /// 可选外部查找栏显隐绑定（用于外层单层工具栏协同控制）。
+  var externalShowsFindBar: Binding<Bool>?
+  /// 可选外部触发「格式化」令牌。
+  var externalFormatTrigger: UUID?
+  /// 可选外部触发「语法校验」令牌。
+  var externalValidateTrigger: UUID?
+  /// 可选外部触发「导入本地文件」令牌。
+  var externalImportTrigger: UUID?
   /// 无障碍标识。
   var editorAccessibilityIdentifier: String = "全屏代码编辑器"
   /// 额外的关闭回调（为空时使用 `dismiss()`）。
   var onClose: (() -> Void)?
 
-  @State private var wrapsLines = true
-  @State private var showsFindBar = false
+  @State private var internalWrapsLines = true
+  @State private var internalShowsFindBar = false
   @State private var showsReplaceRow = false
   @State private var searchQuery = ""
   @State private var replaceText = ""
@@ -103,6 +115,23 @@ struct SubStoreCodeEditorView: View {
   @State private var showsFileImporter = false
   @State private var bannerMessage: (text: String, tone: SubStoreTone)?
   @State private var bannerDismissTask: Task<Void, Never>?
+  @FocusState private var isSearchFieldFocused: Bool
+
+  private var wrapsLinesBinding: Binding<Bool> {
+    externalWrapsLines ?? $internalWrapsLines
+  }
+
+  private var showsFindBarBinding: Binding<Bool> {
+    externalShowsFindBar ?? $internalShowsFindBar
+  }
+
+  private var wrapsLines: Bool {
+    wrapsLinesBinding.wrappedValue
+  }
+
+  private var showsFindBar: Bool {
+    showsFindBarBinding.wrappedValue
+  }
 
   private var stats: (lines: Int, bytes: Int) {
     SubStoreSyntaxHighlighter.metrics(for: text)
@@ -132,7 +161,9 @@ struct SubStoreCodeEditorView: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      editorToolbar
+      if showsToolbar {
+        editorToolbar
+      }
       editorCore
     }
     .fileImporter(
@@ -153,6 +184,28 @@ struct SubStoreCodeEditorView: View {
     .onChange(of: useRegex) { _, _ in
       activeMatchIndex = 0
       jumpToCurrentMatch()
+    }
+    .onChange(of: showsFindBar) { _, shown in
+      if shown {
+        Task { @MainActor in
+          isSearchFieldFocused = true
+        }
+      } else {
+        showsReplaceRow = false
+        isSearchFieldFocused = false
+      }
+    }
+    .onChange(of: externalFormatTrigger) { _, token in
+      guard token != nil else { return }
+      performFormat()
+    }
+    .onChange(of: externalValidateTrigger) { _, token in
+      guard token != nil else { return }
+      performValidation()
+    }
+    .onChange(of: externalImportTrigger) { _, token in
+      guard token != nil else { return }
+      showsFileImporter = true
     }
     .onDisappear {
       bannerDismissTask?.cancel()
@@ -188,6 +241,9 @@ struct SubStoreCodeEditorView: View {
       if allowsLanguageSwitching {
         languageMenu
       }
+      if allowsFormatting {
+        formatToolbarButton
+      }
       findToggleButton
       moreActionsMenu
 
@@ -211,6 +267,8 @@ struct SubStoreCodeEditorView: View {
         .fill(SubStorePalette.line)
         .frame(height: SubStoreMetrics.Size.hairline)
     }
+    .fixedSize(horizontal: false, vertical: true)
+    .zIndex(2)
   }
 
   private var editorCore: some View {
@@ -221,6 +279,9 @@ struct SubStoreCodeEditorView: View {
 
       if showsFindBar {
         findAndReplaceBar
+          .fixedSize(horizontal: false, vertical: true)
+          .transition(.identity)
+          .zIndex(3)
       }
 
       if let bannerMessage {
@@ -241,8 +302,30 @@ struct SubStoreCodeEditorView: View {
       )
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(SubStorePalette.codeBlock)
+      .overlay {
+        Rectangle()
+          .strokeBorder(SubStorePalette.codeBlockRing, lineWidth: SubStoreMetrics.Size.hairline)
+          .allowsHitTesting(false)
+      }
     }
     .background(SubStorePalette.codeBlock)
+  }
+
+  private var formatToolbarButton: some View {
+    Button {
+      performFormat()
+    } label: {
+      Label("格式化", systemImage: "text.alignleft")
+        .font(SubStoreTypography.pill)
+        .foregroundStyle(SubStorePalette.ink2)
+        .padding(.horizontal, 8)
+        .frame(height: 24)
+        .background(SubStorePalette.subtle, in: Capsule())
+    }
+    .buttonStyle(.plain)
+    .keyboardShortcut("f", modifiers: [.shift, .option])
+    .help("格式化代码 (⇧⌥F)")
+    .accessibilityIdentifier("内联代码格式化")
   }
 
   private var languageMenu: some View {
@@ -274,16 +357,24 @@ struct SubStoreCodeEditorView: View {
 
   private var findToggleButton: some View {
     Button {
-      withAnimation(.snappy(duration: 0.2)) {
-        showsFindBar.toggle()
-        if !showsFindBar {
-          showsReplaceRow = false
-        }
+      showsFindBarBinding.wrappedValue.toggle()
+      if !showsFindBarBinding.wrappedValue {
+        showsReplaceRow = false
       }
     } label: {
-      Image(systemName: "magnifyingglass")
-        .foregroundStyle(showsFindBar ? SubStorePalette.control : SubStorePalette.ink2)
-        .frame(width: 26, height: 26)
+      HStack(spacing: 4) {
+        Image(systemName: "magnifyingglass")
+          .font(SubStoreTypography.icon(11.5, .medium))
+        Text("查找")
+          .font(SubStoreTypography.pill)
+      }
+      .foregroundStyle(showsFindBar ? SubStorePalette.control : SubStorePalette.ink2)
+      .padding(.horizontal, 8)
+      .frame(height: 24)
+      .background(
+        showsFindBar ? SubStorePalette.controlTint : SubStorePalette.subtle,
+        in: Capsule()
+      )
     }
     .buttonStyle(.plain)
     .keyboardShortcut("f", modifiers: .command)
@@ -307,7 +398,7 @@ struct SubStoreCodeEditorView: View {
         wrapsLines ? "切换为横向滚动" : "切换为自动换行",
         systemImage: wrapsLines ? "arrow.left.and.right.text.vertical" : "text.word.spacing"
       ) {
-        wrapsLines.toggle()
+        wrapsLinesBinding.wrappedValue.toggle()
       }
       if allowsFileImport {
         Button("从本地文件导入…", systemImage: "square.and.arrow.down") {
@@ -353,9 +444,7 @@ struct SubStoreCodeEditorView: View {
     return VStack(spacing: 8) {
       HStack(spacing: 6) {
         Button {
-          withAnimation(.snappy(duration: 0.18)) {
-            showsReplaceRow.toggle()
-          }
+          showsReplaceRow.toggle()
         } label: {
           Image(systemName: showsReplaceRow ? "chevron.down" : "chevron.right")
             .font(SubStoreTypography.icon(12, .semibold))
@@ -367,14 +456,20 @@ struct SubStoreCodeEditorView: View {
 
         TextField("查找内容", text: $searchQuery)
           .font(SubStoreTypography.code)
+          .foregroundStyle(SubStorePalette.ink)
           .textFieldStyle(.plain)
           .autocorrectionDisabled()
+          .focused($isSearchFieldFocused)
           .padding(.horizontal, 9)
           .frame(height: 28)
           .background(
             SubStorePalette.card,
             in: RoundedRectangle(cornerRadius: 7, style: .continuous)
           )
+          .overlay {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+              .strokeBorder(SubStorePalette.line, lineWidth: SubStoreMetrics.Size.hairline)
+          }
           .accessibilityIdentifier("代码查找输入框")
 
         Button {
@@ -442,6 +537,7 @@ struct SubStoreCodeEditorView: View {
 
           TextField("替换为", text: $replaceText)
             .font(SubStoreTypography.code)
+            .foregroundStyle(SubStorePalette.ink)
             .textFieldStyle(.plain)
             .autocorrectionDisabled()
             .padding(.horizontal, 9)
@@ -450,6 +546,10 @@ struct SubStoreCodeEditorView: View {
               SubStorePalette.card,
               in: RoundedRectangle(cornerRadius: 7, style: .continuous)
             )
+            .overlay {
+              RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(SubStorePalette.line, lineWidth: SubStoreMetrics.Size.hairline)
+            }
             .accessibilityIdentifier("代码替换输入框")
 
           Button("替换") {
@@ -464,6 +564,7 @@ struct SubStoreCodeEditorView: View {
           .buttonStyle(.primary(.small))
           .disabled(matches.isEmpty)
         }
+        .transition(.identity)
       }
     }
     .padding(.horizontal, 12)
@@ -604,10 +705,11 @@ struct SubStoreCodeEditorView: View {
   }
 }
 
-// MARK: - AppKit 底层配置工厂（便于单元测试验证 NSTextView 配置不变量）
+// MARK: - AppKit 底层配置工厂与自适应布局 ScrollView
 
 @MainActor
 enum CodeEditorTextViewFactory {
+  static let defaultInitialFrame = NSRect(x: 0, y: 0, width: 640, height: 420)
   static let editorFont = SubStoreTypography.monoNSFont(13)
   static let lineSpacing: CGFloat = 3.5
 
@@ -617,9 +719,51 @@ enum CodeEditorTextViewFactory {
     return style
   }
 
-  /// 构建已完成编程编辑配置的标准 `NSTextView`（开启原生 Find Bar、Undo，禁用智能替换）。
-  static func makeConfiguredTextView(frame: NSRect = .zero) -> NSTextView {
-    let textView = NSTextView(frame: frame)
+  /// 在指定 `NSAppearance` 绘图上下文中解析为确定的实体 sRGB `NSColor`，
+  /// 避免动态色彩提供者在 `NSTextStorage` 渲染管线中失效或透明。
+  static func resolveNSColor(_ color: NSColor, for appearance: NSAppearance) -> NSColor {
+    var resolved = color
+    appearance.performAsCurrentDrawingAppearance {
+      resolved = color.usingColorSpace(.sRGB) ?? color
+    }
+    return resolved
+  }
+
+  /// 构建纯正 TextKit 1 显式装配的标准代码编辑 `NSTextView`：
+  /// 显式构造 `NSTextStorage` → `NSLayoutManager` → `NSTextContainer` → `NSTextView(frame:textContainer:)`，
+  /// 杜绝 macOS 15+ 默认 TextKit 2 在访问 `layoutManager` 时静默降级导致正文空白。
+  static func makeConfiguredTextView(
+    frame: NSRect = defaultInitialFrame,
+    wrapsLines: Bool = true,
+    appearance: NSAppearance? = nil
+  ) -> NSTextView {
+    let safeFrame =
+      (frame.width > 1 && frame.height > 1) ? frame : defaultInitialFrame
+    let containerInset = NSSize(width: 10, height: 10)
+    let initialContentWidth =
+      wrapsLines
+      ? max(safeFrame.width - containerInset.width * 2, 100)
+      : CGFloat.greatestFiniteMagnitude
+
+    let textStorage = NSTextStorage()
+    let layoutManager = NSLayoutManager()
+    layoutManager.allowsNonContiguousLayout = false
+    textStorage.addLayoutManager(layoutManager)
+    let textContainer = NSTextContainer(
+      containerSize: NSSize(width: initialContentWidth, height: .greatestFiniteMagnitude)
+    )
+    textContainer.widthTracksTextView = wrapsLines
+    layoutManager.addTextContainer(textContainer)
+
+    let textView = NSTextView(
+      frame: NSRect(origin: .zero, size: safeFrame.size),
+      textContainer: textContainer
+    )
+    assert(textView.textLayoutManager == nil, "代码编辑器必须使用纯正 TextKit 1 管线")
+    assert(textView.layoutManager === layoutManager, "layoutManager 绑定不一致")
+    assert(textView.textStorage === textStorage, "textStorage 绑定不一致")
+    assert(textView.textContainer === textContainer, "textContainer 绑定不一致")
+
     textView.isEditable = true
     textView.isSelectable = true
     textView.isRichText = false
@@ -627,6 +771,8 @@ enum CodeEditorTextViewFactory {
     textView.allowsUndo = true
     textView.usesFindBar = true
     textView.isIncrementalSearchingEnabled = true
+    textView.usesAdaptiveColorMappingForDarkAppearance = false
+    textView.postsFrameChangedNotifications = true
 
     // 禁用所有会破坏代码字符的智能替换与自动纠错
     textView.isAutomaticQuoteSubstitutionEnabled = false
@@ -639,24 +785,453 @@ enum CodeEditorTextViewFactory {
     textView.isAutomaticLinkDetectionEnabled = false
     textView.smartInsertDeleteEnabled = false
 
+    let activeAppearance =
+      appearance ?? NSApp?.effectiveAppearance ?? NSAppearance(named: .aqua)
+      ?? textView.effectiveAppearance
+    let plainColor = resolveNSColor(SubStoreCodeColors.nsColor(.plain), for: activeAppearance)
+    let insertionColor = resolveNSColor(SubStorePalette.nsControl, for: activeAppearance)
+    let backgroundColor = resolveNSColor(SubStorePalette.nsCodeBlock, for: activeAppearance)
+
     textView.font = editorFont
-    textView.textColor = SubStoreCodeColors.nsColor(.plain)
-    textView.insertionPointColor = SubStorePalette.nsControl
-    textView.backgroundColor = SubStorePalette.nsCodeBlock
+    textView.textColor = plainColor
+    textView.insertionPointColor = insertionColor
+    textView.backgroundColor = backgroundColor
     textView.drawsBackground = true
-    textView.textContainerInset = NSSize(width: 10, height: 10)
+    textView.textContainerInset = containerInset
     textView.typingAttributes = [
       .font: editorFont,
-      .foregroundColor: SubStoreCodeColors.nsColor(.plain),
+      .foregroundColor: plainColor,
       .paragraphStyle: paragraphStyle,
     ]
     return textView
   }
+
+  /// 使用给定 `NSAppearance` 解析全部实体 sRGB 颜色并原地写入 `textStorage`、背景、光标与 `typingAttributes`。
+  static func applyResolvedSyntaxHighlight(
+    to textView: NSTextView,
+    language: SubStoreCodeLanguage,
+    appearance: NSAppearance,
+    matches: [NSRange] = [],
+    activeMatchIndex: Int? = nil
+  ) {
+    guard let textStorage = textView.textStorage else { return }
+
+    let plainColor = resolveNSColor(SubStoreCodeColors.nsColor(.plain), for: appearance)
+    let backgroundColor = resolveNSColor(SubStorePalette.nsCodeBlock, for: appearance)
+    let insertionColor = resolveNSColor(SubStorePalette.nsControl, for: appearance)
+
+    textView.drawsBackground = true
+    textView.backgroundColor = backgroundColor
+    textView.textColor = plainColor
+    textView.insertionPointColor = insertionColor
+
+    let currentText = textView.string
+    let font = editorFont
+    let paragraph = paragraphStyle
+    let totalLength = textStorage.length
+
+    var resolvedTokenColors: [SubStoreCodeColors.Token: NSColor] = [.plain: plainColor]
+    func color(for token: SubStoreCodeColors.Token) -> NSColor {
+      if let cached = resolvedTokenColors[token] {
+        return cached
+      }
+      let resolved = resolveNSColor(SubStoreCodeColors.nsColor(token), for: appearance)
+      resolvedTokenColors[token] = resolved
+      return resolved
+    }
+
+    textStorage.beginEditing()
+    let fullRange = NSRange(location: 0, length: totalLength)
+    textStorage.removeAttribute(.backgroundColor, range: fullRange)
+    textStorage.setAttributes(
+      [
+        .font: font,
+        .foregroundColor: plainColor,
+        .paragraphStyle: paragraph,
+      ],
+      range: fullRange
+    )
+
+    let shouldHighlight =
+      language != .plainText
+      && !SubStoreSyntaxHighlighter.requiresLargeFileProtection(currentText)
+
+    if shouldHighlight {
+      let spans = SubStoreSyntaxHighlighter.tokenize(currentText, language: language)
+      for span in spans {
+        guard span.utf16Location >= 0, span.utf16Location + span.utf16Length <= totalLength else {
+          continue
+        }
+        textStorage.addAttribute(
+          .foregroundColor,
+          value: color(for: span.token),
+          range: span.nsRange
+        )
+      }
+    }
+
+    if !matches.isEmpty {
+      let matchBg = resolveNSColor(SubStoreCodeColors.matchNSColor, for: appearance)
+      let activeBg = resolveNSColor(SubStoreCodeColors.activeMatchNSColor, for: appearance)
+      for (index, range) in matches.enumerated() {
+        guard range.location >= 0, range.location + range.length <= totalLength else { continue }
+        textStorage.addAttribute(
+          .backgroundColor,
+          value: index == activeMatchIndex ? activeBg : matchBg,
+          range: range
+        )
+      }
+    }
+
+    textStorage.endEditing()
+
+    textView.typingAttributes = [
+      .font: font,
+      .foregroundColor: plainColor,
+      .paragraphStyle: paragraph,
+    ]
+    if let layoutManager = textView.layoutManager, let textContainer = textView.textContainer {
+      layoutManager.ensureLayout(for: textContainer)
+    }
+    textView.needsDisplay = true
+  }
+
+  /// 构建纯净无 `NSRulerView` 的 `CodeEditorScrollView` + TextKit 1 `NSTextView`（便于容器与单元测试复用）。
+  static func makeEditorScrollView(
+    frame: NSRect = defaultInitialFrame,
+    wrapsLines: Bool = true
+  ) -> (
+    scrollView: CodeEditorScrollView,
+    textView: NSTextView
+  ) {
+    let safeFrame = (frame.width > 1 && frame.height > 1) ? frame : defaultInitialFrame
+    let scrollView = CodeEditorScrollView(frame: safeFrame)
+    let activeAppearance = scrollView.effectiveAppearance
+    let resolvedBg = resolveNSColor(SubStorePalette.nsCodeBlock, for: activeAppearance)
+
+    scrollView.borderType = .noBorder
+    scrollView.hasVerticalScroller = true
+    scrollView.hasHorizontalScroller = !wrapsLines
+    scrollView.autohidesScrollers = true
+    scrollView.automaticallyAdjustsContentInsets = false
+    scrollView.contentInsets = NSEdgeInsetsZero
+    scrollView.scrollerInsets = NSEdgeInsetsZero
+    scrollView.hasVerticalRuler = false
+    scrollView.hasHorizontalRuler = false
+    scrollView.rulersVisible = false
+    scrollView.drawsBackground = true
+    scrollView.backgroundColor = resolvedBg
+    scrollView.contentView.drawsBackground = true
+    scrollView.contentView.backgroundColor = resolvedBg
+    scrollView.contentView.postsBoundsChangedNotifications = true
+
+    let textView = makeConfiguredTextView(
+      frame: NSRect(origin: .zero, size: safeFrame.size),
+      wrapsLines: wrapsLines,
+      appearance: activeAppearance
+    )
+    textView.minSize = NSSize(width: max(safeFrame.width, 120), height: max(safeFrame.height, 120))
+    textView.maxSize = NSSize(
+      width: CGFloat.greatestFiniteMagnitude,
+      height: CGFloat.greatestFiniteMagnitude
+    )
+    textView.isVerticallyResizable = true
+    textView.isHorizontallyResizable = !wrapsLines
+    textView.autoresizingMask = wrapsLines ? [.width] : []
+
+    scrollView.documentView = textView
+    scrollView.editorTextView = textView
+    scrollView.syncTextViewLayoutIfNeeded(wrapsLines: wrapsLines, force: true)
+    return (scrollView, textView)
+  }
+
+  /// 构建独立行号槽 + 纯净 `CodeEditorScrollView` 的原生双栏容器（彻底摆脱 `NSRulerView` 在 macOS 26 layer-backed `NSHostingView` 下的坐标错位与正文吞绘）。
+  static func makeEditorContainerView(
+    frame: NSRect = defaultInitialFrame,
+    wrapsLines: Bool = true
+  ) -> CodeEditorContainerView {
+    CodeEditorContainerView(frame: frame, wrapsLines: wrapsLines)
+  }
 }
 
-// MARK: - NSViewRepresentable：NSScrollView + NSTextView + 同步行号标尺
+/// 原生双栏代码编辑器容器（左侧独立自绘行号槽 + 右侧纯净 `NSScrollView`/`NSTextView`）：
+/// - 彻底避免 `NSRulerView` 在 macOS 26 SwiftUI `NSHostingView` 中破坏 `NSClipView` 坐标与图层合成导致正文全白；
+/// - 监听滚动视口与外观变化，实时同步行号槽重绘与 6 色语法色板。
+@MainActor
+final class CodeEditorContainerView: NSView {
+  let gutterView: CodeLineNumberGutterView
+  let scrollView: CodeEditorScrollView
+  let textView: NSTextView
+  var onEffectiveAppearanceChanged: (() -> Void)?
 
-private struct MacCodeEditorRepresentable: NSViewRepresentable {
+  override var isFlipped: Bool { true }
+
+  init(frame: NSRect = CodeEditorTextViewFactory.defaultInitialFrame, wrapsLines: Bool = true) {
+    let safeFrame =
+      (frame.width > 1 && frame.height > 1) ? frame : CodeEditorTextViewFactory.defaultInitialFrame
+    let gutterWidth = CodeLineNumberGutterView.defaultWidth
+    let scrollFrame = NSRect(
+      x: gutterWidth,
+      y: 0,
+      width: max(120, safeFrame.width - gutterWidth),
+      height: safeFrame.height
+    )
+    let built = CodeEditorTextViewFactory.makeEditorScrollView(
+      frame: scrollFrame,
+      wrapsLines: wrapsLines
+    )
+    self.scrollView = built.scrollView
+    self.textView = built.textView
+    self.gutterView = CodeLineNumberGutterView(
+      scrollView: built.scrollView,
+      textView: built.textView
+    )
+    super.init(frame: safeFrame)
+
+    wantsLayer = true
+    clipsToBounds = true
+    layer?.masksToBounds = true
+    gutterView.frame = NSRect(x: 0, y: 0, width: gutterWidth, height: safeFrame.height)
+    addSubview(gutterView)
+    addSubview(scrollView)
+
+    scrollView.onLayoutDidSync = { [weak self] in
+      self?.refreshGutter()
+    }
+    scrollView.onEffectiveAppearanceChanged = { [weak self] in
+      self?.handleAppearanceChanged()
+    }
+    layoutSubviewsExplicitly(forceSync: true)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  override func layout() {
+    super.layout()
+    layoutSubviewsExplicitly(forceSync: false)
+  }
+
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    layoutSubviewsExplicitly(forceSync: false)
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    guard window != nil else { return }
+    handleAppearanceChanged()
+    layoutSubviewsExplicitly(forceSync: true)
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    handleAppearanceChanged()
+  }
+
+  func refreshGutter() {
+    let desiredWidth = gutterView.recommendedWidth()
+    if abs(gutterView.frame.width - desiredWidth) > 0.5 {
+      layoutSubviewsExplicitly(forceSync: false)
+    }
+    gutterView.needsDisplay = true
+  }
+
+  private func handleAppearanceChanged() {
+    let appearance = effectiveAppearance
+    let resolvedBg = CodeEditorTextViewFactory.resolveNSColor(
+      SubStorePalette.nsCodeBlock,
+      for: appearance
+    )
+    layer?.backgroundColor = resolvedBg.cgColor
+    scrollView.backgroundColor = resolvedBg
+    scrollView.contentView.drawsBackground = true
+    scrollView.contentView.backgroundColor = resolvedBg
+    onEffectiveAppearanceChanged?()
+    gutterView.needsDisplay = true
+    textView.needsDisplay = true
+  }
+
+  func layoutSubviewsExplicitly(forceSync: Bool) {
+    let totalWidth = max(bounds.width, 180)
+    let totalHeight = max(bounds.height, 120)
+    let gutterWidth = gutterView.recommendedWidth()
+    let editorWidth = max(120, totalWidth - gutterWidth)
+
+    let targetGutterFrame = NSRect(x: 0, y: 0, width: gutterWidth, height: totalHeight)
+    if gutterView.frame != targetGutterFrame {
+      gutterView.frame = targetGutterFrame
+    }
+
+    let targetScrollFrame = NSRect(
+      x: gutterWidth,
+      y: 0,
+      width: editorWidth,
+      height: totalHeight
+    )
+    if scrollView.frame != targetScrollFrame {
+      scrollView.frame = targetScrollFrame
+    }
+
+    scrollView.syncTextViewLayoutIfNeeded(wrapsLines: scrollView.wrapsLines, force: forceSync)
+    gutterView.needsDisplay = true
+  }
+}
+
+/// 自定义代码编辑器滚动容器：
+/// - 根治 SwiftUI 首次构造时 0 宽度导致 `NSTextContainer` 被锁死 1pt、正文空白不可见的布局问题；
+/// - 每次 `layout()` / `setFrameSize(_:)` 均自动同步 `NSTextView` 与 `NSTextContainer` 尺寸并保持原点归零；
+/// - 监听 `viewDidChangeEffectiveAppearance()` 瞬时同步浅/深主题语法色板与背景色。
+@MainActor
+final class CodeEditorScrollView: NSScrollView {
+  weak var editorTextView: NSTextView?
+  private(set) var wrapsLines: Bool = true
+  var onEffectiveAppearanceChanged: (() -> Void)?
+  var onLayoutDidSync: (() -> Void)?
+
+  private var lastSyncedContentSize: NSSize = .zero
+  private var lastSyncedWrapsLines: Bool?
+
+  override func layout() {
+    super.layout()
+    syncTextViewLayoutIfNeeded(wrapsLines: wrapsLines)
+  }
+
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    syncTextViewLayoutIfNeeded(wrapsLines: wrapsLines)
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    guard window != nil else { return }
+    let resolvedBg = CodeEditorTextViewFactory.resolveNSColor(
+      SubStorePalette.nsCodeBlock,
+      for: effectiveAppearance
+    )
+    backgroundColor = resolvedBg
+    contentView.drawsBackground = true
+    contentView.backgroundColor = resolvedBg
+    onEffectiveAppearanceChanged?()
+    syncTextViewLayoutIfNeeded(wrapsLines: wrapsLines, force: true)
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    let resolvedBg = CodeEditorTextViewFactory.resolveNSColor(
+      SubStorePalette.nsCodeBlock,
+      for: effectiveAppearance
+    )
+    backgroundColor = resolvedBg
+    contentView.drawsBackground = true
+    contentView.backgroundColor = resolvedBg
+    onEffectiveAppearanceChanged?()
+    editorTextView?.needsDisplay = true
+  }
+
+  /// 同步 `NSTextView` 尺寸与 `NSTextContainer` 排版宽度（自动换行 vs 横向滚动）。
+  func syncTextViewLayoutIfNeeded(wrapsLines: Bool, force: Bool = false) {
+    self.wrapsLines = wrapsLines
+    guard let textView = editorTextView ?? (documentView as? NSTextView) else { return }
+
+    let measuredWidth = contentSize.width > 1 ? contentSize.width : bounds.width
+    let measuredHeight = contentSize.height > 1 ? contentSize.height : bounds.height
+    let contentWidth = max(measuredWidth, 120)
+    let contentHeight = max(measuredHeight, 120)
+    let targetSize = NSSize(width: contentWidth, height: contentHeight)
+
+    let needsUpdate =
+      force
+      || lastSyncedWrapsLines != wrapsLines
+      || abs(lastSyncedContentSize.width - targetSize.width) > 0.5
+      || abs(lastSyncedContentSize.height - targetSize.height) > 0.5
+      || textView.frame.origin != .zero
+      || textView.frame.size.width < 100
+      || (wrapsLines && (textView.textContainer?.containerSize.width ?? 0) < 100)
+
+    guard needsUpdate else { return }
+    lastSyncedWrapsLines = wrapsLines
+    lastSyncedContentSize = targetSize
+
+    hasHorizontalScroller = !wrapsLines
+
+    let insetWidth = textView.textContainerInset.width * 2
+    let insetHeight = textView.textContainerInset.height * 2
+
+    if wrapsLines {
+      textView.isHorizontallyResizable = false
+      textView.autoresizingMask = [.width]
+      textView.minSize = NSSize(width: contentWidth, height: contentHeight)
+      textView.maxSize = NSSize(width: contentWidth, height: CGFloat.greatestFiniteMagnitude)
+
+      let containerWidth = max(contentWidth - insetWidth, 100)
+      if let textContainer = textView.textContainer {
+        textContainer.widthTracksTextView = true
+        textContainer.containerSize = NSSize(
+          width: containerWidth,
+          height: CGFloat.greatestFiniteMagnitude
+        )
+      }
+
+      var updatedFrame = textView.frame
+      updatedFrame.origin = .zero
+      updatedFrame.size.width = contentWidth
+      if updatedFrame.size.height < contentHeight {
+        updatedFrame.size.height = contentHeight
+      }
+      textView.frame = updatedFrame
+
+      if abs(contentView.bounds.origin.x) > 0.5 {
+        contentView.scroll(to: NSPoint(x: 0, y: max(0, contentView.bounds.origin.y)))
+        reflectScrolledClipView(contentView)
+      }
+    } else {
+      textView.isHorizontallyResizable = true
+      textView.autoresizingMask = []
+      textView.minSize = NSSize(width: contentWidth, height: contentHeight)
+      textView.maxSize = NSSize(
+        width: CGFloat.greatestFiniteMagnitude,
+        height: CGFloat.greatestFiniteMagnitude
+      )
+
+      if let textContainer = textView.textContainer {
+        textContainer.widthTracksTextView = false
+        textContainer.containerSize = NSSize(
+          width: CGFloat.greatestFiniteMagnitude,
+          height: CGFloat.greatestFiniteMagnitude
+        )
+      }
+
+      var updatedFrame = textView.frame
+      updatedFrame.origin = .zero
+      if updatedFrame.size.width < contentWidth {
+        updatedFrame.size.width = contentWidth
+      }
+      if updatedFrame.size.height < contentHeight {
+        updatedFrame.size.height = contentHeight
+      }
+      textView.frame = updatedFrame
+    }
+
+    if let layoutManager = textView.layoutManager, let textContainer = textView.textContainer {
+      layoutManager.ensureLayout(for: textContainer)
+      let usedHeight = layoutManager.usedRect(for: textContainer).height + insetHeight
+      let targetHeight = max(contentHeight, usedHeight)
+      if abs(textView.frame.size.height - targetHeight) > 0.5 {
+        textView.frame.size.height = targetHeight
+      }
+    }
+
+    textView.needsDisplay = true
+    onLayoutDidSync?()
+  }
+}
+
+// MARK: - NSViewRepresentable：CodeEditorContainerView（独立行号槽 + 纯净 NSScrollView/NSTextView）
+
+struct MacCodeEditorRepresentable: NSViewRepresentable {
   @Binding var text: String
   let language: SubStoreCodeLanguage
   let wrapsLines: Bool
@@ -670,53 +1245,46 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
     Coordinator(parent: self)
   }
 
-  func makeNSView(context: Context) -> NSScrollView {
-    let scrollView = NSScrollView()
-    scrollView.borderType = .noBorder
-    scrollView.hasVerticalScroller = true
-    scrollView.hasHorizontalScroller = !wrapsLines
-    scrollView.autohidesScrollers = true
-    scrollView.drawsBackground = true
-    scrollView.backgroundColor = SubStorePalette.nsCodeBlock
-
-    let textView = CodeEditorTextViewFactory.makeConfiguredTextView()
-    textView.minSize = NSSize(width: 0, height: 0)
-    textView.maxSize = NSSize(
-      width: CGFloat.greatestFiniteMagnitude,
-      height: CGFloat.greatestFiniteMagnitude
+  func makeNSView(context: Context) -> CodeEditorContainerView {
+    let container = CodeEditorTextViewFactory.makeEditorContainerView(
+      frame: CodeEditorTextViewFactory.defaultInitialFrame,
+      wrapsLines: wrapsLines
     )
-    textView.isVerticallyResizable = true
-    textView.autoresizingMask = [.width]
+    let scrollView = container.scrollView
+    let textView = container.textView
+
     textView.delegate = context.coordinator
     textView.setAccessibilityIdentifier(accessibilityIdentifier)
 
-    scrollView.documentView = textView
-
-    let ruler = CodeLineNumberRulerView(scrollView: scrollView, textView: textView)
-    scrollView.verticalRulerView = ruler
-    scrollView.hasVerticalRuler = true
-    scrollView.rulersVisible = true
-
+    context.coordinator.containerView = container
     context.coordinator.scrollView = scrollView
     context.coordinator.textView = textView
-    context.coordinator.rulerView = ruler
-    context.coordinator.applyWrapping(wrapsLines)
-    context.coordinator.applyInitialContent(
+
+    let coordinator = context.coordinator
+    container.onEffectiveAppearanceChanged = { [weak coordinator] in
+      coordinator?.handleEffectiveAppearanceChanged()
+    }
+
+    coordinator.applyWrapping(wrapsLines, force: true)
+    coordinator.applyInitialContent(
       text: text,
       language: language,
       matches: searchMatches,
       activeIndex: activeMatchIndex
     )
-    return scrollView
+    container.layoutSubviewsExplicitly(forceSync: true)
+    return container
   }
 
-  func updateNSView(_ scrollView: NSScrollView, context: Context) {
+  func updateNSView(_ container: CodeEditorContainerView, context: Context) {
     let coordinator = context.coordinator
     coordinator.parent = self
-    guard let textView = coordinator.textView else { return }
+    let scrollView = container.scrollView
+    let textView = container.textView
 
     textView.setAccessibilityIdentifier(accessibilityIdentifier)
     coordinator.applyWrapping(wrapsLines)
+    scrollView.syncTextViewLayoutIfNeeded(wrapsLines: wrapsLines)
 
     let hasMarked = textView.hasMarkedText()
     let textChangedExternally = textView.string != text && !hasMarked
@@ -737,13 +1305,14 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
         matches: searchMatches,
         activeIndex: activeMatchIndex
       )
+      scrollView.syncTextViewLayoutIfNeeded(wrapsLines: wrapsLines, force: true)
       let nsLength = (text as NSString).length
       let clampedLocation = min(savedRange.location, nsLength)
       let clampedLength = min(savedRange.length, nsLength - clampedLocation)
       textView.setSelectedRange(NSRange(location: clampedLocation, length: clampedLength))
       scrollView.contentView.scroll(to: savedOrigin)
       scrollView.reflectScrolledClipView(scrollView.contentView)
-      coordinator.refreshRuler()
+      coordinator.refreshGutter()
     } else if styleChanged && !hasMarked {
       coordinator.applyHighlightImmediately(
         language: language,
@@ -759,7 +1328,7 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
         textView.setSelectedRange(range)
         textView.scrollRangeToVisible(range)
         textView.showFindIndicator(for: range)
-        coordinator.refreshRuler()
+        coordinator.refreshGutter()
       }
     }
   }
@@ -767,9 +1336,9 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
   @MainActor
   final class Coordinator: NSObject, NSTextViewDelegate {
     var parent: MacCodeEditorRepresentable
-    weak var scrollView: NSScrollView?
+    weak var containerView: CodeEditorContainerView?
+    weak var scrollView: CodeEditorScrollView?
     weak var textView: NSTextView?
-    weak var rulerView: CodeLineNumberRulerView?
 
     var isProgrammaticUpdate = false
     var lastKnownText = ""
@@ -788,27 +1357,36 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
       highlightTask?.cancel()
     }
 
-    func applyWrapping(_ wraps: Bool) {
-      guard lastWrapsLines != wraps, let scrollView, let textView else { return }
-      lastWrapsLines = wraps
-      scrollView.hasHorizontalScroller = !wraps
-      textView.isHorizontallyResizable = !wraps
-      if wraps {
-        textView.autoresizingMask = [.width]
-        textView.textContainer?.widthTracksTextView = true
-        textView.textContainer?.containerSize = NSSize(
-          width: max(scrollView.contentSize.width, 1),
-          height: CGFloat.greatestFiniteMagnitude
-        )
-      } else {
-        textView.autoresizingMask = []
-        textView.textContainer?.widthTracksTextView = false
-        textView.textContainer?.containerSize = NSSize(
-          width: CGFloat.greatestFiniteMagnitude,
-          height: CGFloat.greatestFiniteMagnitude
-        )
+    func applyWrapping(_ wraps: Bool, force: Bool = false) {
+      guard let scrollView else { return }
+      if !force, lastWrapsLines == wraps {
+        scrollView.syncTextViewLayoutIfNeeded(wrapsLines: wraps)
+        return
       }
-      refreshRuler()
+      lastWrapsLines = wraps
+      scrollView.syncTextViewLayoutIfNeeded(wrapsLines: wraps, force: true)
+      refreshGutter()
+    }
+
+    func handleEffectiveAppearanceChanged() {
+      guard let textView else { return }
+      let appearance =
+        containerView?.effectiveAppearance
+        ?? scrollView?.effectiveAppearance
+        ?? textView.effectiveAppearance
+      let resolvedBg = CodeEditorTextViewFactory.resolveNSColor(
+        SubStorePalette.nsCodeBlock,
+        for: appearance
+      )
+      scrollView?.backgroundColor = resolvedBg
+      scrollView?.contentView.backgroundColor = resolvedBg
+      applyHighlightImmediately(
+        language: lastLanguage ?? parent.language,
+        matches: lastMatches,
+        activeIndex: lastActiveMatchIndex
+      )
+      textView.needsDisplay = true
+      refreshGutter()
     }
 
     func applyInitialContent(
@@ -823,14 +1401,14 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
       lastKnownText = text
       isProgrammaticUpdate = false
       applyHighlightImmediately(language: language, matches: matches, activeIndex: activeIndex)
-      refreshRuler()
+      refreshGutter()
     }
 
     func textDidChange(_ notification: Notification) {
       guard !isProgrammaticUpdate, let textView else { return }
       // 保护中文 / IME 组合态输入：组合态中绝不打断 markedText 或重写属性
       if textView.hasMarkedText() {
-        refreshRuler()
+        refreshGutter()
         return
       }
       let latest = textView.string
@@ -840,16 +1418,16 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
           parent.text = latest
         }
       }
-      refreshRuler()
+      refreshGutter()
       scheduleDebouncedHighlight()
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
-      refreshRuler()
+      refreshGutter()
     }
 
-    func refreshRuler() {
-      rulerView?.needsDisplay = true
+    func refreshGutter() {
+      containerView?.refreshGutter()
     }
 
     private func scheduleDebouncedHighlight() {
@@ -881,85 +1459,56 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
       lastMatches = matches
       lastActiveMatchIndex = activeIndex
 
-      let currentText = textView.string
       let savedRange = textView.selectedRange()
-      let font = CodeEditorTextViewFactory.editorFont
-      let paragraph = CodeEditorTextViewFactory.paragraphStyle
       let totalLength = textStorage.length
+      let appearance =
+        containerView?.effectiveAppearance
+        ?? scrollView?.effectiveAppearance
+        ?? textView.effectiveAppearance
+      let resolvedBg = CodeEditorTextViewFactory.resolveNSColor(
+        SubStorePalette.nsCodeBlock,
+        for: appearance
+      )
+      scrollView?.backgroundColor = resolvedBg
+      scrollView?.contentView.backgroundColor = resolvedBg
 
       // 直接原地更新 textStorage 视觉属性：完整保留 NSUndoManager 撤销栈且不跳光标
       isProgrammaticUpdate = true
-      textStorage.beginEditing()
-      let fullRange = NSRange(location: 0, length: totalLength)
-      textStorage.removeAttribute(.backgroundColor, range: fullRange)
-      textStorage.setAttributes(
-        [
-          .font: font,
-          .foregroundColor: SubStoreCodeColors.nsColor(.plain),
-          .paragraphStyle: paragraph,
-        ],
-        range: fullRange
+      CodeEditorTextViewFactory.applyResolvedSyntaxHighlight(
+        to: textView,
+        language: language,
+        appearance: appearance,
+        matches: matches,
+        activeMatchIndex: activeIndex
       )
-
-      let shouldHighlight =
-        language != .plainText
-        && !SubStoreSyntaxHighlighter.requiresLargeFileProtection(currentText)
-
-      if shouldHighlight {
-        let spans = SubStoreSyntaxHighlighter.tokenize(currentText, language: language)
-        for span in spans {
-          guard span.utf16Location >= 0, span.utf16Location + span.utf16Length <= totalLength else {
-            continue
-          }
-          textStorage.addAttribute(
-            .foregroundColor,
-            value: SubStoreCodeColors.nsColor(span.token),
-            range: span.nsRange
-          )
-        }
-      }
-
-      if !matches.isEmpty {
-        let matchBg = SubStoreCodeColors.matchNSColor
-        let activeBg = SubStoreCodeColors.activeMatchNSColor
-        for (index, range) in matches.enumerated() {
-          guard range.location >= 0, range.location + range.length <= totalLength else { continue }
-          textStorage.addAttribute(
-            .backgroundColor,
-            value: index == activeIndex ? activeBg : matchBg,
-            range: range
-          )
-        }
-      }
-
-      textStorage.endEditing()
       isProgrammaticUpdate = false
 
-      textView.typingAttributes = [
-        .font: font,
-        .foregroundColor: SubStoreCodeColors.nsColor(.plain),
-        .paragraphStyle: paragraph,
-      ]
       let clampedLocation = min(savedRange.location, totalLength)
       let clampedLength = min(savedRange.length, totalLength - clampedLocation)
       textView.setSelectedRange(NSRange(location: clampedLocation, length: clampedLength))
-      refreshRuler()
+      refreshGutter()
     }
   }
 }
 
-// MARK: - 同步滚动行号标尺 (NSRulerView)
+// MARK: - 独立原生行号槽（无 NSRulerView，100% 兼容 macOS 15–26 SwiftUI NSHostingView）
 
 @MainActor
-private final class CodeLineNumberRulerView: NSRulerView {
+final class CodeLineNumberGutterView: NSView {
+  static let defaultWidth: CGFloat = 44
+
+  private weak var scrollView: NSScrollView?
   private weak var textView: NSTextView?
   private let lineNumberFont = SubStoreTypography.monoNSFont(11)
 
+  override var isFlipped: Bool { true }
+
   init(scrollView: NSScrollView, textView: NSTextView) {
+    self.scrollView = scrollView
     self.textView = textView
-    super.init(scrollView: scrollView, orientation: .verticalRuler)
-    clientView = textView
-    ruleThickness = 42
+    super.init(
+      frame: NSRect(x: 0, y: 0, width: Self.defaultWidth, height: scrollView.bounds.height))
+    scrollView.contentView.postsBoundsChangedNotifications = true
     NotificationCenter.default.addObserver(
       self,
       selector: #selector(handleViewportChange),
@@ -972,10 +1521,16 @@ private final class CodeLineNumberRulerView: NSRulerView {
       name: NSView.frameDidChangeNotification,
       object: textView
     )
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(handleViewportChange),
+      name: NSText.didChangeNotification,
+      object: textView
+    )
   }
 
   @available(*, unavailable)
-  required init(coder: NSCoder) {
+  required init?(coder: NSCoder) {
     fatalError("init(coder:) has not been implemented")
   }
 
@@ -983,18 +1538,31 @@ private final class CodeLineNumberRulerView: NSRulerView {
     NotificationCenter.default.removeObserver(self)
   }
 
+  func recommendedWidth() -> CGFloat {
+    guard let text = textView?.string, !text.isEmpty else {
+      return Self.defaultWidth
+    }
+    var lineCount = 1
+    for byte in text.utf8 where byte == 0x0A {
+      lineCount += 1
+    }
+    let digits = max(2, String(lineCount).count)
+    return max(Self.defaultWidth, CGFloat(digits) * 7.5 + 22)
+  }
+
   @objc
   private func handleViewportChange() {
     needsDisplay = true
   }
 
-  override func drawHashMarksAndLabels(in rect: NSRect) {
-    SubStorePalette.nsCodeBlock.setFill()
-    rect.fill()
+  override func draw(_ dirtyRect: NSRect) {
+    let appearance = effectiveAppearance
+    CodeEditorTextViewFactory.resolveNSColor(SubStorePalette.nsCodeBlock, for: appearance).setFill()
+    dirtyRect.fill()
 
     // 右侧 0.5pt 发丝分割线
-    SubStorePalette.nsLine.setFill()
-    NSRect(x: bounds.maxX - 0.5, y: rect.minY, width: 0.5, height: rect.height).fill()
+    CodeEditorTextViewFactory.resolveNSColor(SubStorePalette.nsLine, for: appearance).setFill()
+    NSRect(x: bounds.maxX - 0.5, y: dirtyRect.minY, width: 0.5, height: dirtyRect.height).fill()
 
     guard
       let textView,
@@ -1007,8 +1575,29 @@ private final class CodeLineNumberRulerView: NSRulerView {
     let visibleRect = scrollView?.contentView.bounds ?? textView.visibleRect
     let insetTop = textView.textContainerInset.height
     let nsString = textView.string as NSString
+
+    let lineNumberColor = CodeEditorTextViewFactory.resolveNSColor(
+      SubStoreCodeColors.lineNumberNSColor,
+      for: appearance
+    )
+    let attributes: [NSAttributedString.Key: Any] = [
+      .font: lineNumberFont,
+      .foregroundColor: lineNumberColor,
+    ]
+
+    if nsString.length == 0 {
+      drawLineNumber(1, atY: insetTop - visibleRect.minY, attributes: attributes)
+      return
+    }
+
+    let containerVisibleRect = NSRect(
+      x: 0,
+      y: max(0, visibleRect.minY - insetTop),
+      width: max(textContainer.containerSize.width, 1),
+      height: visibleRect.height + insetTop * 2
+    )
     let visibleGlyphRange = layoutManager.glyphRange(
-      forBoundingRect: visibleRect,
+      forBoundingRect: containerVisibleRect,
       in: textContainer
     )
     let visibleCharRange = layoutManager.characterRange(
@@ -1023,17 +1612,8 @@ private final class CodeLineNumberRulerView: NSRulerView {
       lineNumber += 1
     }
 
-    let attributes: [NSAttributedString.Key: Any] = [
-      .font: lineNumberFont,
-      .foregroundColor: SubStorePalette.nsInk3,
-    ]
-
     let maxChar = NSMaxRange(visibleCharRange)
     var charIndex = visibleCharRange.location
-    if nsString.length == 0 {
-      drawLineNumber(1, atY: insetTop - visibleRect.minY, attributes: attributes)
-      return
-    }
 
     while charIndex <= maxChar, charIndex < nsString.length {
       let lineRange = nsString.lineRange(for: NSRange(location: charIndex, length: 0))
@@ -1041,12 +1621,16 @@ private final class CodeLineNumberRulerView: NSRulerView {
         forCharacterRange: lineRange,
         actualCharacterRange: nil
       )
-      var lineRect = layoutManager.lineFragmentRect(
-        forGlyphAt: glyphRange.location,
-        effectiveRange: nil
-      )
-      lineRect.origin.y += insetTop - visibleRect.minY
-      drawLineNumber(lineNumber, atY: lineRect.minY, attributes: attributes)
+      if glyphRange.location != NSNotFound, glyphRange.location < layoutManager.numberOfGlyphs {
+        var lineRect = layoutManager.lineFragmentRect(
+          forGlyphAt: glyphRange.location,
+          effectiveRange: nil
+        )
+        lineRect.origin.y += insetTop - visibleRect.minY
+        if lineRect.maxY >= dirtyRect.minY - 20 && lineRect.minY <= dirtyRect.maxY + 20 {
+          drawLineNumber(lineNumber, atY: lineRect.minY, attributes: attributes)
+        }
+      }
 
       lineNumber += 1
       charIndex = NSMaxRange(lineRange)
@@ -1060,7 +1644,7 @@ private final class CodeLineNumberRulerView: NSRulerView {
   ) {
     let label = "\(number)" as NSString
     let size = label.size(withAttributes: attributes)
-    let point = NSPoint(x: ruleThickness - size.width - 8, y: y + 1)
+    let point = NSPoint(x: bounds.width - size.width - 9, y: y + 1.5)
     label.draw(at: point, withAttributes: attributes)
   }
 }

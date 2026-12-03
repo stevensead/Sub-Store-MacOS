@@ -87,7 +87,7 @@ struct IconLibraryPickerSheet: View {
       }
     }
     .frame(minWidth: 680, idealWidth: 780, minHeight: 540, idealHeight: 620)
-    .background(SubStorePalette.desk)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .tint(SubStorePalette.control)
     .task {
       store.configure(

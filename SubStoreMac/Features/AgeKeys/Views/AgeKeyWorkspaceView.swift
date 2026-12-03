@@ -13,25 +13,30 @@ struct AgeKeyWorkspaceView: View {
   @State private var revealsSecretKey = true
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 18) {
-        AgeKeyToolBody(
-          store: store,
-          activeTab: $activeTab,
-          revealsSecretKey: $revealsSecretKey,
-          mode: .publicKey,
-          showsBackfillHint: false
-        ) { label, value in
-          copyKey(label: label, value: value)
+    VStack(spacing: 0) {
+      MacPageHeaderBar(
+        "Age 密钥",
+        subtitle: "X25519 与后量子 ML-KEM-768 密钥生成与公钥推导"
+      )
+
+      ScrollView {
+        VStack(alignment: .leading, spacing: 18) {
+          AgeKeyToolBody(
+            store: store,
+            activeTab: $activeTab,
+            revealsSecretKey: $revealsSecretKey,
+            mode: .publicKey,
+            showsBackfillHint: false
+          ) { label, value in
+            copyKey(label: label, value: value)
+          }
         }
+        .padding(24)
+        .frame(maxWidth: 760, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .center)
       }
-      .padding(24)
-      .frame(maxWidth: 760, alignment: .leading)
-      .frame(maxWidth: .infinity, alignment: .center)
     }
-    .background(SubStorePalette.desk)
-    .navigationTitle("Age 密钥")
-    .navigationSubtitle("X25519 与后量子 ML-KEM-768 密钥生成与公钥推导")
+    .background(SubStorePalette.app)
     .task(id: appState.connectionContextID) {
       store = AgeKeyHelperStore(service: AgeService(client: appState.apiClient))
       store.configure(
@@ -227,13 +232,14 @@ private struct AgeKeyToolBody: View {
             .foregroundStyle(SubStorePalette.ink3)
         }
         Spacer()
-        Picker("", selection: $store.keyType) {
-          ForEach(AgeKeyType.allCases) { type in
-            Text(verbatim: type.title).tag(type)
-          }
-        }
-        .labelsHidden()
-        .frame(width: 220)
+        SubStoreMenuSelect(
+          selection: $store.keyType,
+          options: AgeKeyType.allCases,
+          minWidth: 180,
+          maxWidth: 240,
+          fillsWidth: true,
+          label: \.title
+        )
       }
 
       Button {

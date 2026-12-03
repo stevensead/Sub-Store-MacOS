@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import SwiftUI
 
 // MARK: - URL 规范化与回退纯函数
@@ -53,25 +54,85 @@ nonisolated enum ResourceIconURLNormalizer {
     }
     return Int(hash % UInt64(bucketCount))
   }
+  /// 快速判断数据是否像 SVG / XML 矢量文本，避免向 `CGImageSource` 喂入矢量文本触发控制台刷屏报错。
+  static func isLikelySVGData(_ data: Data) -> Bool {
+    guard !data.isEmpty else { return false }
+    let prefix = data.prefix(256)
+    guard let text = String(data: prefix, encoding: .utf8) else { return false }
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    return trimmed.hasPrefix("<svg")
+      || (trimmed.hasPrefix("<?xml") && trimmed.contains("<svg"))
+      || trimmed.contains("<svg ")
+  }
+
+  /// 后台解码并将远程图标位图降采样为紧凑缩略图（默认最大 `128px`，适配 Retina 2x 下的 64pt 图标），
+  /// 避免滚动过程中在主线程执行大图解码；SVG 文本直接跳过 `CGImageSource` 交由 `NSImage(data:)` 回退处理。
+  static func decodeThumbnailCGImage(from data: Data, maxPixelSize: Int = 128) -> CGImage? {
+    guard !data.isEmpty, maxPixelSize > 0, !isLikelySVGData(data) else { return nil }
+    let cfData = data as CFData
+    let sourceOptions: [CFString: Any] = [
+      kCGImageSourceShouldCache: false
+    ]
+    guard let source = CGImageSourceCreateWithData(cfData, sourceOptions as CFDictionary) else {
+      return nil
+    }
+    let thumbnailOptions: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceShouldCacheImmediately: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+    ]
+    return CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions as CFDictionary)
+  }
+
+  /// 将原始二进制快速回退解码为标准 `NSImage`（用于 SVG 或无法生成缩略图的图标格式）。
+  static func decodeFallbackNSImage(from data: Data) -> NSImage? {
+    guard !data.isEmpty else { return nil }
+    guard let image = NSImage(data: data), image.isValid, image.size.width > 0,
+      image.size.height > 0
+    else {
+      return nil
+    }
+    return image
+  }
 }
 
 // MARK: - 内存 + 磁盘缓存异步加载器
 
 @MainActor
-private final class ResourceIconMemoryCache {
+final class ResourceIconMemoryCache {
   static let shared = ResourceIconMemoryCache()
   private let cache = NSCache<NSURL, NSImage>()
+  private var failedURLs: Set<URL> = []
+  private let maxFailedEntries = 512
 
   private init() {
-    cache.countLimit = 128
+    cache.countLimit = 256
   }
 
   func image(for url: URL) -> NSImage? {
     cache.object(forKey: url as NSURL)
   }
 
+  func isFailed(for url: URL) -> Bool {
+    failedURLs.contains(url)
+  }
+
   func store(_ image: NSImage, for url: URL) {
+    failedURLs.remove(url)
     cache.setObject(image, forKey: url as NSURL)
+  }
+
+  func markFailed(for url: URL) {
+    if failedURLs.count >= maxFailedEntries {
+      failedURLs.removeAll(keepingCapacity: true)
+    }
+    failedURLs.insert(url)
+  }
+
+  func clearAllForTesting() {
+    cache.removeAllObjects()
+    failedURLs.removeAll()
   }
 }
 
@@ -171,20 +232,25 @@ struct ResourceIconView: View {
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: resolvedRadius, style: .continuous)
 
-    ZStack {
+    Group {
       if let nsImage = effectiveImage {
-        shape.fill(SubStorePalette.subtle)
-        renderedImage(nsImage)
-          .frame(width: size, height: size)
-          .clipped()
+        ZStack {
+          shape.fill(SubStorePalette.subtle)
+          renderedImage(nsImage)
+            .frame(width: size, height: size)
+            .clipped()
+        }
+        .clipShape(shape)
       } else {
-        fallbackContent(shape: shape)
+        ZStack {
+          fallbackContent(shape: shape)
+        }
       }
     }
     .frame(width: size, height: size)
-    .clipShape(shape)
     .overlay {
       shape.strokeBorder(SubStorePalette.lineSubtle, lineWidth: SubStoreMetrics.Size.hairline)
+        .allowsHitTesting(false)
     }
     .accessibilityHidden(true)
     .task(id: normalizedURL) {
@@ -256,12 +322,39 @@ struct ResourceIconView: View {
       loadedURL = url
       return
     }
-    guard let data = await ResourceIconLoader.shared.loadData(for: url) else {
+    if ResourceIconMemoryCache.shared.isFailed(for: url) {
       loadedImage = nil
       loadedURL = url
       return
     }
-    guard !Task.isCancelled, let decoded = NSImage(data: data) else { return }
+    guard let data = await ResourceIconLoader.shared.loadData(for: url) else {
+      ResourceIconMemoryCache.shared.markFailed(for: url)
+      loadedImage = nil
+      loadedURL = url
+      return
+    }
+    guard !Task.isCancelled else { return }
+    let cgImage = await Task.detached(priority: .utility) {
+      ResourceIconURLNormalizer.decodeThumbnailCGImage(from: data, maxPixelSize: 128)
+    }.value
+    guard !Task.isCancelled else { return }
+
+    let decoded: NSImage?
+    if let cgImage {
+      decoded = NSImage(
+        cgImage: cgImage,
+        size: NSSize(width: CGFloat(cgImage.width) / 2, height: CGFloat(cgImage.height) / 2)
+      )
+    } else {
+      decoded = ResourceIconURLNormalizer.decodeFallbackNSImage(from: data)
+    }
+
+    guard let decoded else {
+      ResourceIconMemoryCache.shared.markFailed(for: url)
+      loadedImage = nil
+      loadedURL = url
+      return
+    }
     ResourceIconMemoryCache.shared.store(decoded, for: url)
     loadedImage = decoded
     loadedURL = url

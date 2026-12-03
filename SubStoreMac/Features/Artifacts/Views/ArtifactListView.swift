@@ -12,6 +12,7 @@ struct ArtifactListView: View {
   @Environment(ResourceSyncBus.self) private var syncBus
   @Environment(AppTabStores.self) private var tabStores
   @Environment(\.openURL) private var openURL
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private var store: ArtifactsStore { tabStores.artifacts }
   private var isSectionActive: Bool { coordinator.isActive(section: .artifacts) }
@@ -19,6 +20,15 @@ struct ArtifactListView: View {
   @State private var activeSheet: ActiveSheet?
   @State private var confirmSheet: ArtifactConfirmSheet?
   @State private var syncTask: Task<Void, Never>?
+  @State private var isReordering = false
+
+  private var canAllowReorder: Bool {
+    !store.isFiltering
+  }
+
+  private var isDragReorderActive: Bool {
+    isReordering && canAllowReorder
+  }
 
   private var enabledSyncCount: Int {
     store.artifacts.filter { $0.sync == true }.count
@@ -27,52 +37,59 @@ struct ArtifactListView: View {
   var body: some View {
     @Bindable var bindableStore = store
 
-    Group {
-      switch store.loadState {
-      case .idle, .loading:
-        VStack(spacing: 10) {
-          ProgressView()
-          Text("正在加载同步产物…")
-            .font(SubStoreTypography.facts)
-            .foregroundStyle(SubStorePalette.ink2)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(SubStorePalette.app)
-
-      case .failed(let message):
-        ScrollView {
-          VStack(spacing: 16) {
-            EmptyStateCard(
-              systemImage: "exclamationmark.triangle",
-              title: "同步产物加载失败",
-              message: "\(message)",
-              tone: .bad,
-              actionTitle: "重试",
-              actionSystemImage: "arrow.clockwise"
-            ) {
-              Task { await store.load(force: true) }
-            }
-            .frame(maxWidth: 460)
-          }
-          .padding(32)
-          .frame(maxWidth: .infinity)
-        }
-        .background(SubStorePalette.app)
-
-      default:
-        workspaceContent
+    VStack(spacing: 0) {
+      MacPageHeaderBar(
+        "同步产物",
+        subtitle: "\(store.artifacts.count) 项同步产物 · \(enabledSyncCount) 项自动同步",
+        searchText: $bindableStore.searchText,
+        searchPrompt: "搜索产物名称、备注或来源"
+      ) {
+        headerActions
       }
+
+      ZStack {
+        switch store.loadState {
+        case .idle, .loading:
+          MacCardGridSkeleton(
+            cardHeight: SubStoreResourceCardHeight.artifact,
+            cardCount: 6,
+            showsFilterBar: false,
+            showsMetricBand: false,
+            accessibilityLabelText: "正在加载同步产物"
+          )
+          .transition(.opacity)
+
+        case .failed(let message):
+          ScrollView {
+            VStack(spacing: 16) {
+              EmptyStateCard(
+                systemImage: "exclamationmark.triangle",
+                title: "同步产物加载失败",
+                message: "\(message)",
+                tone: .bad,
+                actionTitle: "重试",
+                actionSystemImage: "arrow.clockwise"
+              ) {
+                Task { await store.load(force: true) }
+              }
+              .frame(maxWidth: 460)
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity)
+          }
+          .background(SubStorePalette.app)
+          .transition(.opacity)
+
+        default:
+          workspaceContent
+            .transition(.opacity)
+        }
+      }
+      .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+      .subStoreContentReveal(value: store.loadState.skeletonVisualStage)
     }
-    .navigationTitle("同步产物")
-    .navigationSubtitle("\(store.artifacts.count) 项同步产物 · \(enabledSyncCount) 项自动同步")
-    .searchable(
-      text: $bindableStore.searchText,
-      placement: .toolbar,
-      prompt: "搜索产物名称、备注或来源"
-    )
-    .toolbar {
-      toolbarItems
-    }
+    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+    .background(SubStorePalette.app)
     .safeAreaInset(edge: .bottom, spacing: 0) {
       syncStatusBanner
     }
@@ -154,231 +171,453 @@ struct ArtifactListView: View {
       handleNavigationTarget()
     }
     .onAppear(perform: handleNavigationTarget)
+    .onChange(of: canAllowReorder) { _, allowed in
+      if !allowed && isReordering {
+        isReordering = false
+      }
+    }
     .onDisappear {
       syncTask?.cancel()
     }
   }
 
-  // MARK: - 工具栏
+  // MARK: - 顶栏操作区
 
-  @ToolbarContentBuilder
-  private var toolbarItems: some ToolbarContent {
-    ToolbarItemGroup(placement: .primaryAction) {
-      Button {
-        startSyncAll()
-      } label: {
-        Label("全部同步", systemImage: "icloud.and.arrow.up")
-      }
-      .disabled(store.artifacts.isEmpty || store.isSyncing)
-      .help("立即同步所有启用自动同步的产物")
-      .accessibilityIdentifier("全部立即同步")
-
-      Menu {
-        Button("从云端 Gist 恢复", systemImage: "icloud.and.arrow.down") {
-          confirmSheet = .restoreGist
-        }
-        .disabled(store.isSyncing)
-
-        if let repoURL = store.cloudRepositoryURL {
-          Button("打开云端仓库", systemImage: "safari") {
-            openURL(repoURL)
-          }
-        }
-
-        Divider()
-
-        Button("查看实时日志", systemImage: "doc.text.magnifyingglass") {
-          activeSheet = .logs
-        }
-      } label: {
-        Label("更多操作", systemImage: "ellipsis.circle")
-      }
-      .help("同步高级操作")
-      .accessibilityIdentifier("同步更多操作")
-
-      Button {
-        Task { await store.load(force: true) }
-      } label: {
-        Label("刷新", systemImage: "arrow.clockwise")
-      }
-      .help("刷新同步产物列表（⌘R）")
-
-      Button {
-        activeSheet = .editor(.create)
-      } label: {
-        Label("新建同步产物", systemImage: "plus")
-      }
-      .help("新建 Artifact（⌘N）")
-      .accessibilityIdentifier("新建 Artifact")
+  @ViewBuilder
+  private var headerActions: some View {
+    MacHeaderActionButton(
+      title: "全部同步",
+      systemImage: "arrow.triangle.2.circlepath",
+      isLoading: store.isSyncing,
+      help: "立即同步所有启用自动同步的产物",
+      accessibilityIdentifierValue: "全部立即同步"
+    ) {
+      startSyncAll()
     }
-  }
+    .disabled(store.artifacts.isEmpty || store.isSyncing)
 
-  // MARK: - 工作区主列表
-
-  private var workspaceContent: some View {
-    List {
-      VStack(alignment: .leading, spacing: 10) {
-        if !store.tags.isEmpty {
-          filterChipsRow
-        }
-
-        if appState.environment?.backend == "Node" {
-          SubStoreBanner(tone: .blue, systemImage: "clock.badge.checkmark") {
-            Text("当前为 Node 后端，支持为每项同步产物配置独立 Cron 定时表达式；拖拽列表行可调整顺序。")
-          }
-          .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
-        }
-      }
-      .padding(.top, 10)
-      .padding(.bottom, 4)
-      .plainRow()
-
-      if store.artifacts.isEmpty {
-        EmptyStateCard(
-          systemImage: "arrow.triangle.2.circlepath",
-          title: "还没有同步产物",
-          message: "新建 Artifact 将订阅、组合或文件自动同步至云端 Gist，或从已有 Gist 恢复。",
-          tone: .blue,
-          actionTitle: "新建同步产物",
-          actionSystemImage: "plus"
-        ) {
-          activeSheet = .editor(.create)
-        }
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
-        .padding(.top, 24)
-        .plainRow()
-      } else if store.filteredArtifacts.isEmpty {
-        EmptyStateCard(
-          systemImage: "magnifyingglass",
-          title: "没有匹配的同步产物",
-          message: "尝试更改搜索词或清除当前标签筛选条件。",
-          tone: .neutral,
-          actionTitle: "清除筛选",
-          actionSystemImage: "xmark.circle"
-        ) {
-          store.clearFilters()
-        }
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
-        .padding(.top, 24)
-        .plainRow()
-      } else {
-        Section {
-          ForEach(store.filteredArtifacts) { artifact in
-            artifactCell(artifact)
-              .plainRow()
-          }
-          .onMove { offsets, destination in
-            Task { await store.move(from: offsets, to: destination) }
-          }
-        } header: {
-          SubStoreSectionTitle(
-            text: Text("同步产物"),
-            count: store.filteredArtifacts.count,
-            topPadding: SubStoreMetrics.Spacing.sectionTopFirst
-          ) {
-            if store.isFiltering {
-              Text("筛选态已暂停拖拽排序")
-                .font(SubStoreTypography.tag)
-                .foregroundStyle(SubStorePalette.faint)
-            }
-          }
-        }
-      }
-    }
-    .plainList(bottomMargin: 64)
-  }
-
-  private var filterChipsRow: some View {
-    ScrollView(.horizontal) {
-      HStack(spacing: 8) {
-        SubStoreFilterChip("全部", selected: store.listFilter == .all) {
-          store.listFilter = .all
-        }
-        ForEach(store.tags, id: \.self) { tag in
-          SubStoreFilterChip(verbatim: tag, selected: store.listFilter == .tag(tag)) {
-            store.listFilter = .tag(tag)
-          }
-        }
-        if store.hasUntaggedArtifacts {
-          SubStoreFilterChip("未分组", selected: store.listFilter == .untagged) {
-            store.listFilter = .untagged
-          }
-        }
-      }
-      .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
-      .padding(.vertical, 2)
-    }
-    .scrollIndicators(.hidden)
-  }
-
-  private func artifactCell(_ artifact: Artifact) -> some View {
-    let remote = remoteURL(for: artifact)
-    return ArtifactRowView(
-      artifact: artifact,
-      showsCustomIcon: preferences.showResourceIcons,
-      defaultIconColor: preferences.defaultResourceIconColor,
-      defaultIconFit: preferences.defaultResourceIconFit,
-      isSyncing: store.isSyncing,
-      hasRemoteURL: remote != nil,
-      onOpen: {
-        activeSheet = .editor(.edit(artifact.name))
-      },
-      onSyncNow: {
-        startSyncOne(artifact.name)
-      },
-      onCopyRemoteURL: {
-        if let remote {
-          copyRemoteURL(remote, title: artifact.displayTitle)
-        }
-      },
-      onToggleSync: { enabled in
-        Task {
-          await store.toggleSync(for: artifact, enabled: enabled)
-        }
-      }
-    )
-    .contextMenu {
-      Button("立即同步", systemImage: "icloud.and.arrow.up") {
-        startSyncOne(artifact.name)
+    MacHeaderActionMenu(
+      title: "更多",
+      systemImage: "ellipsis",
+      style: .secondary,
+      help: "同步高级操作",
+      accessibilityIdentifierValue: "同步更多操作"
+    ) {
+      Button("从云端 Gist 恢复", systemImage: "icloud.and.arrow.down") {
+        confirmSheet = .restoreGist
       }
       .disabled(store.isSyncing)
 
-      if let remote {
-        Button("复制远程直链", systemImage: "doc.on.doc") {
+      if let repoURL = store.cloudRepositoryURL {
+        Button("打开云端仓库", systemImage: "safari") {
+          openURL(repoURL)
+        }
+      }
+
+      Divider()
+
+      Button("查看实时日志", systemImage: "doc.text.magnifyingglass") {
+        activeSheet = .logs
+      }
+    }
+
+    MacHeaderActionButton(
+      title: "刷新",
+      systemImage: "arrow.clockwise",
+      isLoading: store.loadState == .refreshing,
+      help: "刷新同步产物列表（⌘R）",
+      accessibilityIdentifierValue: "刷新产物列表"
+    ) {
+      Task { await store.load(force: true) }
+    }
+
+    MacHeaderActionButton(
+      title: "新建产物",
+      systemImage: "plus",
+      style: .primary,
+      help: "新建 Artifact（⌘N）",
+      accessibilityIdentifierValue: "新建 Artifact"
+    ) {
+      activeSheet = .editor(.create)
+    }
+  }
+
+  // MARK: - 工作区卡片网格
+
+  private var workspaceContent: some View {
+    let artifacts = store.filteredArtifacts
+
+    return VStack(spacing: 0) {
+      if !store.tags.isEmpty || appState.environment?.backend == "Node" {
+        VStack(alignment: .leading, spacing: 10) {
+          if !store.tags.isEmpty {
+            filterChipsRow
+          }
+
+          if appState.environment?.backend == "Node" {
+            SubStoreBanner(tone: .blue, systemImage: "clock.badge.checkmark") {
+              Text("当前为 Node 后端，支持为每项同步产物配置独立 Cron 定时表达式；拖拽卡片可调整顺序。")
+            }
+            .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
+          }
+        }
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+        .background(SubStorePalette.app)
+
+        Rectangle()
+          .fill(SubStorePalette.line)
+          .frame(height: SubStoreMetrics.Size.hairline)
+      }
+
+      if store.artifacts.isEmpty {
+        ScrollView {
+          EmptyStateCard(
+            systemImage: "arrow.triangle.2.circlepath",
+            title: "还没有同步产物",
+            message: "新建 Artifact 将订阅、组合或文件自动同步至云端 Gist，或从已有 Gist 恢复。",
+            tone: .blue,
+            actionTitle: "新建同步产物",
+            actionSystemImage: "plus"
+          ) {
+            activeSheet = .editor(.create)
+          }
+          .frame(maxWidth: 520)
+          .frame(maxWidth: .infinity)
+          .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
+          .padding(.top, 36)
+        }
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .background(SubStorePalette.desk)
+      } else if artifacts.isEmpty {
+        ScrollView {
+          EmptyStateCard(
+            systemImage: "magnifyingglass",
+            title: "没有匹配的同步产物",
+            message: "尝试更改搜索词或清除当前标签筛选条件。",
+            tone: .neutral,
+            actionTitle: "清除筛选",
+            actionSystemImage: "xmark.circle"
+          ) {
+            store.clearFilters()
+          }
+          .frame(maxWidth: 520)
+          .frame(maxWidth: .infinity)
+          .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
+          .padding(.top, 36)
+        }
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .background(SubStorePalette.desk)
+      } else {
+        MacNativeResourceGridView(
+          sections: makeNativeArtifactSections(artifacts: artifacts),
+          topContentInset: 8,
+          bottomContentInset: 64,
+          callbacks: makeNativeArtifactCallbacks(artifacts: artifacts)
+        )
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .background(SubStorePalette.desk)
+      }
+    }
+    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+    .background(SubStorePalette.desk)
+  }
+
+  private var filterChipsRow: some View {
+    ScrollViewReader { scrollProxy in
+      ScrollView(.horizontal) {
+        HStack(spacing: 8) {
+          SubStoreFilterChip("全部", selected: store.listFilter == .all) {
+            selectFilter(.all, scrollProxy: scrollProxy)
+          }
+          .id(ArtifactsStore.ListFilter.all)
+
+          ForEach(store.tags, id: \.self) { tag in
+            let filter = ArtifactsStore.ListFilter.tag(tag)
+            SubStoreFilterChip(verbatim: tag, selected: store.listFilter == filter) {
+              selectFilter(filter, scrollProxy: scrollProxy)
+            }
+            .id(filter)
+          }
+          if store.hasUntaggedArtifacts {
+            SubStoreFilterChip("未分组", selected: store.listFilter == .untagged) {
+              selectFilter(.untagged, scrollProxy: scrollProxy)
+            }
+            .id(ArtifactsStore.ListFilter.untagged)
+          }
+        }
+        .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
+        .padding(.vertical, 2)
+      }
+      .scrollIndicators(.hidden)
+    }
+  }
+
+  private func selectFilter(_ filter: ArtifactsStore.ListFilter, scrollProxy: ScrollViewProxy) {
+    store.listFilter = filter
+    withAnimation(reduceMotion ? nil : SubStoreMetrics.Motion.chipEaseOut) {
+      scrollProxy.scrollTo(filter, anchor: .center)
+    }
+  }
+
+  // MARK: - 原生 NSCollectionView 数据与交互映射
+
+  private func makeNativeArtifactSections(artifacts: [Artifact]) -> [MacNativeGridSectionModel] {
+    let trailingTitle: String?
+    let trailingIcon: String?
+    let trailingActive: Bool
+    let trailingAccessibilityID: String?
+    if store.isFiltering {
+      trailingTitle = "清除筛选"
+      trailingIcon = nil
+      trailingActive = false
+      trailingAccessibilityID = "清除同步产物筛选"
+    } else if artifacts.count > 1 {
+      trailingTitle = isReordering ? "完成排序" : "排序"
+      trailingIcon = isReordering ? "checkmark" : "arrow.up.arrow.down"
+      trailingActive = isReordering
+      trailingAccessibilityID = "列表排序模式开关"
+    } else {
+      trailingTitle = nil
+      trailingIcon = nil
+      trailingActive = false
+      trailingAccessibilityID = nil
+    }
+
+    return [
+      MacNativeGridSectionModel(
+        id: "artifacts",
+        title: "同步产物",
+        count: artifacts.count,
+        topPadding: SubStoreMetrics.Spacing.sectionTopFirst,
+        trailingActionTitle: trailingTitle,
+        trailingActionSystemImage: trailingIcon,
+        trailingActionIsActive: trailingActive,
+        trailingActionAccessibilityIdentifier: trailingAccessibilityID,
+        canReorderItems: isDragReorderActive,
+        items: artifacts.map(makeArtifactCardModel)
+      )
+    ]
+  }
+
+  private func makeArtifactCardModel(_ artifact: Artifact) -> MacNativeCardModel {
+    let hasRemoteURL = remoteURL(for: artifact) != nil
+    let trimmedCron = artifact.cron?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let rawTags = artifact.tag ?? []
+    let showsLocalOnly = artifact.upload == false
+
+    var tags: [MacNativeCardTagModel] = []
+    if showsLocalOnly {
+      tags.append(MacNativeCardTagModel(text: "仅本地"))
+    }
+    if !trimmedCron.isEmpty {
+      tags.append(MacNativeCardTagModel(text: trimmedCron, systemImage: "clock"))
+    }
+    let allowedTags = max(0, 3 - tags.count)
+    for tag in rawTags.prefix(allowedTags) {
+      tags.append(MacNativeCardTagModel(text: tag))
+    }
+    if rawTags.count > allowedTags {
+      tags.append(MacNativeCardTagModel(text: "+\(rawTags.count - allowedTags)"))
+    }
+
+    let sourcePart: String
+    if let type = artifact.type {
+      let sourceName = artifact.source?.trimmingCharacters(in: .whitespacesAndNewlines)
+      sourcePart = "\(type.title)「\(sourceName?.isEmpty == false ? sourceName! : "未设置")」"
+    } else {
+      sourcePart = "从 Gist 恢复 · 待补全"
+    }
+    let subtitle: String
+    if let date = artifact.lastUpdated {
+      subtitle = "\(sourcePart) · \(date.formatted(.relative(presentation: .named)))"
+    } else {
+      subtitle = "\(sourcePart) · 尚未同步"
+    }
+
+    var buttons: [MacNativeCardFooterButtonModel] = [
+      MacNativeCardFooterButtonModel(
+        id: "edit",
+        title: "编辑",
+        systemImage: "pencil",
+        isPrimary: true,
+        helpText: "编辑同步产物配置",
+        accessibilityIdentifier: "编辑Artifact-\(artifact.name)"
+      ),
+      MacNativeCardFooterButtonModel(
+        id: "sync",
+        title: "立即同步",
+        systemImage: "arrow.triangle.2.circlepath",
+        isBusy: store.isSyncing,
+        isEnabled: !store.isSyncing,
+        helpText: "立即同步此产物",
+        accessibilityIdentifier: "立即同步Artifact-\(artifact.name)"
+      ),
+    ]
+    if hasRemoteURL {
+      buttons.append(
+        MacNativeCardFooterButtonModel(
+          id: "directLink",
+          title: "直链",
+          systemImage: "link",
+          helpText: "复制远程直链",
+          accessibilityIdentifier: "复制Artifact直链-\(artifact.name)"
+        )
+      )
+    }
+    buttons.append(
+      MacNativeCardFooterButtonModel(
+        id: "copyConfig",
+        title: "复制",
+        systemImage: "doc.on.doc",
+        helpText: "复制产物 JSON 配置",
+        accessibilityIdentifier: "复制Artifact配置-\(artifact.name)",
+        alignsTrailing: true
+      )
+    )
+
+    return MacNativeCardModel(
+      id: "artifact:\(artifact.name)",
+      accessibilityIdentifier: "Artifact-\(artifact.name)",
+      title: artifact.displayTitle,
+      subtitle: subtitle,
+      tags: tags,
+      iconURL: preferences.showResourceIcons ? artifact.icon : nil,
+      isIconColor: artifact.isIconColor ?? preferences.defaultResourceIconColor,
+      iconFit: artifact.iconFit ?? preferences.defaultResourceIconFit,
+      fallbackSystemImage: artifact.type?.systemImage ?? "arrow.triangle.2.circlepath",
+      trailingBadgeText: artifact.platform?.title ?? "待补全",
+      trailingBadgeStyle: .tag,
+      toggleState: artifact.sync == true,
+      toggleAccessibilityIdentifier: "Artifact同步开关-\(artifact.name)",
+      footerButtons: buttons,
+      isReordering: isDragReorderActive,
+      fixedHeight: SubStoreResourceCardHeight.artifact,
+      dragPayload: "artifact:\(artifact.name)"
+    )
+  }
+
+  private func makeNativeArtifactCallbacks(artifacts: [Artifact]) -> MacNativeResourceGridCallbacks
+  {
+    let map = Dictionary(uniqueKeysWithValues: artifacts.map { ("artifact:\($0.name)", $0) })
+    return MacNativeResourceGridCallbacks(
+      onPrimaryTap: { itemID in
+        guard let artifact = map[itemID] else { return }
+        activeSheet = .editor(.edit(artifact.name))
+      },
+      onFooterButtonTap: { itemID, buttonID in
+        guard let artifact = map[itemID] else { return }
+        switch buttonID {
+        case "sync": startSyncOne(artifact.name)
+        case "edit": activeSheet = .editor(.edit(artifact.name))
+        case "directLink":
+          if let remote = remoteURL(for: artifact) {
+            copyRemoteURL(remote, title: artifact.displayTitle)
+          }
+        case "copyConfig": copyArtifactConfig(artifact)
+        default: break
+        }
+      },
+      onToggleSwitch: { itemID, enabled in
+        guard let artifact = map[itemID] else { return }
+        Task {
+          await store.toggleSync(for: artifact, enabled: enabled)
+        }
+      },
+      onSectionTrailingAction: { _ in
+        if store.isFiltering {
+          store.clearFilters()
+        } else {
+          isReordering.toggle()
+        }
+      },
+      onContextMenu: { itemID in
+        guard let artifact = map[itemID] else { return nil }
+        return makeNativeArtifactMenu(artifact, remote: remoteURL(for: artifact))
+      },
+      onMoveItem: { _, fromIndex, toIndex in
+        Task {
+          await store.move(from: IndexSet(integer: fromIndex), to: toIndex)
+        }
+      }
+    )
+  }
+
+  private func makeNativeArtifactMenu(_ artifact: Artifact, remote: URL?) -> NSMenu {
+    let menu = NSMenu()
+    let index = store.artifacts.firstIndex(where: { $0.id == artifact.id })
+    let total = store.artifacts.count
+
+    menu.addItem(
+      MacNativeClosureMenuItem(
+        title: "立即同步",
+        systemImage: "icloud.and.arrow.up",
+        isEnabled: !store.isSyncing
+      ) {
+        startSyncOne(artifact.name)
+      }
+    )
+    if let remote {
+      menu.addItem(
+        MacNativeClosureMenuItem(title: "复制远程直链", systemImage: "doc.on.doc") {
           copyRemoteURL(remote, title: artifact.displayTitle)
         }
-        Button("在浏览器打开远端", systemImage: "safari") {
+      )
+      menu.addItem(
+        MacNativeClosureMenuItem(title: "在浏览器打开远端", systemImage: "safari") {
           openURL(remote)
         }
-      }
-
-      Button("编辑配置…", systemImage: "pencil") {
+      )
+    }
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "编辑配置…", systemImage: "pencil") {
         activeSheet = .editor(.edit(artifact.name))
       }
-
-      Button(
-        artifact.sync == true ? "退出全部同步" : "加入全部同步",
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(
+        title: artifact.sync == true ? "退出全部同步" : "加入全部同步",
         systemImage: artifact.sync == true ? "pause.circle" : "play.circle"
       ) {
         Task {
           await store.toggleSync(for: artifact, enabled: artifact.sync != true)
         }
       }
-
-      Divider()
-
-      Button("移到归档", systemImage: "archivebox") {
-        archiveWithUndo(artifact.name)
+    )
+    if canAllowReorder, let index, total > 1 {
+      menu.addItem(.separator())
+      if index > 0 {
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "置顶", systemImage: "arrow.up.to.line") {
+            Task { await store.move(from: IndexSet(integer: index), to: 0) }
+          }
+        )
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "上移一位", systemImage: "arrow.up") {
+            Task { await store.move(from: IndexSet(integer: index), to: index - 1) }
+          }
+        )
       }
-
-      Button("删除…", systemImage: "trash", role: .destructive) {
-        confirmSheet = .delete(ArtifactDeletion(artifact: artifact))
+      if index < total - 1 {
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "下移一位", systemImage: "arrow.down") {
+            Task { await store.move(from: IndexSet(integer: index), to: index + 2) }
+          }
+        )
       }
     }
+    menu.addItem(.separator())
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "移到归档", systemImage: "archivebox") {
+        archiveWithUndo(artifact.name)
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "删除…", systemImage: "trash", isDestructive: true) {
+        confirmSheet = .delete(ArtifactDeletion(artifact: artifact))
+      }
+    )
+    return menu
   }
 
   // MARK: - 同步进度与结果 Banner
@@ -465,6 +704,23 @@ struct ArtifactListView: View {
     )
   }
 
+  private func copyArtifactConfig(_ artifact: Artifact) {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+    guard let data = try? encoder.encode(artifact),
+      let json = String(data: data, encoding: .utf8)
+    else {
+      notifications.show(title: "无法序列化产物配置", kind: .error, channel: "artifacts.copyConfig")
+      return
+    }
+    ClipboardService.copy(json)
+    notifications.show(
+      title: "已复制「\(artifact.displayTitle)」配置 JSON",
+      kind: .success,
+      channel: "artifacts.copyConfig"
+    )
+  }
+
   private func startSyncOne(_ name: String) {
     syncTask?.cancel()
     syncTask = Task { await store.syncOne(name: name) }
@@ -520,7 +776,7 @@ struct ArtifactListView: View {
       activeSheet = .editor(.create)
     case .refresh:
       Task { await store.load(force: true) }
-    case .manageBackends:
+    case .manageBackends, .toggleSidebar:
       return
     }
     coordinator.consumeCommand(command.id)

@@ -36,6 +36,8 @@ targets:
           - Resources/SubStoreMac.entitlements
     settings:
       base:
+        PRODUCT_NAME: "Sub Store"
+        PRODUCT_MODULE_NAME: SubStoreMac
         PRODUCT_BUNDLE_IDENTIFIER: org.substore.SubStoreMac
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: SubStoreMac/Resources/Info.plist

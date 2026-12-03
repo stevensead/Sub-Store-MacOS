@@ -13,47 +13,65 @@ struct CacheSettingsView: View {
   }
 
   var body: some View {
-    Form {
-      Section {
-        numberFieldRow("缓存阈值（字节）", placeholder: "1048576", text: $draft.cacheThreshold)
-        numberFieldRow("资源缓存 TTL（毫秒）", placeholder: "300000", text: $draft.resourceCacheTTL)
-        numberFieldRow("响应头缓存 TTL（毫秒）", placeholder: "300000", text: $draft.headersCacheTTL)
-        numberFieldRow("脚本缓存 TTL（毫秒）", placeholder: "300000", text: $draft.scriptCacheTTL)
-      } header: {
-        Text("运行时缓存参数")
-      }
-
-      Section {
-        numberFieldRow("最大持久日志条数", placeholder: "1000", text: $draft.logsMaxCount)
-      } header: {
-        Text("后端日志持久化")
-      } footer: {
-        Text("设置为 0 将禁用后端持久日志。")
-      }
-
-      Section {
-        HStack {
-          VStack(alignment: .leading, spacing: 2) {
-            Text("刷新 Artifact Store 并清理运行时缓存")
-              .font(SubStoreTypography.body)
-              .foregroundStyle(SubStorePalette.ink)
-            Text("清理后，下一次订阅预览或拉取将重新请求远程资源并重新计算。")
-              .font(SubStoreTypography.facts)
-              .foregroundStyle(SubStorePalette.ink3)
-          }
-          Spacer()
-          Button("清理缓存…", role: .destructive) {
-            showsClearConfirmation = true
-          }
-          .buttonStyle(.danger(.small))
-          .disabled(isSubmitting)
-          .accessibilityIdentifier("清理后端缓存")
+    ZStack {
+      if store.loadState == .loading {
+        ScrollView(.vertical) {
+          MacSettingsSkeletonView(
+            groupRowCounts: [4, 1, 1],
+            showsFooter: false,
+            accessibilityLabelText: "正在加载缓存配置"
+          )
+          .padding(20)
         }
-      } header: {
-        Text("缓存维护")
+        .scrollDisabled(true)
+        .background(SubStorePalette.desk)
+        .transition(.opacity)
+      } else {
+        Form {
+          Section {
+            numberFieldRow("缓存阈值（字节）", placeholder: "1048576", text: $draft.cacheThreshold)
+            numberFieldRow("资源缓存 TTL（毫秒）", placeholder: "300000", text: $draft.resourceCacheTTL)
+            numberFieldRow("响应头缓存 TTL（毫秒）", placeholder: "300000", text: $draft.headersCacheTTL)
+            numberFieldRow("脚本缓存 TTL（毫秒）", placeholder: "300000", text: $draft.scriptCacheTTL)
+          } header: {
+            Text("运行时缓存参数")
+          }
+
+          Section {
+            numberFieldRow("最大持久日志条数", placeholder: "1000", text: $draft.logsMaxCount)
+          } header: {
+            Text("后端日志持久化")
+          } footer: {
+            Text("设置为 0 将禁用后端持久日志。")
+          }
+
+          Section {
+            HStack {
+              VStack(alignment: .leading, spacing: 2) {
+                Text("刷新 Artifact Store 并清理运行时缓存")
+                  .font(SubStoreTypography.body)
+                  .foregroundStyle(SubStorePalette.ink)
+                Text("清理后，下一次订阅预览或拉取将重新请求远程资源并重新计算。")
+                  .font(SubStoreTypography.facts)
+                  .foregroundStyle(SubStorePalette.ink3)
+              }
+              Spacer()
+              Button("清理缓存…", role: .destructive) {
+                showsClearConfirmation = true
+              }
+              .buttonStyle(.danger(.small))
+              .disabled(isSubmitting)
+              .accessibilityIdentifier("清理后端缓存")
+            }
+          } header: {
+            Text("缓存维护")
+          }
+        }
+        .deskForm(.compact, bottomMargin: 28)
+        .transition(.opacity)
       }
     }
-    .deskForm(.compact, bottomMargin: 28)
+    .subStoreContentReveal(value: store.loadState.skeletonVisualStage)
     .safeAreaInset(edge: .bottom, spacing: 0) {
       FormBottomActionBar {
         Text(verbatim: draft.isCacheValid ? "缓存与日志参数校验通过" : "TTL 必须为正数，日志上限不能为负数")

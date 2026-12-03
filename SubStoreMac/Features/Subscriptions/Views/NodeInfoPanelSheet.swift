@@ -104,6 +104,7 @@ struct NodeInfoPanelSheet: View {
       .background(SubStorePalette.desk)
     }
     .frame(minWidth: 580, idealWidth: 640, minHeight: 520, idealHeight: 580)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .overlay(alignment: .bottom) {
       SubStoreToastHost(bottomPadding: 14)
     }
@@ -247,46 +248,47 @@ struct NodeInfoPanelSheet: View {
 
   @ViewBuilder
   private var geoIPContent: some View {
-    if let nodeInfo {
-      VStack(alignment: .leading, spacing: 14) {
-        if networkRows.isEmpty {
-          EmptyStateCard(
-            systemImage: "globe",
-            title: "暂无 GeoIP 归属信息",
-            message: "后端未返回该节点的归属与网络探测字段。"
-          )
-        } else {
-          groupedRowsCard(networkRows)
-        }
+    ZStack {
+      if let nodeInfo {
+        VStack(alignment: .leading, spacing: 14) {
+          if networkRows.isEmpty {
+            EmptyStateCard(
+              systemImage: "globe",
+              title: "暂无 GeoIP 归属信息",
+              message: "后端未返回该节点的归属与网络探测字段。"
+            )
+          } else {
+            groupedRowsCard(networkRows)
+          }
 
-        if let shareURL = nodeInfo.shareURL, !shareURL.isEmpty {
-          shareLinkCard(shareURL)
+          if let shareURL = nodeInfo.shareURL, !shareURL.isEmpty {
+            shareLinkCard(shareURL)
+          }
         }
+        .accessibilityIdentifier("节点网络信息内容")
+        .transition(.opacity)
+      } else if let errorMessage {
+        EmptyStateCard(
+          systemImage: "exclamationmark.triangle",
+          title: "GeoIP 查询失败",
+          message: "\(errorMessage)",
+          tone: .bad,
+          actionTitle: "重试查询",
+          actionSystemImage: "arrow.clockwise"
+        ) {
+          loadRequestID += 1
+        }
+        .accessibilityIdentifier("重试节点网络信息")
+        .transition(.opacity)
+      } else {
+        MacCardRowsSkeleton(
+          rowCount: 5,
+          accessibilityLabelText: "正在查询节点 GeoIP 归属信息"
+        )
+        .transition(.opacity)
       }
-      .accessibilityIdentifier("节点网络信息内容")
-    } else if let errorMessage {
-      EmptyStateCard(
-        systemImage: "exclamationmark.triangle",
-        title: "GeoIP 查询失败",
-        message: "\(errorMessage)",
-        tone: .bad,
-        actionTitle: "重试查询",
-        actionSystemImage: "arrow.clockwise"
-      ) {
-        loadRequestID += 1
-      }
-      .accessibilityIdentifier("重试节点网络信息")
-    } else {
-      VStack(spacing: 10) {
-        ProgressView()
-        Text("正在调用后端 node-info 查询 GeoIP 归属信息…")
-          .font(SubStoreTypography.facts)
-          .foregroundStyle(SubStorePalette.ink3)
-      }
-      .frame(maxWidth: .infinity)
-      .padding(.vertical, 44)
-      .subStoreCard(padding: 16)
     }
+    .subStoreContentReveal(value: nodeInfo != nil ? 2 : (errorMessage != nil ? 1 : 0))
   }
 
   // MARK: - 3. 原始 JSON 语法高亮

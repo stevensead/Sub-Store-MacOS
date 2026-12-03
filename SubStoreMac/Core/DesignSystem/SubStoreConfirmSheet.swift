@@ -125,7 +125,7 @@ struct SubStoreConfirmSheet: View {
     .padding(.bottom, 18)
     .frame(minWidth: 380, idealWidth: 420, maxWidth: 460, alignment: .leading)
     .fixedSize(horizontal: false, vertical: true)
-    .background(SubStorePalette.card)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidCard, cornerRadius: 14)
   }
 
   // MARK: - 1. Heading 标题行

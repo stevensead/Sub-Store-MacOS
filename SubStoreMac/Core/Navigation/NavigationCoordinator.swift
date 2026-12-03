@@ -5,6 +5,7 @@ enum NavigationCommandKind: Equatable, Sendable {
   case create
   case refresh
   case manageBackends
+  case toggleSidebar
 }
 
 struct NavigationCommand: Equatable, Sendable {
@@ -21,8 +22,10 @@ final class NavigationCoordinator {
   private(set) var target: DeepLinkTarget?
   private(set) var errorMessage: String?
   private(set) var command: NavigationCommand?
-  /// 每次通过深链或导入备份请求打开 macOS 独立设置窗口时递增。
+  /// 每次通过快捷键、侧栏按钮、深链或导入备份请求打开设置界面时递增。
   private(set) var settingsRequestCount: Int = 0
+  /// 请求打开设置时可选指定的目标分类原始标识（例如导入备份跳转至同步与备份）。
+  private(set) var requestedSettingsSectionID: String?
 
   func handle(_ url: URL) {
     do {
@@ -44,9 +47,15 @@ final class NavigationCoordinator {
     target = .section(section)
   }
 
-  func openSettings() {
+  func openSettings(sectionID: String? = nil) {
+    requestedSettingsSectionID = sectionID
     settingsRequestCount &+= 1
     target = .settings
+  }
+
+  func consumeRequestedSettingsSection() -> String? {
+    defer { requestedSettingsSectionID = nil }
+    return requestedSettingsSectionID
   }
 
   func isActive(section: AppSection) -> Bool {
@@ -96,6 +105,7 @@ final class NavigationCoordinator {
       case .files:
         selectedSection = .files
       case .backup:
+        requestedSettingsSectionID = "syncBackup"
         settingsRequestCount &+= 1
       }
     }

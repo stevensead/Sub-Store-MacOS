@@ -34,8 +34,10 @@ struct MacPlatformAdaptationTests {
 
     let lightControl = resolvedSRGB(SubStorePalette.nsControl, appearance: lightAppearance)
     let darkControl = resolvedSRGB(SubStorePalette.nsControl, appearance: darkAppearance)
-    #expect(lightControl.blue > 0.8)
-    #expect(darkControl.blue > 0.9)
+    #expect(lightControl.red < 0.2)
+    #expect(abs(lightControl.red - lightControl.blue) < 0.05)
+    #expect(darkControl.red > 0.85)
+    #expect(abs(darkControl.red - darkControl.blue) < 0.05)
     #expect(lightControl.red < darkControl.red)
 
     let lightKeyword = resolvedSRGB(

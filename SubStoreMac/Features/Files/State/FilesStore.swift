@@ -38,7 +38,9 @@ final class FilesStore {
 
   private(set) var loadState: LoadState = .idle
   private(set) var writeState: WriteState = .ready
-  private(set) var files: [FileDefinition] = []
+  private(set) var files: [FileDefinition] = [] {
+    didSet { dataRevision &+= 1 }
+  }
   private(set) var subscriptions: [Subscription] = []
   private(set) var collections: [Collection] = []
   private(set) var previewingFileName: String?
@@ -65,43 +67,70 @@ final class FilesStore {
   @ObservationIgnored private var archiveService: ArchiveService?
   @ObservationIgnored private var baseURL: URL?
   @ObservationIgnored private var currentContextID: String?
+  @ObservationIgnored private var dataRevision: UInt64 = 0
+  @ObservationIgnored private var cachedFilteredKey: (UInt64, ListFilter, String)?
+  @ObservationIgnored private var cachedFilteredFiles: [FileDefinition] = []
+  @ObservationIgnored private var cachedTagsRevision: UInt64 = .max
+  @ObservationIgnored private var cachedTags: [String] = []
 
   var filteredFiles: [FileDefinition] {
-    let keyword = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-    return files.filter { file in
-      let matchesSearch =
-        keyword.isEmpty
-        || file.name.localizedCaseInsensitiveContains(keyword)
-        || file.displayTitle.localizedCaseInsensitiveContains(keyword)
-        || (file.remark?.localizedCaseInsensitiveContains(keyword) ?? false)
-        || (file.tag ?? []).contains { $0.localizedCaseInsensitiveContains(keyword) }
-      let matchesFilter: Bool
-      switch listFilter {
-      case .all:
-        matchesFilter = true
-      case .remote:
-        matchesFilter =
-          file.source == "remote"
-          || (file.normalizedType == .mihomo && file.sourceType == "remote")
-      case .local:
-        matchesFilter =
-          file.source == "local"
-          || (file.source == nil && file.sourceType != "remote")
-      case .regular:
-        matchesFilter = file.normalizedType == .regular
-      case .mihomo:
-        matchesFilter = file.normalizedType == .mihomo
-      case .untagged:
-        matchesFilter = (file.tag ?? []).isEmpty
-      case .tag(let tag):
-        matchesFilter = (file.tag ?? []).contains(tag)
-      }
-      return matchesSearch && matchesFilter
+    let sourceFiles = files
+    let filter = listFilter
+    let query = searchText
+    if let cached = cachedFilteredKey,
+      cached.0 == dataRevision,
+      cached.1 == filter,
+      cached.2 == query
+    {
+      return cachedFilteredFiles
     }
+    let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    let result: [FileDefinition]
+    if filter == .all && keyword.isEmpty {
+      result = sourceFiles
+    } else {
+      result = sourceFiles.filter { file in
+        let matchesFilter: Bool
+        switch filter {
+        case .all:
+          matchesFilter = true
+        case .remote:
+          matchesFilter =
+            file.source == "remote"
+            || (file.normalizedType == .mihomo && file.sourceType == "remote")
+        case .local:
+          matchesFilter =
+            file.source == "local"
+            || (file.source == nil && file.sourceType != "remote")
+        case .regular:
+          matchesFilter = file.normalizedType == .regular
+        case .mihomo:
+          matchesFilter = file.normalizedType == .mihomo
+        case .untagged:
+          matchesFilter = (file.tag ?? []).isEmpty
+        case .tag(let tag):
+          matchesFilter = (file.tag ?? []).contains(tag)
+        }
+        guard matchesFilter else { return false }
+        guard !keyword.isEmpty else { return true }
+        return file.name.localizedCaseInsensitiveContains(keyword)
+          || file.displayTitle.localizedCaseInsensitiveContains(keyword)
+          || (file.remark?.localizedCaseInsensitiveContains(keyword) ?? false)
+          || (file.tag ?? []).contains { $0.localizedCaseInsensitiveContains(keyword) }
+      }
+    }
+    cachedFilteredKey = (dataRevision, filter, query)
+    cachedFilteredFiles = result
+    return result
   }
 
   var tags: [String] {
-    orderedUniqueTags(files.map { $0.tag ?? [] })
+    let sourceFiles = files
+    if cachedTagsRevision != dataRevision {
+      cachedTagsRevision = dataRevision
+      cachedTags = orderedUniqueTags(sourceFiles.map { $0.tag ?? [] })
+    }
+    return cachedTags
   }
 
   var hasRemoteFiles: Bool {

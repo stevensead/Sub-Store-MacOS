@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import SwiftUI
@@ -13,7 +14,16 @@ final class AppState {
     case failed(message: String)
   }
 
+  /// 顶层窗口展示阶段（对齐 iOS `RootStage`）：
+  /// 当本机已有已保存后端时，冷启动探测期间全程驻留在 `.splash`，绝不闪现添加后端页。
+  enum RootStage: Equatable, Sendable {
+    case splash
+    case connection
+    case main
+  }
+
   private(set) var phase: Phase = .booting
+  private(set) var isBootstrappingConnection = false
   private(set) var currentProfile: BackendProfile?
   private(set) var environment: BackendEnvironment?
   private(set) var securityWarning: String?
@@ -23,9 +33,33 @@ final class AppState {
   var hasAvailableUpdate = false
   let backendMenu = BackendScopeMenuState()
 
+  /// 当前顶层窗口应展示的阶段视图。
+  var rootStage: RootStage {
+    switch phase {
+    case .booting:
+      .splash
+    case .connecting:
+      isBootstrappingConnection ? .splash : .connection
+    case .needsConnection, .failed:
+      .connection
+    case .connected:
+      .main
+    }
+  }
+
   /// 当前是否正处于平滑切换后端探测中。
   var isSwitchingBackend: Bool {
     switchingProfileID != nil
+  }
+
+  /// 是否存在已持久化且可安全返回的工作台后端。
+  /// 首次无任何已保存后端时（`profiles.isEmpty`），无论处于引导、连接中或失败态均严格为 `false`。
+  var canReturnToWorkspace: Bool {
+    guard !profiles.isEmpty else { return false }
+    if currentProfile != nil, environment != nil {
+      return true
+    }
+    return phase != .connecting
   }
 
   /// 当前正在切换的目标后端（供顶栏胶囊呈现切换中目标名称）。
@@ -39,9 +73,21 @@ final class AppState {
   @ObservationIgnored
   let apiClient: any APIClient
   @ObservationIgnored
+  private let minimumLaunchSplashDuration: Duration
+  @ObservationIgnored
   private var connectionTask: Task<Void, Never>?
   @ObservationIgnored
   private weak var attachedNotifications: AppNotificationCenter?
+
+  private static var defaultMinimumLaunchSplashDuration: Duration {
+    let isTesting =
+      ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+      || ProcessInfo.processInfo.arguments.contains("--ui-testing-connection")
+    if isTesting || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+      return .zero
+    }
+    return .milliseconds(520)
+  }
 
   func attachNotifications(_ center: AppNotificationCenter) {
     attachedNotifications = center
@@ -55,12 +101,15 @@ final class AppState {
   init(
     profileStore: BackendProfileStore? = nil,
     environmentService: EnvironmentService? = nil,
-    apiClient: (any APIClient)? = nil
+    apiClient: (any APIClient)? = nil,
+    minimumLaunchSplashDuration: Duration? = nil
   ) {
     let client = apiClient ?? URLSessionAPIClient()
     self.apiClient = client
     self.profileStore = profileStore ?? BackendProfileStore()
     self.environmentService = environmentService ?? EnvironmentService(client: client)
+    self.minimumLaunchSplashDuration =
+      minimumLaunchSplashDuration ?? Self.defaultMinimumLaunchSplashDuration
     self.profiles = self.profileStore.profiles()
   }
 
@@ -76,7 +125,16 @@ final class AppState {
       phase = .needsConnection
       return
     }
-    await probe(profile: profile, persist: false)
+    isBootstrappingConnection = true
+    currentProfile = profile
+    defer { isBootstrappingConnection = false }
+    let startedAt = ContinuousClock.now
+    await probe(
+      profile: profile,
+      persist: false,
+      minimumSplashDuration: minimumLaunchSplashDuration,
+      splashStartedAt: startedAt
+    )
   }
 
   func connect(address: String, name: String? = nil, shareBaseAddress: String? = nil) {
@@ -130,7 +188,7 @@ final class AppState {
     connectionTask = nil
     if currentProfile != nil, environment != nil {
       phase = .connected
-    } else if let fallbackProfile = currentProfile ?? profiles.first {
+    } else if let fallbackProfile = profiles.first {
       switchBackend(to: fallbackProfile)
     } else {
       phase = .needsConnection
@@ -448,12 +506,19 @@ final class AppState {
     }
   }
 
-  private func probe(profile: BackendProfile, persist: Bool) async {
+  private func probe(
+    profile: BackendProfile,
+    persist: Bool,
+    minimumSplashDuration: Duration = .zero,
+    splashStartedAt: ContinuousClock.Instant? = nil
+  ) async {
     let previousProfile = currentProfile
     let previousEnvironment = environment
     let previousWarning = securityWarning
     phase = .connecting
-    if !persist || previousProfile == nil {
+    // 首次新增并保存后端（persist == true && previousProfile == nil）时，
+    // 在连通性探测成功并落盘前绝不提前赋值 currentProfile，避免界面闪出无效的「返回工作台」。
+    if !persist {
       currentProfile = profile
       securityWarning =
         profile.usesInsecureHTTP
@@ -468,6 +533,13 @@ final class AppState {
         try profileStore.save(profile)
         profiles = profileStore.profiles()
       }
+      if minimumSplashDuration > .zero, let splashStartedAt {
+        let elapsed = splashStartedAt.duration(to: ContinuousClock.now)
+        if elapsed < minimumSplashDuration {
+          try await Task.sleep(for: minimumSplashDuration - elapsed)
+        }
+      }
+      try Task.checkCancellation()
       self.currentProfile = profile
       self.securityWarning =
         profile.usesInsecureHTTP
@@ -477,21 +549,21 @@ final class AppState {
       connectionContextID = UUID()
       phase = .connected
     } catch let error as NetworkError where error == .canceled {
-      if persist, previousProfile != nil {
+      if persist {
         self.currentProfile = previousProfile
         self.environment = previousEnvironment
         self.securityWarning = previousWarning
       }
       phase = .needsConnection
     } catch is CancellationError {
-      if persist, previousProfile != nil {
+      if persist {
         self.currentProfile = previousProfile
         self.environment = previousEnvironment
         self.securityWarning = previousWarning
       }
       phase = .needsConnection
     } catch {
-      if persist, previousProfile != nil {
+      if persist {
         self.currentProfile = previousProfile
         self.environment = previousEnvironment
         self.securityWarning = previousWarning

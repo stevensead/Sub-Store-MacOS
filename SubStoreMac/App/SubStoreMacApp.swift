@@ -2,48 +2,122 @@ import SwiftUI
 
 @main
 struct SubStoreMacApp: App {
-  @State private var appState = AppState()
+  private static var isRunningUnitTests: Bool {
+    ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+  }
+
+  @State private var appState: AppState = {
+    if SubStoreMacApp.isRunningUnitTests {
+      let suiteName = "org.substore.SubStoreMac.testHost.\(UUID().uuidString)"
+      let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+      let store = BackendProfileStore(defaults: defaults, secureStore: TestHostMemorySecureStore())
+      return AppState(profileStore: store)
+    }
+    return AppState()
+  }()
   @State private var preferences = AppPreferences()
   @State private var coordinator = NavigationCoordinator()
   @State private var notifications = AppNotificationCenter()
   @State private var syncBus = ResourceSyncBus()
   @State private var tabStores = AppTabStores()
+  @State private var updateService = AppUpdateService()
 
   var body: some Scene {
-    WindowGroup("Sub-Store") {
-      MacRootView()
-        .frame(minWidth: 920, minHeight: 600)
-        .environment(appState)
-        .environment(preferences)
-        .environment(coordinator)
-        .environment(notifications)
-        .environment(syncBus)
-        .environment(tabStores)
-        .preferredColorScheme(preferences.appearance.colorScheme)
-        .environment(\.locale, preferences.language.locale)
-        .onOpenURL { url in
-          coordinator.handle(url)
-        }
-        .task {
-          appState.attachNotifications(notifications)
-          await appState.bootstrap()
-        }
+    WindowGroup("Sub Store") {
+      if Self.isRunningUnitTests {
+        Color.clear
+          .frame(width: 1, height: 1)
+      } else {
+        MacRootView()
+          .frame(
+            minWidth: SubStoreMetrics.Shell.minWindowWidth,
+            maxWidth: .infinity,
+            minHeight: SubStoreMetrics.Shell.minWindowHeight,
+            maxHeight: .infinity
+          )
+          .background(
+            MacWindowMinSizeEnforcer(
+              minSize: NSSize(
+                width: SubStoreMetrics.Shell.minWindowWidth,
+                height: SubStoreMetrics.Shell.minWindowHeight
+              )
+            )
+          )
+          .environment(appState)
+          .environment(preferences)
+          .environment(coordinator)
+          .environment(notifications)
+          .environment(syncBus)
+          .environment(tabStores)
+          .environment(updateService)
+          .preferredColorScheme(preferences.appearance.colorScheme)
+          .environment(\.locale, preferences.language.locale)
+          .onOpenURL { url in
+            coordinator.handle(url)
+          }
+          .task {
+            preferences.applyCurrentDockIcon()
+            if coordinator.target == nil {
+              coordinator.selectedSection = preferences.defaultLaunchSection
+            }
+            appState.attachNotifications(notifications)
+            await appState.bootstrap()
+          }
+      }
     }
-    .defaultSize(width: 1180, height: 760)
+    .windowStyle(.hiddenTitleBar)
+    .windowResizability(.contentMinSize)
+    .defaultSize(
+      width: SubStoreMetrics.Shell.defaultWindowWidth,
+      height: SubStoreMetrics.Shell.defaultWindowHeight
+    )
     .commands {
       AppCommands(coordinator: coordinator)
     }
 
     Settings {
       MacSettingsWindowView()
+        .frame(
+          minWidth: SubStoreMetrics.Shell.settingsMinWindowWidth,
+          minHeight: SubStoreMetrics.Shell.settingsMinWindowHeight
+        )
+        .background(
+          MacWindowMinSizeEnforcer(
+            minSize: NSSize(
+              width: SubStoreMetrics.Shell.settingsMinWindowWidth,
+              height: SubStoreMetrics.Shell.settingsMinWindowHeight
+            ),
+            configuresTransparentTitleBar: true
+          )
+        )
         .environment(appState)
         .environment(preferences)
         .environment(coordinator)
         .environment(notifications)
         .environment(syncBus)
         .environment(tabStores)
+        .environment(updateService)
         .preferredColorScheme(preferences.appearance.colorScheme)
         .environment(\.locale, preferences.language.locale)
     }
+    .windowStyle(.hiddenTitleBar)
+    .windowResizability(.contentMinSize)
+  }
+}
+
+private final class TestHostMemorySecureStore: SecureStoring, @unchecked Sendable {
+  private let lock = NSLock()
+  private var storage: [String: Data] = [:]
+
+  func set(_ data: Data, for key: String) throws {
+    lock.withLock { storage[key] = data }
+  }
+
+  func data(for key: String) throws -> Data? {
+    lock.withLock { storage[key] }
+  }
+
+  func removeValue(for key: String) throws {
+    lock.withLock { _ = storage.removeValue(forKey: key) }
   }
 }

@@ -15,6 +15,7 @@ struct SubscriptionEditorView: View {
 
   @Environment(AppState.self) private var appState
   @Environment(AppNotificationCenter.self) private var notifications
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   let route: SubscriptionsRoute
   let initialSource: SubscriptionSource
@@ -86,15 +87,14 @@ struct SubscriptionEditorView: View {
       Divider()
         .overlay(SubStorePalette.line)
 
-      Group {
+      ZStack {
         if isLoading {
-          VStack(spacing: 10) {
-            Spacer()
-            ProgressView("正在加载订阅配置…")
-              .foregroundStyle(SubStorePalette.ink2)
-            Spacer()
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          MacFormEditorSkeleton(
+            showsSegmented: true,
+            showsIconCard: true,
+            accessibilityLabelText: "正在加载订阅配置"
+          )
+          .transition(.opacity)
         } else if let loadError {
           VStack {
             Spacer()
@@ -112,18 +112,21 @@ struct SubscriptionEditorView: View {
             Spacer()
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .transition(.opacity)
         } else {
           editorBody
+            .transition(.opacity)
         }
       }
       .background(SubStorePalette.desk)
+      .subStoreContentReveal(value: isLoading ? 0 : (loadError != nil ? 1 : 2))
 
       if !isLoading && loadError == nil {
         bottomActionBar
       }
     }
-    .frame(minWidth: 820, idealWidth: 880, minHeight: 680, idealHeight: 740)
-    .background(SubStorePalette.desk)
+    .frame(minWidth: 920, idealWidth: 1020, minHeight: 700, idealHeight: 780)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .tint(SubStorePalette.control)
     .interactiveDismissDisabled(hasUnsavedChanges || store.writeState == .submitting)
     .task {
@@ -273,25 +276,48 @@ struct SubscriptionEditorView: View {
 
   // MARK: - 表单主体
 
+  @ViewBuilder
   private var editorBody: some View {
-    Form {
-      switch selectedTab {
-      case .general:
+    switch selectedTab {
+    case .general:
+      Form {
         identityAndAppearanceSection
         sourceSection
         advancedSection
-      case .pipeline:
-        CommonBlockView(quickSetting: $draft.quickSetting)
-        ProcessChainEditor(
-          processes: $draft.processes,
-          previewExcludedProcessIDs: $previewExcludedProcessIDs,
-          context: .subscription
-        ) { customExcludedIDs in
-          triggerPreview(excluding: customExcludedIDs)
+      }
+      .deskForm(bottomMargin: 28)
+
+    case .pipeline:
+      ScrollViewReader { scrollProxy in
+        ScrollView {
+          VStack(alignment: .leading, spacing: 18) {
+            CommonBlockView(quickSetting: $draft.quickSetting)
+            ProcessChainEditor(
+              processes: $draft.processes,
+              previewExcludedProcessIDs: $previewExcludedProcessIDs,
+              context: .subscription,
+              onDidAddProcess: { addedID in
+                Task { @MainActor in
+                  if reduceMotion {
+                    scrollProxy.scrollTo(addedID, anchor: .top)
+                  } else {
+                    withAnimation(.easeOut(duration: 0.22)) {
+                      scrollProxy.scrollTo(addedID, anchor: .top)
+                    }
+                  }
+                }
+              }
+            ) { customExcludedIDs in
+              triggerPreview(excluding: customExcludedIDs)
+            }
+          }
+          .padding(.horizontal, 20)
+          .padding(.top, 16)
+          .padding(.bottom, 28)
         }
+        .background(SubStorePalette.desk)
       }
     }
-    .deskForm(bottomMargin: 28)
   }
 
   // MARK: - 基本信息与外观
@@ -608,7 +634,17 @@ struct SubscriptionEditorView: View {
 
   private var advancedSection: some View {
     Section {
-      DisclosureGroup(isExpanded: $expandsAdvanced) {
+      FormDisclosureRow(
+        title: "高级与安全配置（UA / 代理 / 合并 / 加密）",
+        isExpanded: $expandsAdvanced
+      ) {
+        if hasNonDefaultAdvancedValues(draft) {
+          KindTag("已配置")
+        }
+      }
+      .accessibilityIdentifier("订阅高级配置折叠行")
+
+      if expandsAdvanced {
         if draft.kind == .subscription, draft.source == .remote {
           Toggle("透传客户端 User-Agent (passThroughUA)", isOn: $draft.passThroughUA)
             .toggleStyle(.soft)
@@ -623,17 +659,31 @@ struct SubscriptionEditorView: View {
         }
 
         if draft.kind == .subscription {
-          Picker("合并来源 (mergeSources)", selection: $draft.mergeSources) {
-            Text("不合并").tag("")
-            Text("本地优先 (localFirst)").tag("localFirst")
-            Text("远程优先 (remoteFirst)").tag("remoteFirst")
-          }
+          SubStoreMenuSelectRow(
+            "合并来源 (mergeSources)",
+            selection: $draft.mergeSources,
+            options: ["", "localFirst", "remoteFirst"],
+            optionLabel: { value in
+              switch value {
+              case "localFirst": "本地优先 (localFirst)"
+              case "remoteFirst": "远程优先 (remoteFirst)"
+              default: "不合并"
+              }
+            }
+          )
 
-          Picker("远程失败策略", selection: $draft.ignoreFailedRemoteSub) {
-            Text("严格报错").tag("disabled")
-            Text("静默忽略").tag("quiet")
-            Text("使用缓存").tag("cache")
-          }
+          SubStoreMenuSelectRow(
+            "远程失败策略",
+            selection: $draft.ignoreFailedRemoteSub,
+            options: ["disabled", "quiet", "cache"],
+            optionLabel: { value in
+              switch value {
+              case "quiet": "静默忽略"
+              case "cache": "使用缓存"
+              default: "严格报错"
+              }
+            }
+          )
         }
 
         LabeledContent("自定义流量信息 (subUserinfo)") {
@@ -680,15 +730,6 @@ struct SubscriptionEditorView: View {
             .accessibilityIdentifier("age 加密公钥字段")
         }
         .padding(.vertical, 2)
-      } label: {
-        HStack {
-          Text("高级与安全配置（UA / 代理 / 合并 / 加密）")
-            .foregroundStyle(SubStorePalette.ink)
-          Spacer()
-          if hasNonDefaultAdvancedValues(draft) {
-            KindTag("已配置")
-          }
-        }
       }
     } header: {
       Text("高级与安全")
@@ -908,27 +949,243 @@ struct SubscriptionEditorView: View {
   }
 }
 
-/// 宽屏本地订阅源码编辑器弹窗（集成 AppKit `SubStoreCodeEditorView`）。
+/// 宽屏本地订阅源码编辑器弹窗（单层极简工具栏 + AppKit `SubStoreCodeEditorView`）。
 private struct LocalSubscriptionContentEditorSheet: View {
   @Environment(\.dismiss) private var dismiss
   let title: String
   @Binding var content: String
+
+  @State private var draftContent: String
+  @State private var baselineContent: String
   @State private var language: SubStoreCodeLanguage
+  @State private var baselineLanguage: SubStoreCodeLanguage
+  @State private var wrapsLines = true
+  @State private var showsFindBar = false
+  @State private var statusBanner: (text: String, tone: SubStoreTone)?
+  @State private var showsDiscardConfirmation = false
+
+  private static let toolbarLanguages: [SubStoreCodeLanguage] = [
+    .yaml, .json, .ini, .javascript, .plainText,
+  ]
 
   init(title: String, content: Binding<String>) {
     self.title = title
     _content = content
-    _language = State(initialValue: SubStoreCodeLanguage.detect(content: content.wrappedValue))
+    let initial = content.wrappedValue
+    let detected = SubStoreCodeLanguage.detect(content: initial)
+    _draftContent = State(initialValue: initial)
+    _baselineContent = State(initialValue: initial)
+    _language = State(initialValue: detected)
+    _baselineLanguage = State(initialValue: detected)
+  }
+
+  private var hasUnsavedChanges: Bool {
+    draftContent != baselineContent || language != baselineLanguage
+  }
+
+  private var metricsText: String {
+    let stats = SubStoreSyntaxHighlighter.metrics(for: draftContent)
+    let bytes = ByteCountFormatter.string(fromByteCount: Int64(stats.bytes), countStyle: .file)
+    return "\(language.title) · \(stats.lines) 行 · \(bytes)"
   }
 
   var body: some View {
-    SubStoreCodeEditorView(
-      title: title,
-      text: $content,
-      language: $language,
-      onClose: { dismiss() }
-    )
-    .frame(minWidth: 880, idealWidth: 940, minHeight: 620, idealHeight: 680)
+    VStack(spacing: 0) {
+      topToolbar
+
+      Rectangle()
+        .fill(SubStorePalette.line)
+        .frame(height: SubStoreMetrics.Size.hairline)
+
+      if let statusBanner {
+        SubStoreBanner(
+          tone: statusBanner.tone,
+          systemImage: statusBanner.tone == .bad
+            ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
+        ) {
+          HStack {
+            Text(verbatim: statusBanner.text)
+            Spacer()
+            Button {
+              self.statusBanner = nil
+            } label: {
+              Image(systemName: "xmark")
+                .font(SubStoreTypography.icon(11, .semibold))
+            }
+            .buttonStyle(.plain)
+          }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(SubStorePalette.desk)
+      }
+
+      SubStoreCodeEditorView(
+        title: title,
+        text: $draftContent,
+        language: $language,
+        embedded: true,
+        showsToolbar: false,
+        allowsLanguageSwitching: true,
+        allowsFileImport: true,
+        allowsFormatting: true,
+        externalWrapsLines: $wrapsLines,
+        externalShowsFindBar: $showsFindBar,
+        editorAccessibilityIdentifier: "全屏代码编辑器"
+      )
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    .frame(minWidth: 920, idealWidth: 980, minHeight: 680, idealHeight: 720)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
+    .tint(SubStorePalette.control)
+    .interactiveDismissDisabled(hasUnsavedChanges)
+    .sheet(isPresented: $showsDiscardConfirmation) {
+      SubStoreConfirmSheet.destructive(
+        title: "放弃未保存的源码修改",
+        headingIcon: "exclamationmark.triangle.fill",
+        reason: "本地订阅内容已有修改尚未应用，放弃后将丢失这些改动。",
+        confirmTitle: "放弃更改",
+        cancelTitle: "继续编辑"
+      ) {
+        dismiss()
+      }
+    }
+  }
+
+  private var languageOptions: [SubStoreCodeLanguage] {
+    var items = Self.toolbarLanguages
+    if language == .typescript && !items.contains(.typescript) {
+      items.append(.typescript)
+    }
+    return items
+  }
+
+  private var topToolbar: some View {
+    HStack(spacing: 10) {
+      SubStoreTile(
+        systemImage: "doc.text",
+        tone: .blue,
+        size: .small
+      )
+
+      VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: 6) {
+          Text(verbatim: title)
+            .font(SubStoreTypography.navTitle)
+            .foregroundStyle(SubStorePalette.ink)
+            .lineLimit(1)
+            .truncationMode(.middle)
+          if hasUnsavedChanges {
+            StatusPill("已修改", tone: .attention)
+              .fixedSize()
+          }
+        }
+        Text(verbatim: metricsText)
+          .font(SubStoreTypography.facts)
+          .monospacedDigit()
+          .foregroundStyle(SubStorePalette.ink3)
+          .lineLimit(1)
+          .truncationMode(.tail)
+      }
+      .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
+
+      HStack(spacing: 8) {
+        SubStoreMenuSelect(
+          selection: $language,
+          options: languageOptions,
+          minWidth: 108,
+          label: \.title
+        )
+        .accessibilityLabel("代码语言")
+
+        Button {
+          formatContent()
+        } label: {
+          Label("格式化", systemImage: "text.alignleft")
+        }
+        .buttonStyle(.secondary(.small))
+        .fixedSize()
+        .keyboardShortcut("f", modifiers: [.shift, .option])
+        .help("一键格式化代码 (⇧⌥F)")
+
+        Button {
+          withAnimation(.snappy(duration: 0.18)) {
+            showsFindBar.toggle()
+          }
+        } label: {
+          Label("查找", systemImage: "magnifyingglass")
+            .foregroundStyle(showsFindBar ? SubStorePalette.control : SubStorePalette.ink2)
+        }
+        .buttonStyle(.quiet(.small))
+        .fixedSize()
+        .keyboardShortcut("f", modifiers: .command)
+        .help("查找与替换 (⌘F)")
+
+        Button {
+          wrapsLines.toggle()
+        } label: {
+          Image(
+            systemName: wrapsLines ? "text.word.spacing" : "arrow.left.and.right.text.vertical"
+          )
+          .foregroundStyle(wrapsLines ? SubStorePalette.control : SubStorePalette.ink2)
+          .frame(width: 16)
+        }
+        .buttonStyle(.quiet(.small))
+        .fixedSize()
+        .help(wrapsLines ? "当前已开启自动换行，点击切换为横向滚动" : "当前为横向滚动，点击切换为自动换行")
+        .accessibilityLabel(wrapsLines ? "切换为横向滚动" : "切换为自动换行")
+
+        Button {
+          ClipboardService.copy(draftContent)
+          statusBanner = ("已复制源码全文", .ok)
+        } label: {
+          Label("复制", systemImage: "doc.on.doc")
+        }
+        .buttonStyle(.quiet(.small))
+        .fixedSize()
+
+        Divider()
+          .frame(height: 18)
+
+        Button("取消") {
+          if hasUnsavedChanges {
+            showsDiscardConfirmation = true
+          } else {
+            dismiss()
+          }
+        }
+        .buttonStyle(.secondary(.small))
+        .fixedSize()
+        .keyboardShortcut(.cancelAction)
+
+        Button {
+          content = draftContent
+          dismiss()
+        } label: {
+          Label("保存应用", systemImage: "checkmark")
+        }
+        .buttonStyle(.primary(.small))
+        .fixedSize()
+        .keyboardShortcut("s", modifiers: .command)
+      }
+      .fixedSize()
+      .layoutPriority(1)
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 10)
+    .background(SubStorePalette.card)
+    .fixedSize(horizontal: false, vertical: true)
+    .zIndex(2)
+  }
+
+  private func formatContent() {
+    do {
+      let result = try SubStoreCodeFormatter.format(draftContent, language: language)
+      draftContent = result.formatted
+      statusBanner = (result.message, .ok)
+    } catch {
+      statusBanner = (error.localizedDescription, .bad)
+    }
   }
 }
 

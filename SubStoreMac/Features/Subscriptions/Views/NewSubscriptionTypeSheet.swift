@@ -94,7 +94,7 @@ struct NewSubscriptionTypeSheet: View {
       .padding(20)
     }
     .frame(width: 560)
-    .background(SubStorePalette.desk)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .sheet(item: $helpKind) { kind in
       ResourceImportHelpSheet(kind: kind)
     }

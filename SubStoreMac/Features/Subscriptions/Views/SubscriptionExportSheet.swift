@@ -71,7 +71,7 @@ struct SubscriptionExportSheet: View {
       }
     }
     .frame(minWidth: 700, idealWidth: 760, minHeight: 560, idealHeight: 620)
-    .background(SubStorePalette.desk)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .overlay(alignment: .bottom) {
       SubStoreToastHost(bottomPadding: 16)
     }
@@ -582,7 +582,7 @@ private struct ExportRawOutputSheet: View {
       )
     }
     .frame(minWidth: 700, idealWidth: 780, minHeight: 520, idealHeight: 580)
-    .background(SubStorePalette.codeBlock)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.codeBlock)
     .overlay(alignment: .bottom) {
       SubStoreToastHost(bottomPadding: 14)
     }

@@ -4,6 +4,7 @@ import Foundation
 nonisolated enum SubStoreCodeLanguage: String, CaseIterable, Identifiable, Hashable, Sendable {
   case yaml
   case json
+  case ini
   case javascript
   case typescript
   case plainText
@@ -14,6 +15,7 @@ nonisolated enum SubStoreCodeLanguage: String, CaseIterable, Identifiable, Hasha
     switch self {
     case .yaml: "YAML"
     case .json: "JSON"
+    case .ini: "Conf / INI"
     case .javascript: "JavaScript"
     case .typescript: "TypeScript"
     case .plainText: "纯文本"
@@ -24,6 +26,7 @@ nonisolated enum SubStoreCodeLanguage: String, CaseIterable, Identifiable, Hasha
     switch self {
     case .yaml: "YAML"
     case .json: "JSON"
+    case .ini: "Conf"
     case .javascript: "JS"
     case .typescript: "TS"
     case .plainText: "Text"
@@ -61,6 +64,8 @@ nonisolated enum SubStoreCodeLanguage: String, CaseIterable, Identifiable, Hasha
       self = .json
     case "yaml", "yml":
       self = .yaml
+    case "ini", "conf", "config", "surge", "shadowrocket", "loon", "qx":
+      self = .ini
     default:
       self = .plainText
     }
@@ -71,6 +76,7 @@ nonisolated enum SubStoreCodeLanguage: String, CaseIterable, Identifiable, Hasha
     switch self {
     case .yaml: .yaml
     case .json: .json
+    case .ini: .auto
     case .javascript, .typescript: .javascript
     case .plainText: .text
     }
@@ -84,6 +90,7 @@ nonisolated enum SubStoreCodeLanguage: String, CaseIterable, Identifiable, Hasha
     case .plainText: "text"
     case .json: "json"
     case .yaml: "yaml"
+    case .ini: "ini"
     }
   }
 
@@ -97,6 +104,12 @@ nonisolated enum SubStoreCodeLanguage: String, CaseIterable, Identifiable, Hasha
       }
       if hint.hasSuffix(".json") || hint.hasSuffix(".json5") || hint.hasSuffix(".jsonc") {
         return .json
+      }
+      if hint.hasSuffix(".conf") || hint.hasSuffix(".ini") || hint.hasSuffix(".cfg")
+        || hint.hasSuffix(".sgmodule") || hint.hasSuffix(".srmodule")
+        || hint.hasSuffix(".lpx") || hint.hasSuffix(".snippet") || hint.hasSuffix(".list")
+      {
+        return .ini
       }
       if hint.hasSuffix(".ts") || hint.hasSuffix(".mts") || hint.hasSuffix(".cts") {
         return .typescript
@@ -138,11 +151,48 @@ nonisolated enum SubStoreCodeLanguage: String, CaseIterable, Identifiable, Hasha
       return .javascript
     }
 
-    // 3. YAML 探测
+    // 3. Conf / INI / Shadowrocket / Surge 配置探测
     let lines = sample.components(separatedBy: .newlines)
       .map { $0.trimmingCharacters(in: .whitespaces) }
-      .filter { !$0.isEmpty && !$0.hasPrefix("#") }
+      .filter { !$0.isEmpty && !$0.hasPrefix("#") && !$0.hasPrefix(";") }
 
+    let sampleLines = Array(lines.prefix(30))
+    let knownConfigSections: Set<String> = [
+      "[general]", "[proxy]", "[proxy group]", "[rule]", "[host]",
+      "[url rewrite]", "[mitm]", "[script]", "[replica]", "[panel]",
+      "[rewrite_local]", "[filter_local]", "[server_local]", "[dns]",
+    ]
+    if sampleLines.contains(where: { knownConfigSections.contains($0.lowercased()) }) {
+      return .ini
+    }
+
+    let hasSectionHeader = sampleLines.contains { line in
+      line.count >= 3 && line.hasPrefix("[") && line.hasSuffix("]")
+        && !line.contains("\"") && !line.contains(",") && !line.contains("{")
+    }
+    let iniKeyValueCount = sampleLines.filter { line in
+      guard let eq = line.firstIndex(of: "=") else { return false }
+      let key = line[..<eq].trimmingCharacters(in: .whitespaces)
+      return !key.isEmpty && !key.contains("://") && !key.contains("{")
+        && !key.contains("(") && !key.hasPrefix("-")
+    }.count
+    let proxyRuleLineCount = sampleLines.filter { line in
+      let upper = line.uppercased()
+      return upper.hasPrefix("DOMAIN,") || upper.hasPrefix("DOMAIN-SUFFIX,")
+        || upper.hasPrefix("DOMAIN-KEYWORD,") || upper.hasPrefix("IP-CIDR,")
+        || upper.hasPrefix("IP-CIDR6,") || upper.hasPrefix("GEOIP,")
+        || upper.hasPrefix("FINAL,") || upper.hasPrefix("RULE-SET,")
+        || upper.hasPrefix("USER-AGENT,") || upper.hasPrefix("PROCESS-NAME,")
+    }.count
+
+    if (hasSectionHeader && (iniKeyValueCount >= 1 || proxyRuleLineCount >= 1))
+      || iniKeyValueCount >= 2
+      || proxyRuleLineCount >= 2
+    {
+      return .ini
+    }
+
+    // 4. YAML 探测
     if lines.first == "---" {
       return .yaml
     }

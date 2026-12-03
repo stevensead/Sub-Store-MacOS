@@ -224,7 +224,7 @@ struct SubscriptionPreviewView: View {
       bottomStatusBar
     }
     .frame(minWidth: 960, idealWidth: 1060, minHeight: 640, idealHeight: 700)
-    .background(SubStorePalette.app)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidApp)
     .overlay(alignment: .bottom) {
       SubStoreToastHost(bottomPadding: 48)
     }

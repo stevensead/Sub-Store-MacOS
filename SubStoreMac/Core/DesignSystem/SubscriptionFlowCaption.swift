@@ -10,10 +10,11 @@ struct SubscriptionFlowCaption: View {
   var body: some View {
     let state = key.flatMap { flowStates[$0] }
     Text(verbatim: caption(for: state))
-      .font(SubStoreTypography.facts)
+      .font(SubStoreTypography.cardMeta)
       .monospacedDigit()
-      .foregroundStyle(SubStorePalette.ink3)
+      .foregroundStyle(SubStorePalette.ink2)
       .lineLimit(1)
+      .truncationMode(.tail)
   }
 
   private func caption(for state: FlowState?) -> String {

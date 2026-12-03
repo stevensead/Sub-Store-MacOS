@@ -78,7 +78,7 @@ struct ShareEditorView: View {
       }
     }
     .frame(minWidth: 660, idealWidth: 740, minHeight: 580, idealHeight: 680)
-    .background(SubStorePalette.desk)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .interactiveDismissDisabled(isDirty || store.writeState == .submitting)
     .task { loadDraft() }
     .sheet(isPresented: $showsTagPicker) {
@@ -320,11 +320,12 @@ struct ShareEditorView: View {
 
   private var expirationSection: some View {
     Section {
-      Picker("失效方式", selection: $draft.expirationMode) {
-        ForEach(ShareExpirationMode.editorCases, id: \.self) { mode in
-          Text(verbatim: mode.title).tag(mode)
-        }
-      }
+      SubStoreMenuSelectRow(
+        "失效方式",
+        selection: $draft.expirationMode,
+        options: ShareExpirationMode.editorCases,
+        optionLabel: \.title
+      )
       .accessibilityIdentifier("分享 失效方式")
 
       switch draft.expirationMode {
@@ -342,13 +343,12 @@ struct ShareEditorView: View {
               .frame(width: 110)
               .accessibilityIdentifier("分享有效时长")
 
-            Picker("", selection: $draft.expiresUnit) {
-              ForEach(ShareExpirationUnit.allCases) { unit in
-                Text(verbatim: unit.title).tag(unit)
-              }
-            }
-            .labelsHidden()
-            .frame(width: 80)
+            SubStoreMenuSelect(
+              selection: $draft.expiresUnit,
+              options: ShareExpirationUnit.allCases,
+              minWidth: 80,
+              label: \.title
+            )
           }
         }
       case .dateTime:

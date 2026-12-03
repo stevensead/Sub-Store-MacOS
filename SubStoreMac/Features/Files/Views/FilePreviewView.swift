@@ -102,7 +102,7 @@ struct FilePreviewView: View {
       }
     }
     .frame(minWidth: 880, idealWidth: 960, minHeight: 640, idealHeight: 700)
-    .background(SubStorePalette.desk)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .tint(SubStorePalette.control)
     .overlay(alignment: .bottom) {
       SubStoreToastHost(bottomPadding: 18)

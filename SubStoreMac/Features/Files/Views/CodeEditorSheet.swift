@@ -16,6 +16,8 @@ struct CodeEditorSheet: View {
   @State private var resolvedLanguage: SubStoreCodeLanguage
   @State private var baselineLanguage: SubStoreCodeLanguage
   @State private var statusBanner: (text: String, tone: SubStoreTone)?
+  @State private var wrapsLines = true
+  @State private var showsFindBar = false
   @State private var isSaving = false
   @State private var showsDiscardConfirmation = false
 
@@ -73,7 +75,7 @@ struct CodeEditorSheet: View {
   }
 
   private static let toolbarLanguages: [SubStoreCodeLanguage] = [
-    .yaml, .json, .javascript, .plainText,
+    .yaml, .json, .ini, .javascript, .plainText,
   ]
 
   var body: some View {
@@ -111,15 +113,18 @@ struct CodeEditorSheet: View {
         text: $draftContent,
         language: $resolvedLanguage,
         embedded: true,
+        showsToolbar: false,
         allowsLanguageSwitching: true,
         allowsFileImport: true,
         allowsFormatting: true,
+        externalWrapsLines: $wrapsLines,
+        externalShowsFindBar: $showsFindBar,
         editorAccessibilityIdentifier: "全屏代码编辑器"
       )
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .frame(minWidth: 920, idealWidth: 980, minHeight: 680, idealHeight: 720)
-    .background(SubStorePalette.desk)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .tint(SubStorePalette.control)
     .interactiveDismissDisabled(hasUnsavedChanges || isSaving)
     .sheet(isPresented: $showsDiscardConfirmation) {
@@ -135,6 +140,14 @@ struct CodeEditorSheet: View {
     }
   }
 
+  private var languageOptions: [SubStoreCodeLanguage] {
+    var items = Self.toolbarLanguages
+    if resolvedLanguage == .typescript && !items.contains(.typescript) {
+      items.append(.typescript)
+    }
+    return items
+  }
+
   private var topToolbar: some View {
     HStack(spacing: 10) {
       SubStoreTile(
@@ -143,82 +156,121 @@ struct CodeEditorSheet: View {
         size: .small
       )
 
-      VStack(alignment: .leading, spacing: 1) {
+      VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 6) {
           Text(verbatim: title)
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
             .lineLimit(1)
+            .truncationMode(.middle)
           if hasUnsavedChanges {
             StatusPill("已修改", tone: .attention)
+              .fixedSize()
           }
         }
         Text(verbatim: metricsText)
           .font(SubStoreTypography.facts)
           .monospacedDigit()
           .foregroundStyle(SubStorePalette.ink3)
+          .lineLimit(1)
+          .truncationMode(.tail)
       }
+      .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
 
-      Spacer(minLength: 10)
+      HStack(spacing: 8) {
+        SubStoreMenuSelect(
+          selection: $resolvedLanguage,
+          options: languageOptions,
+          minWidth: 108,
+          label: \.title
+        )
+        .accessibilityLabel("代码语言")
+        .accessibilityIdentifier("代码编辑器语言分段")
 
-      Picker("语言", selection: $resolvedLanguage) {
-        ForEach(Self.toolbarLanguages) { lang in
-          Text(verbatim: lang.shortTitle).tag(lang)
+        Button {
+          formatContent()
+        } label: {
+          Label("格式化", systemImage: "text.alignleft")
         }
-        if resolvedLanguage == .typescript {
-          Text("TS").tag(SubStoreCodeLanguage.typescript)
+        .buttonStyle(.secondary(.small))
+        .fixedSize()
+        .keyboardShortcut("f", modifiers: [.shift, .option])
+        .help("一键格式化代码 (⇧⌥F)")
+        .accessibilityIdentifier("代码一键格式化")
+
+        Button {
+          showsFindBar.toggle()
+        } label: {
+          Label("查找", systemImage: "magnifyingglass")
+            .foregroundStyle(showsFindBar ? SubStorePalette.control : SubStorePalette.ink2)
         }
-      }
-      .pickerStyle(.segmented)
-      .frame(width: 240)
-      .accessibilityIdentifier("代码编辑器语言分段")
+        .buttonStyle(.quiet(.small))
+        .fixedSize()
+        .keyboardShortcut("f", modifiers: .command)
+        .help("查找与替换 (⌘F)")
+        .accessibilityIdentifier("切换查找替换")
 
-      Button {
-        formatContent()
-      } label: {
-        Label("格式化", systemImage: "text.alignleft")
-      }
-      .buttonStyle(.secondary(.small))
-      .help("使用 SubStoreCodeFormatter 一键格式化代码")
-      .accessibilityIdentifier("代码一键格式化")
-
-      Button {
-        ClipboardService.copy(draftContent)
-        statusBanner = ("已复制代码全文", .ok)
-      } label: {
-        Label("复制", systemImage: "doc.on.doc")
-      }
-      .buttonStyle(.quiet(.small))
-      .accessibilityIdentifier("代码复制全文")
-
-      Divider()
-        .frame(height: 18)
-
-      Button("取消") {
-        requestDismiss()
-      }
-      .buttonStyle(.secondary(.small))
-      .keyboardShortcut(.cancelAction)
-      .disabled(isSaving)
-
-      Button {
-        commitAndDismiss()
-      } label: {
-        if isSaving {
-          ProgressView()
-            .controlSize(.small)
-        } else {
-          Label("保存应用", systemImage: "checkmark")
+        Button {
+          wrapsLines.toggle()
+        } label: {
+          Image(
+            systemName: wrapsLines ? "text.word.spacing" : "arrow.left.and.right.text.vertical"
+          )
+          .foregroundStyle(wrapsLines ? SubStorePalette.control : SubStorePalette.ink2)
+          .frame(width: 16)
         }
+        .buttonStyle(.quiet(.small))
+        .fixedSize()
+        .help(wrapsLines ? "当前已开启自动换行，点击切换为横向滚动" : "当前为横向滚动，点击切换为自动换行")
+        .accessibilityLabel(wrapsLines ? "切换为横向滚动" : "切换为自动换行")
+        .accessibilityIdentifier("切换自动换行")
+
+        Button {
+          ClipboardService.copy(draftContent)
+          statusBanner = ("已复制代码全文", .ok)
+        } label: {
+          Label("复制", systemImage: "doc.on.doc")
+        }
+        .buttonStyle(.quiet(.small))
+        .fixedSize()
+        .help("复制全文到剪贴板")
+        .accessibilityIdentifier("代码复制全文")
+
+        Divider()
+          .frame(height: 18)
+
+        Button("取消") {
+          requestDismiss()
+        }
+        .buttonStyle(.secondary(.small))
+        .fixedSize()
+        .keyboardShortcut(.cancelAction)
+        .disabled(isSaving)
+
+        Button {
+          commitAndDismiss()
+        } label: {
+          if isSaving {
+            ProgressView()
+              .controlSize(.small)
+          } else {
+            Label("保存应用", systemImage: "checkmark")
+          }
+        }
+        .buttonStyle(.primary(.small))
+        .fixedSize()
+        .keyboardShortcut("s", modifiers: .command)
+        .disabled(isSaving)
+        .accessibilityIdentifier("保存代码编辑器")
       }
-      .buttonStyle(.primary(.small))
-      .keyboardShortcut("s", modifiers: .command)
-      .disabled(isSaving)
-      .accessibilityIdentifier("保存代码编辑器")
+      .fixedSize()
+      .layoutPriority(1)
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 10)
     .background(SubStorePalette.card)
+    .fixedSize(horizontal: false, vertical: true)
+    .zIndex(2)
   }
 
   private func formatContent() {

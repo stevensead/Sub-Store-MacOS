@@ -12,6 +12,7 @@ struct ShareListView: View {
   @Environment(ResourceSyncBus.self) private var syncBus
   @Environment(AppTabStores.self) private var tabStores
   @Environment(\.openURL) private var openURL
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private var store: SharesStore { tabStores.shares }
   private var isSectionActive: Bool { coordinator.isActive(section: .shares) }
@@ -19,6 +20,15 @@ struct ShareListView: View {
   @State private var activeSheet: ActiveSheet?
   @State private var pendingEditRoute: SharesRoute?
   @State private var deletion: ShareDeletion?
+  @State private var isReordering = false
+
+  private var canAllowReorder: Bool {
+    !store.isFiltering && !store.isSelectionMode
+  }
+
+  private var isDragReorderActive: Bool {
+    isReordering && canAllowReorder
+  }
 
   private var expiredTotalCount: Int {
     store.shares.filter(\.isExpired).count
@@ -34,52 +44,59 @@ struct ShareListView: View {
   var body: some View {
     @Bindable var bindableStore = store
 
-    Group {
-      switch store.loadState {
-      case .idle, .loading:
-        VStack(spacing: 10) {
-          ProgressView()
-          Text("正在加载公开分享…")
-            .font(SubStoreTypography.facts)
-            .foregroundStyle(SubStorePalette.ink2)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(SubStorePalette.app)
-
-      case .failed(let message):
-        ScrollView {
-          VStack(spacing: 16) {
-            EmptyStateCard(
-              systemImage: "exclamationmark.triangle",
-              title: "分享加载失败",
-              message: "\(message)",
-              tone: .bad,
-              actionTitle: "重试",
-              actionSystemImage: "arrow.clockwise"
-            ) {
-              Task { await store.load(force: true) }
-            }
-            .frame(maxWidth: 460)
-          }
-          .padding(32)
-          .frame(maxWidth: .infinity)
-        }
-        .background(SubStorePalette.app)
-
-      default:
-        workspaceContent
+    VStack(spacing: 0) {
+      MacPageHeaderBar(
+        "分享",
+        subtitle: subtitleText,
+        searchText: $bindableStore.searchText,
+        searchPrompt: "搜索分享名称、备注或 Token"
+      ) {
+        headerActions
       }
+
+      ZStack {
+        switch store.loadState {
+        case .idle, .loading:
+          MacCardGridSkeleton(
+            cardHeight: SubStoreResourceCardHeight.share,
+            cardCount: 6,
+            showsFilterBar: true,
+            showsMetricBand: false,
+            accessibilityLabelText: "正在加载公开分享"
+          )
+          .transition(.opacity)
+
+        case .failed(let message):
+          ScrollView {
+            VStack(spacing: 16) {
+              EmptyStateCard(
+                systemImage: "exclamationmark.triangle",
+                title: "分享加载失败",
+                message: "\(message)",
+                tone: .bad,
+                actionTitle: "重试",
+                actionSystemImage: "arrow.clockwise"
+              ) {
+                Task { await store.load(force: true) }
+              }
+              .frame(maxWidth: 460)
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity)
+          }
+          .background(SubStorePalette.app)
+          .transition(.opacity)
+
+        default:
+          workspaceContent
+            .transition(.opacity)
+        }
+      }
+      .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+      .subStoreContentReveal(value: store.loadState.skeletonVisualStage)
     }
-    .navigationTitle("分享")
-    .navigationSubtitle(subtitleText)
-    .searchable(
-      text: $bindableStore.searchText,
-      placement: .toolbar,
-      prompt: "搜索分享名称、备注或 Token"
-    )
-    .toolbar {
-      toolbarItems
-    }
+    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+    .background(SubStorePalette.app)
     .safeAreaInset(edge: .bottom, spacing: 0) {
       selectionTray
     }
@@ -189,250 +206,504 @@ struct ShareListView: View {
     .onChange(of: coordinator.command) { _, command in
       handleCommand(command)
     }
-  }
-
-  // MARK: - 工具栏
-
-  @ToolbarContentBuilder
-  private var toolbarItems: some ToolbarContent {
-    ToolbarItemGroup(placement: .primaryAction) {
-      if store.isSelectionMode {
-        Button("完成多选") {
-          withAnimation(.snappy) {
-            store.exitSelectionMode()
-          }
-        }
-        .accessibilityIdentifier("完成分享多选")
-      } else {
-        if !store.shares.isEmpty {
-          Button {
-            withAnimation(.snappy) {
-              store.isSelectionMode = true
-            }
-          } label: {
-            Label("批量管理", systemImage: "checkmark.circle")
-          }
-          .help("进入多选批量清理模式")
-        }
-
-        Button {
-          activeSheet = .logs
-        } label: {
-          Label("查看日志", systemImage: "doc.text.magnifyingglass")
-        }
-        .help("打开后端实时日志")
-
-        Button {
-          Task { await store.load(force: true) }
-        } label: {
-          Label("刷新", systemImage: "arrow.clockwise")
-        }
-        .help("刷新分享列表（⌘R）")
-
-        Button {
-          activeSheet = .editor(.create)
-        } label: {
-          Label("新建分享", systemImage: "plus")
-        }
-        .help("新建公开分享（⌘N）")
-        .accessibilityIdentifier("新建分享")
+    .onChange(of: canAllowReorder) { _, allowed in
+      if !allowed && isReordering {
+        isReordering = false
       }
     }
   }
 
-  // MARK: - 主列表
+  // MARK: - 顶栏操作区
+
+  @ViewBuilder
+  private var headerActions: some View {
+    if store.isSelectionMode {
+      MacHeaderActionButton(
+        title: "完成",
+        systemImage: "checklist",
+        isActive: true,
+        help: "退出多选批量清理模式",
+        accessibilityIdentifierValue: "完成分享多选"
+      ) {
+        withAnimation(.snappy) {
+          store.exitSelectionMode()
+        }
+      }
+    } else {
+      if !store.shares.isEmpty {
+        MacHeaderActionButton(
+          title: "多选",
+          systemImage: "checklist",
+          help: "进入多选批量清理模式",
+          accessibilityIdentifierValue: "进入分享多选"
+        ) {
+          withAnimation(.snappy) {
+            store.isSelectionMode = true
+          }
+        }
+      }
+
+      MacHeaderActionButton(
+        title: "刷新",
+        systemImage: "arrow.clockwise",
+        isLoading: store.loadState == .refreshing,
+        help: "刷新分享列表（⌘R）",
+        accessibilityIdentifierValue: "刷新分享列表"
+      ) {
+        Task { await store.load(force: true) }
+      }
+
+      MacHeaderActionButton(
+        title: "新建分享",
+        systemImage: "plus",
+        style: .primary,
+        help: "新建公开分享（⌘N）",
+        accessibilityIdentifierValue: "新建分享"
+      ) {
+        activeSheet = .editor(.create)
+      }
+    }
+  }
+
+  // MARK: - 主卡片网格
 
   private var workspaceContent: some View {
-    List {
+    let filtered = store.filteredShares
+
+    return VStack(spacing: 0) {
       if !store.tags.isEmpty {
         filterChipsRow
-          .padding(.top, 10)
-          .padding(.bottom, 4)
-          .plainRow()
+          .padding(.top, 12)
+          .padding(.bottom, 10)
+          .background(SubStorePalette.app)
+
+        Rectangle()
+          .fill(SubStorePalette.line)
+          .frame(height: SubStoreMetrics.Size.hairline)
       }
 
       if store.shares.isEmpty {
-        EmptyStateCard(
-          systemImage: "square.and.arrow.up",
-          title: "还没有公开分享",
-          message: "为单条订阅、组合订阅或文件生成带过期时间、精确日期或访问次数限制的独立分享链接。",
-          tone: .blue,
-          actionTitle: "新建分享",
-          actionSystemImage: "plus"
-        ) {
-          activeSheet = .editor(.create)
+        ScrollView {
+          EmptyStateCard(
+            systemImage: "square.and.arrow.up",
+            title: "还没有公开分享",
+            message: "为单条订阅、组合订阅或文件生成带过期时间、精确日期或访问次数限制的独立分享链接。",
+            tone: .blue,
+            actionTitle: "新建分享",
+            actionSystemImage: "plus"
+          ) {
+            activeSheet = .editor(.create)
+          }
+          .frame(maxWidth: 520)
+          .frame(maxWidth: .infinity)
+          .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
+          .padding(.top, 36)
         }
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
-        .padding(.top, 24)
-        .plainRow()
-      } else if store.filteredShares.isEmpty {
-        EmptyStateCard(
-          systemImage: "magnifyingglass",
-          title: "没有匹配的分享",
-          message: "尝试更改搜索词或清除当前标签筛选条件。",
-          tone: .neutral,
-          actionTitle: "清除筛选",
-          actionSystemImage: "xmark.circle"
-        ) {
-          store.clearFilters()
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .background(SubStorePalette.desk)
+      } else if filtered.isEmpty {
+        ScrollView {
+          EmptyStateCard(
+            systemImage: "magnifyingglass",
+            title: "没有匹配的分享",
+            message: "尝试更改搜索词或清除当前标签筛选条件。",
+            tone: .neutral,
+            actionTitle: "清除筛选",
+            actionSystemImage: "xmark.circle"
+          ) {
+            store.clearFilters()
+          }
+          .frame(maxWidth: 520)
+          .frame(maxWidth: .infinity)
+          .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
+          .padding(.top, 36)
         }
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
-        .padding(.top, 24)
-        .plainRow()
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .background(SubStorePalette.desk)
       } else {
-        let visibleKnownTypes = ShareResourceType.knownCases.filter { type in
-          store.filteredShares.contains { $0.type == type }
-        }
-        ForEach(Array(visibleKnownTypes.enumerated()), id: \.element) { index, type in
-          let shares = store.filteredShares.filter { $0.type == type }
-          Section {
-            ForEach(shares) { share in
-              shareCell(share)
-                .plainRow()
-            }
-            .onMove { offsets, destination in
-              Task { await store.move(type: type, from: offsets, to: destination) }
-            }
-          } header: {
-            SubStoreSectionTitle(
-              verbatim: type.title,
-              count: shares.count,
-              topPadding: index == 0
-                ? SubStoreMetrics.Spacing.sectionTopFirst
-                : SubStoreMetrics.Spacing.sectionTopSubsequent
-            )
-          }
-        }
-
-        let unknown = store.filteredShares.filter {
-          if case .unknown = $0.type { return true }
-          return false
-        }
-        if !unknown.isEmpty {
-          Section {
-            ForEach(unknown) { share in
-              shareCell(share)
-                .plainRow()
-            }
-          } header: {
-            SubStoreSectionTitle(
-              "未知类型",
-              count: unknown.count,
-              topPadding: visibleKnownTypes.isEmpty
-                ? SubStoreMetrics.Spacing.sectionTopFirst
-                : SubStoreMetrics.Spacing.sectionTopSubsequent
-            )
-          }
-        }
+        MacNativeResourceGridView(
+          sections: makeNativeShareSections(filtered: filtered),
+          topContentInset: 8,
+          bottomContentInset: 64,
+          callbacks: makeNativeShareCallbacks(filtered: filtered)
+        )
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .background(SubStorePalette.desk)
       }
     }
-    .plainList(bottomMargin: 64)
+    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+    .background(SubStorePalette.desk)
   }
 
   private var filterChipsRow: some View {
-    ScrollView(.horizontal) {
-      HStack(spacing: 8) {
-        SubStoreFilterChip("全部", selected: store.listFilter == .all) {
-          store.listFilter = .all
-        }
-        ForEach(store.tags, id: \.self) { tag in
-          SubStoreFilterChip(verbatim: tag, selected: store.listFilter == .tag(tag)) {
-            store.listFilter = .tag(tag)
+    ScrollViewReader { scrollProxy in
+      ScrollView(.horizontal) {
+        HStack(spacing: 8) {
+          SubStoreFilterChip("全部", selected: store.listFilter == .all) {
+            selectFilter(.all, scrollProxy: scrollProxy)
+          }
+          .id(SharesStore.ListFilter.all)
+
+          ForEach(store.tags, id: \.self) { tag in
+            let filter = SharesStore.ListFilter.tag(tag)
+            SubStoreFilterChip(verbatim: tag, selected: store.listFilter == filter) {
+              selectFilter(filter, scrollProxy: scrollProxy)
+            }
+            .id(filter)
+          }
+          if store.hasUntaggedShares {
+            SubStoreFilterChip("未分组", selected: store.listFilter == .untagged) {
+              selectFilter(.untagged, scrollProxy: scrollProxy)
+            }
+            .id(SharesStore.ListFilter.untagged)
           }
         }
-        if store.hasUntaggedShares {
-          SubStoreFilterChip("未分组", selected: store.listFilter == .untagged) {
-            store.listFilter = .untagged
-          }
-        }
+        .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
+        .padding(.vertical, 2)
       }
-      .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
-      .padding(.vertical, 2)
+      .scrollIndicators(.hidden)
     }
-    .scrollIndicators(.hidden)
   }
 
-  private func shareCell(_ share: ShareRecord) -> some View {
-    let url = store.publicURL(for: share)
-    return ShareRowView(
-      share: share,
-      isSelectionMode: store.isSelectionMode,
-      isSelected: store.selectedIDs.contains(share.id),
-      showsCustomIcon: preferences.showResourceIcons,
-      defaultIconColor: preferences.defaultResourceIconColor,
-      defaultIconFit: preferences.defaultResourceIconFit,
-      hasPublicURL: url != nil,
-      onOpen: {
+  private func selectFilter(_ filter: SharesStore.ListFilter, scrollProxy: ScrollViewProxy) {
+    store.listFilter = filter
+    withAnimation(reduceMotion ? nil : SubStoreMetrics.Motion.chipEaseOut) {
+      scrollProxy.scrollTo(filter, anchor: .center)
+    }
+  }
+
+  // MARK: - 原生 NSCollectionView 数据与交互映射
+
+  private func makeNativeShareSections(filtered: [ShareRecord]) -> [MacNativeGridSectionModel] {
+    var sections: [MacNativeGridSectionModel] = []
+    let visibleKnownTypes = ShareResourceType.knownCases.filter { type in
+      filtered.contains { $0.type == type }
+    }
+    let firstKnownType = visibleKnownTypes.first
+
+    for type in visibleKnownTypes {
+      let shares = filtered.filter { $0.type == type }
+      let showsReorder = type == firstKnownType && canAllowReorder && store.shares.count > 1
+      sections.append(
+        MacNativeGridSectionModel(
+          id: "share-group:\(type.rawValue)",
+          title: type.title,
+          count: shares.count,
+          topPadding: type == firstKnownType
+            ? SubStoreMetrics.Spacing.sectionTopFirst
+            : SubStoreMetrics.Spacing.sectionTopSubsequent,
+          trailingActionTitle: showsReorder ? (isReordering ? "完成排序" : "排序") : nil,
+          trailingActionSystemImage: showsReorder
+            ? (isReordering ? "checkmark" : "arrow.up.arrow.down") : nil,
+          trailingActionIsActive: showsReorder && isReordering,
+          trailingActionAccessibilityIdentifier: showsReorder ? "列表排序模式开关" : nil,
+          canReorderItems: isDragReorderActive,
+          items: shares.map { makeShareCardModel($0, groupType: type) }
+        )
+      )
+    }
+
+    let unknown = filtered.filter {
+      if case .unknown = $0.type { return true }
+      return false
+    }
+    if !unknown.isEmpty {
+      sections.append(
+        MacNativeGridSectionModel(
+          id: "share-group:unknown",
+          title: "未知类型",
+          count: unknown.count,
+          topPadding: visibleKnownTypes.isEmpty
+            ? SubStoreMetrics.Spacing.sectionTopFirst
+            : SubStoreMetrics.Spacing.sectionTopSubsequent,
+          canReorderItems: false,
+          items: unknown.map { makeShareCardModel($0, groupType: nil) }
+        )
+      )
+    }
+    return sections
+  }
+
+  private func makeShareCardModel(
+    _ share: ShareRecord,
+    groupType: ShareResourceType?
+  ) -> MacNativeCardModel {
+    let hasPublicURL = store.publicURL(for: share) != nil
+    let isSelected = store.isSelectionMode && store.selectedIDs.contains(share.id)
+    let statusTone: SubStoreTone =
+      switch share.expirationStatus {
+      case .valid: .ok
+      case .expiringSoon: .warn
+      case .expired: .bad
+      }
+
+    let subtitle: String
+    if let remark = share.remark?.trimmingCharacters(in: .whitespacesAndNewlines), !remark.isEmpty {
+      subtitle = remark
+    } else {
+      subtitle = "\(share.type.title) · \(share.name)"
+    }
+
+    let rawTags = share.tag ?? []
+    var tags = rawTags.prefix(3).map { MacNativeCardTagModel(text: $0) }
+    if rawTags.count > 3 {
+      tags.append(MacNativeCardTagModel(text: "+\(rawTags.count - 3)"))
+    }
+
+    let progress = shareExpirationProgress(share)
+    let ratioLabel: String? =
+      progress.map { value in
+        share.isExpired ? "100%" : "\(Int((value * 100).rounded()))%"
+      }
+    let metricTone: MacNativeMetricTextTone =
+      switch share.expirationStatus {
+      case .valid: .normal
+      case .expiringSoon: .warn
+      case .expired: .bad
+      }
+    let barColor: MacNativeProgressColorKind =
+      switch share.expirationStatus {
+      case .valid: .validGreen
+      case .expiringSoon: .limitWarn
+      case .expired: .limitBad
+      }
+
+    var buttons: [MacNativeCardFooterButtonModel] = [
+      MacNativeCardFooterButtonModel(
+        id: "edit",
+        title: "编辑",
+        systemImage: "pencil",
+        isPrimary: true,
+        isEnabled: share.token != nil,
+        helpText: share.token != nil ? "编辑分享策略" : "当前分享缺少 Token，暂不支持编辑",
+        accessibilityIdentifier: "编辑分享-\(share.name)"
+      ),
+      MacNativeCardFooterButtonModel(
+        id: "export",
+        title: "导出",
+        systemImage: "square.and.arrow.up",
+        helpText: "导出客户端分享链接",
+        accessibilityIdentifier: "导出分享-\(share.name)"
+      ),
+    ]
+    if hasPublicURL {
+      buttons.append(
+        MacNativeCardFooterButtonModel(
+          id: "qr",
+          title: "二维码",
+          systemImage: "qrcode",
+          helpText: "查看二维码与保存 PNG",
+          accessibilityIdentifier: "分享二维码-\(share.name)"
+        )
+      )
+    }
+    if hasPublicURL {
+      buttons.append(
+        MacNativeCardFooterButtonModel(
+          id: "copy",
+          title: "复制",
+          systemImage: "doc.on.doc",
+          helpText: "复制公开分享链接",
+          accessibilityIdentifier: "复制分享链接-\(share.name)",
+          alignsTrailing: true
+        )
+      )
+    }
+
+    let reordering = isDragReorderActive && groupType != nil
+    let dragPayload = groupType.map { "share:\($0.rawValue):\(share.id)" }
+
+    return MacNativeCardModel(
+      id: share.id,
+      accessibilityIdentifier: "分享-\(share.name)",
+      title: share.displayTitle,
+      subtitle: subtitle,
+      tags: tags,
+      iconURL: preferences.showResourceIcons ? share.icon : nil,
+      isIconColor: share.isIconColor ?? preferences.defaultResourceIconColor,
+      iconFit: share.iconFit ?? preferences.defaultResourceIconFit,
+      fallbackSystemImage: share.type.systemImage,
+      trailingBadgeText: share.expirationStatus.title,
+      trailingBadgeStyle: .pill(statusTone),
+      selectionIndicator: store.isSelectionMode ? isSelected : nil,
+      selectionFooterHint: store.isSelectionMode
+        ? (isSelected ? "已加入批量清理队列" : "点击卡片选择此分享") : nil,
+      metricBand: MacNativeCardMetricBand(
+        primaryText: share.expirationSummary,
+        primaryTone: metricTone,
+        trailingText: ratioLabel,
+        progress: progress,
+        progressColorKind: barColor,
+        isLoading: false
+      ),
+      footerButtons: buttons,
+      isSelected: isSelected,
+      isReordering: reordering,
+      fixedHeight: SubStoreResourceCardHeight.share,
+      dragPayload: dragPayload
+    )
+  }
+
+  private func shareExpirationProgress(_ share: ShareRecord) -> Double? {
+    switch share.effectiveExpirationMode {
+    case .forever, .unknown:
+      return nil
+    case .count:
+      guard let total = share.count, total > 0 else {
+        return share.isExpired ? 1 : 0
+      }
+      let used = max(0, share.usedCount ?? 0)
+      return min(max(Double(used) / Double(total), 0), 1)
+    case .duration, .dateTime:
+      if share.isExpired {
+        return 1
+      }
+      guard let expires = share.expirationDate else { return nil }
+      if let created = share.createdDate, expires > created {
+        let total = expires.timeIntervalSince(created)
+        let elapsed = Date.now.timeIntervalSince(created)
+        return min(max(elapsed / total, 0.04), 1)
+      }
+      let remaining = max(0, expires.timeIntervalSinceNow)
+      let referenceWindow: TimeInterval = 30 * 86_400
+      return min(max(1 - remaining / referenceWindow, 0.08), 0.98)
+    }
+  }
+
+  private func makeNativeShareCallbacks(filtered: [ShareRecord]) -> MacNativeResourceGridCallbacks {
+    let map = Dictionary(uniqueKeysWithValues: filtered.map { ($0.id, $0) })
+    return MacNativeResourceGridCallbacks(
+      onPrimaryTap: { itemID in
+        guard let share = map[itemID] else { return }
         if store.isSelectionMode {
           store.toggleSelection(share)
         } else {
           activeSheet = .export(share)
         }
       },
-      onCopyLink: {
-        if let url {
-          copyLink(url, title: share.displayTitle)
+      onFooterButtonTap: { itemID, buttonID in
+        guard let share = map[itemID] else { return }
+        switch buttonID {
+        case "export": activeSheet = .export(share)
+        case "qr":
+          if let url = store.publicURL(for: share) {
+            activeSheet = .qr(ShareQRPresentation(title: share.displayTitle, url: url))
+          }
+        case "edit":
+          if let token = share.token {
+            activeSheet = .editor(.edit(type: share.type, name: share.name, token: token))
+          }
+        case "copy":
+          if let url = store.publicURL(for: share) {
+            copyLink(url, title: share.displayTitle)
+          }
+        default: break
         }
       },
-      onShowQR: {
-        if let url {
-          activeSheet = .qr(ShareQRPresentation(title: share.displayTitle, url: url))
-        }
+      onSectionTrailingAction: { _ in
+        isReordering.toggle()
       },
-      onEdit: {
-        if let token = share.token {
-          activeSheet = .editor(.edit(type: share.type, name: share.name, token: token))
+      onContextMenu: { itemID in
+        guard let share = map[itemID] else { return nil }
+        let groupType = ShareResourceType.knownCases.contains(share.type) ? share.type : nil
+        return makeNativeShareMenu(share, groupType: groupType)
+      },
+      onMoveItem: { sectionID, fromIndex, toIndex in
+        let prefix = "share-group:"
+        guard sectionID.hasPrefix(prefix) else { return }
+        let rawType = String(sectionID.dropFirst(prefix.count))
+        guard let groupType = ShareResourceType.knownCases.first(where: { $0.rawValue == rawType })
+        else { return }
+        Task {
+          await store.move(type: groupType, from: IndexSet(integer: fromIndex), to: toIndex)
         }
       }
     )
-    .contextMenu {
-      shareContextMenu(share)
-    }
   }
 
-  @ViewBuilder
-  private func shareContextMenu(_ share: ShareRecord) -> some View {
-    Button("导出客户端链接…", systemImage: "square.and.arrow.up.on.square") {
-      activeSheet = .export(share)
-    }
+  private func makeNativeShareMenu(
+    _ share: ShareRecord,
+    groupType: ShareResourceType?
+  ) -> NSMenu {
+    let menu = NSMenu()
+    let groupShares = groupType.map { type in store.shares.filter { $0.type == type } } ?? []
+    let index = groupShares.firstIndex(where: { $0.id == share.id })
+    let total = groupShares.count
 
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "导出客户端链接…", systemImage: "square.and.arrow.up.on.square") {
+        activeSheet = .export(share)
+      }
+    )
     if let url = store.publicURL(for: share) {
-      Button("显示二维码与保存 PNG…", systemImage: "qrcode") {
-        activeSheet = .qr(ShareQRPresentation(title: share.displayTitle, url: url))
-      }
-      Button("复制分享链接", systemImage: "doc.on.doc") {
-        copyLink(url, title: share.displayTitle)
-      }
-      Button("在浏览器打开", systemImage: "safari") {
-        openURL(url)
-      }
+      menu.addItem(
+        MacNativeClosureMenuItem(title: "显示二维码与保存 PNG…", systemImage: "qrcode") {
+          activeSheet = .qr(ShareQRPresentation(title: share.displayTitle, url: url))
+        }
+      )
+      menu.addItem(
+        MacNativeClosureMenuItem(title: "复制分享链接", systemImage: "doc.on.doc") {
+          copyLink(url, title: share.displayTitle)
+        }
+      )
+      menu.addItem(
+        MacNativeClosureMenuItem(title: "在浏览器打开", systemImage: "safari") {
+          openURL(url)
+        }
+      )
     }
-
     if let token = share.token {
-      Button("编辑分享…", systemImage: "pencil") {
-        activeSheet = .editor(.edit(type: share.type, name: share.name, token: token))
-      }
+      menu.addItem(
+        MacNativeClosureMenuItem(title: "编辑分享…", systemImage: "pencil") {
+          activeSheet = .editor(.edit(type: share.type, name: share.name, token: token))
+        }
+      )
     }
-
     if ShareResourceType.knownCases.contains(share.type) {
-      Button("定位并打开原资源", systemImage: "arrow.up.forward.app") {
-        locateOriginalResource(share)
+      menu.addItem(
+        MacNativeClosureMenuItem(title: "定位并打开原资源", systemImage: "arrow.up.forward.app") {
+          locateOriginalResource(share)
+        }
+      )
+    }
+    if let groupType, canAllowReorder, let index, total > 1 {
+      menu.addItem(.separator())
+      if index > 0 {
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "置顶", systemImage: "arrow.up.to.line") {
+            Task { await store.move(type: groupType, from: IndexSet(integer: index), to: 0) }
+          }
+        )
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "上移一位", systemImage: "arrow.up") {
+            Task {
+              await store.move(type: groupType, from: IndexSet(integer: index), to: index - 1)
+            }
+          }
+        )
+      }
+      if index < total - 1 {
+        menu.addItem(
+          MacNativeClosureMenuItem(title: "下移一位", systemImage: "arrow.down") {
+            Task {
+              await store.move(type: groupType, from: IndexSet(integer: index), to: index + 2)
+            }
+          }
+        )
       }
     }
-
-    Divider()
-
-    Button("移到归档", systemImage: "archivebox") {
-      archiveWithUndo(share)
-    }
-
-    Button("删除…", systemImage: "trash", role: .destructive) {
-      deletion = .single(share)
-    }
+    menu.addItem(.separator())
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "移到归档", systemImage: "archivebox") {
+        archiveWithUndo(share)
+      }
+    )
+    menu.addItem(
+      MacNativeClosureMenuItem(title: "删除…", systemImage: "trash", isDestructive: true) {
+        deletion = .single(share)
+      }
+    )
+    return menu
   }
 
   // MARK: - 多选底部操作栏
@@ -556,7 +827,7 @@ struct ShareListView: View {
       activeSheet = .editor(.create)
     case .refresh:
       Task { await store.load(force: true) }
-    case .manageBackends:
+    case .manageBackends, .toggleSidebar:
       return
     }
     coordinator.consumeCommand(command.id)

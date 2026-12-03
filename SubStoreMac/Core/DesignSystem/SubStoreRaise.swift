@@ -26,23 +26,45 @@ private struct SubStoreRaisedShape<S: InsettableShape>: View {
   let shape: S
   let fill: Color
 
-  var body: some View {
-    let base =
-      shape
-      .fill(fill)
-      .shadow(color: SubStorePalette.raiseContactShadow, radius: 1, y: 1)
+  @Environment(AppPreferences.self) private var preferences: AppPreferences?
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    Group {
-      if raise == .popover {
-        base
-          .shadow(color: SubStorePalette.raisePopoverDeepShadow, radius: 12, y: 10)
-          .shadow(color: SubStorePalette.raisePopoverMidShadow, radius: 3, y: 2)
-      } else {
-        base
+  private var isPureLiquidGlass: Bool {
+    guard !reduceTransparency else { return false }
+    let snap = SubStoreThemeRuntime.snapshot
+    let themed = preferences?.backdropMode.isThemed ?? snap.backdrop.isThemed
+    let material = preferences?.cardMaterial ?? snap.material
+    return themed && material == .liquidGlass
+  }
+
+  var body: some View {
+    if isPureLiquidGlass {
+      Color.clear
+        .subStoreThemedSurface(
+          in: shape,
+          solidFill: fill,
+          isMainSheet: false,
+          allowsNativeGlass: true,
+          interactive: raise == .control
+        )
+    } else {
+      let base =
+        shape
+        .fill(fill)
+        .shadow(color: SubStorePalette.raiseContactShadow, radius: 1, y: 1)
+
+      Group {
+        if raise == .popover {
+          base
+            .shadow(color: SubStorePalette.raisePopoverDeepShadow, radius: 12, y: 10)
+            .shadow(color: SubStorePalette.raisePopoverMidShadow, radius: 3, y: 2)
+        } else {
+          base
+        }
       }
-    }
-    .overlay {
-      shape.strokeBorder(ringColor, lineWidth: SubStoreMetrics.Size.hairline)
+      .overlay {
+        shape.strokeBorder(ringColor, lineWidth: SubStoreMetrics.Size.hairline)
+      }
     }
   }
 

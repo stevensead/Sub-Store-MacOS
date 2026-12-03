@@ -157,11 +157,12 @@ struct ResolveDomainOperatorForm: View {
       .padding(.vertical, 2)
       .accessibilityIdentifier("域名解析类型分段")
 
-      Picker("过滤结果", selection: $draft.filter) {
-        ForEach(ResolveDomainOperatorDraft.FilterMode.allCases) { mode in
-          Text(verbatim: mode.title).tag(mode)
-        }
-      }
+      SubStoreMenuSelectRow(
+        "过滤结果",
+        selection: $draft.filter,
+        options: ResolveDomainOperatorDraft.FilterMode.allCases,
+        optionLabel: \.title
+      )
       .accessibilityIdentifier("域名解析过滤策略")
 
       Toggle(

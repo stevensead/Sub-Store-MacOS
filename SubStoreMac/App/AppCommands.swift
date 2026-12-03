@@ -4,6 +4,13 @@ struct AppCommands: Commands {
   let coordinator: NavigationCoordinator
 
   var body: some Commands {
+    CommandGroup(replacing: .appSettings) {
+      Button("设置…") {
+        coordinator.openSettings()
+      }
+      .keyboardShortcut(",", modifiers: .command)
+    }
+
     CommandMenu("导航") {
       Button("订阅") { coordinator.select(.subscriptions) }
         .keyboardShortcut("1", modifiers: .command)
@@ -23,6 +30,8 @@ struct AppCommands: Commands {
       Button("图标库") { coordinator.select(.iconLibrary) }
         .keyboardShortcut("8", modifiers: .command)
       Divider()
+      Button("显示或隐藏侧边栏") { coordinator.send(.toggleSidebar) }
+        .keyboardShortcut("s", modifiers: [.command, .option])
       Button("管理后端…") { coordinator.send(.manageBackends) }
         .keyboardShortcut("b", modifiers: [.command, .shift])
     }

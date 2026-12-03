@@ -211,6 +211,7 @@ struct ShareQRCodeSheet: View {
       }
     }
     .frame(minWidth: 460, idealWidth: 500, minHeight: 500, idealHeight: 540)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .overlay(alignment: .bottom) {
       SubStoreToastHost(bottomPadding: 58)
     }

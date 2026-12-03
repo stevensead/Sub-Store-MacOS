@@ -15,6 +15,7 @@ struct FileEditorView: View {
 
   @Environment(AppState.self) private var appState
   @Environment(AppNotificationCenter.self) private var notifications
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   let route: FilesRoute
   let store: FilesStore
@@ -109,15 +110,14 @@ struct FileEditorView: View {
       Divider()
         .overlay(SubStorePalette.line)
 
-      Group {
+      ZStack {
         if isLoading {
-          VStack(spacing: 10) {
-            Spacer()
-            ProgressView("正在加载完整文件配置…")
-              .foregroundStyle(SubStorePalette.ink2)
-            Spacer()
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          MacFormEditorSkeleton(
+            showsSegmented: true,
+            showsIconCard: true,
+            accessibilityLabelText: "正在加载完整文件配置"
+          )
+          .transition(.opacity)
         } else if let loadError {
           VStack {
             Spacer()
@@ -135,18 +135,21 @@ struct FileEditorView: View {
             Spacer()
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .transition(.opacity)
         } else {
           editorBody
+            .transition(.opacity)
         }
       }
       .background(SubStorePalette.desk)
+      .subStoreContentReveal(value: isLoading ? 0 : (loadError != nil ? 1 : 2))
 
       if !isLoading && loadError == nil {
         bottomActionBar
       }
     }
-    .frame(minWidth: 820, idealWidth: 880, minHeight: 680, idealHeight: 740)
-    .background(SubStorePalette.desk)
+    .frame(minWidth: 920, idealWidth: 1020, minHeight: 700, idealHeight: 780)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .tint(SubStorePalette.control)
     .interactiveDismissDisabled(hasUnsavedChanges || store.writeState == .submitting)
     .task { await loadDraft() }
@@ -306,10 +309,11 @@ struct FileEditorView: View {
 
   // MARK: - 主表单
 
+  @ViewBuilder
   private var editorBody: some View {
-    Form {
-      switch selectedTab {
-      case .general:
+    switch selectedTab {
+    case .general:
+      Form {
         identityAndAppearanceSection
         fileTypeAndLanguageSection
         if draft.kind == .mihomo {
@@ -321,18 +325,40 @@ struct FileEditorView: View {
           sourceContentSection
         }
         advancedSection
-      case .pipeline:
-        ProcessChainEditor(
-          processes: $draft.processes,
-          previewExcludedProcessIDs: $previewExcludedProcessIDs,
-          allowedTypes: allowedProcessTypes,
-          context: .file(draft.kind)
-        ) { customExcluded in
-          triggerPreview(excluding: customExcluded)
+      }
+      .deskForm(bottomMargin: 28)
+
+    case .pipeline:
+      ScrollViewReader { scrollProxy in
+        ScrollView {
+          VStack(alignment: .leading, spacing: 18) {
+            ProcessChainEditor(
+              processes: $draft.processes,
+              previewExcludedProcessIDs: $previewExcludedProcessIDs,
+              allowedTypes: allowedProcessTypes,
+              context: .file(draft.kind),
+              onDidAddProcess: { addedID in
+                Task { @MainActor in
+                  if reduceMotion {
+                    scrollProxy.scrollTo(addedID, anchor: .top)
+                  } else {
+                    withAnimation(.easeOut(duration: 0.22)) {
+                      scrollProxy.scrollTo(addedID, anchor: .top)
+                    }
+                  }
+                }
+              }
+            ) { customExcluded in
+              triggerPreview(excluding: customExcluded)
+            }
+          }
+          .padding(.horizontal, 20)
+          .padding(.top, 16)
+          .padding(.bottom, 28)
         }
+        .background(SubStorePalette.desk)
       }
     }
-    .deskForm(bottomMargin: 28)
   }
 
   // MARK: - 标识与外观
@@ -438,11 +464,12 @@ struct FileEditorView: View {
       .accessibilityIdentifier("文件类型分段")
       .formBareRow()
 
-      Picker("高亮与编辑语言", selection: $draft.editorLanguage) {
-        ForEach(EditorLanguage.allCases) { language in
-          Text(language.title).tag(language)
-        }
-      }
+      SubStoreMenuSelectRow(
+        "高亮与编辑语言",
+        selection: $draft.editorLanguage,
+        options: EditorLanguage.allCases,
+        optionLabel: \.title
+      )
     } header: {
       Text("文件模式与语法")
     }
@@ -473,11 +500,12 @@ struct FileEditorView: View {
     )
 
     return Section {
-      Picker("Mihomo 来源类型", selection: sourceTypeBinding) {
-        ForEach(FileSourceType.allCases) { source in
-          Text(source.title).tag(source)
-        }
-      }
+      SubStoreMenuSelectRow(
+        "Mihomo 来源类型",
+        selection: sourceTypeBinding,
+        options: FileSourceType.allCases,
+        optionLabel: \.title
+      )
       .accessibilityIdentifier("Mihomo来源类型")
 
       if [.subscription, .collection].contains(draft.sourceType) {
@@ -500,20 +528,23 @@ struct FileEditorView: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("Mihomo来源选择弹窗")
 
-        Picker("或快速下拉选择", selection: $draft.sourceName) {
-          Text("请选择").tag("")
-          ForEach(sourceNames, id: \.self) { name in
-            Text(verbatim: name).tag(name)
-          }
-        }
+        SubStoreMenuSelectRow(
+          "或快速下拉选择",
+          selection: $draft.sourceName,
+          options: [""] + sourceNames,
+          placeholder: "请选择",
+          optionLabel: { $0.isEmpty ? "请选择" : $0 }
+        )
         .accessibilityIdentifier("Mihomo来源名称")
       }
 
       if [.local, .remote].contains(draft.sourceType) {
-        Picker("处理模式", selection: $draft.mode) {
-          Text("作为配置（config）").tag("config")
-          Text("转为节点（proxy）").tag("proxy")
-        }
+        SubStoreMenuSelectRow(
+          "处理模式",
+          selection: $draft.mode,
+          options: ["config", "proxy"],
+          optionLabel: { $0 == "proxy" ? "转为节点（proxy）" : "作为配置（config）" }
+        )
       }
 
       if [.subscription, .collection].contains(draft.sourceType) || draft.mode == "proxy" {
@@ -567,7 +598,7 @@ struct FileEditorView: View {
             .frame(maxWidth: 400)
         }
       } else {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
           HStack {
             Text("本地源码")
               .font(SubStoreTypography.section)
@@ -586,14 +617,15 @@ struct FileEditorView: View {
               content: draft.content,
               filenameHint: draft.name
             ),
-            placeholder: "点击打开宽屏语法高亮代码编辑器（YAML / JSON / JS / Plain）",
+            placeholder: "点击打开宽屏语法高亮代码编辑器（YAML / JSON / Conf / JS / Plain）",
             previewLines: 8
           ) {
             showsCodeEditor = true
           }
+          .fixedSize(horizontal: false, vertical: true)
           .accessibilityIdentifier("文件内容编辑器")
 
-          HStack {
+          HStack(spacing: 8) {
             Button {
               showsCodeEditor = true
             } label: {
@@ -612,8 +644,10 @@ struct FileEditorView: View {
               .buttonStyle(.quiet(.small))
             }
           }
+          .padding(.top, 2)
         }
         .padding(.vertical, 4)
+        .fixedSize(horizontal: false, vertical: true)
       }
     } header: {
       Text(effectiveSource == .remote ? "远程文件内容" : "本地文件内容")
@@ -624,7 +658,17 @@ struct FileEditorView: View {
 
   private var advancedSection: some View {
     Section {
-      DisclosureGroup(isExpanded: $expandsAdvanced) {
+      FormDisclosureRow(
+        title: "高级与安全配置（UA / 代理 / 合并 / 加密）",
+        isExpanded: $expandsAdvanced
+      ) {
+        if hasNonDefaultAdvancedValues(draft) {
+          KindTag("已配置")
+        }
+      }
+      .accessibilityIdentifier("文件高级配置折叠行")
+
+      if expandsAdvanced {
         if showsFileSourceFields {
           LabeledContent("代理 / 节点 / 策略 (proxy)") {
             TextField("可选", text: $draft.proxy)
@@ -633,11 +677,18 @@ struct FileEditorView: View {
               .frame(maxWidth: 400)
           }
 
-          Picker("合并来源 (mergeSources)", selection: $draft.mergeSources) {
-            Text("不合并").tag("")
-            Text("本地优先 (localFirst)").tag("localFirst")
-            Text("远程优先 (remoteFirst)").tag("remoteFirst")
-          }
+          SubStoreMenuSelectRow(
+            "合并来源 (mergeSources)",
+            selection: $draft.mergeSources,
+            options: ["", "localFirst", "remoteFirst"],
+            optionLabel: { value in
+              switch value {
+              case "localFirst": "本地优先 (localFirst)"
+              case "remoteFirst": "远程优先 (remoteFirst)"
+              default: "不合并"
+              }
+            }
+          )
         }
 
         LabeledContent("订阅信息 URL (subInfoUrl)") {
@@ -681,20 +732,18 @@ struct FileEditorView: View {
         }
         .padding(.vertical, 2)
 
-        Picker("远程失败处理 (ignoreFailedRemoteFile)", selection: $draft.failureMode) {
-          Text("严格报错").tag("disabled")
-          Text("忽略并继续").tag("enabled")
-          Text("静默忽略").tag("quiet")
-        }
-      } label: {
-        HStack {
-          Text("订阅信息、加密与远程失败策略")
-            .foregroundStyle(SubStorePalette.ink)
-          Spacer()
-          if hasNonDefaultAdvancedValues(draft) {
-            KindTag("已配置")
+        SubStoreMenuSelectRow(
+          "远程失败处理 (ignoreFailedRemoteFile)",
+          selection: $draft.failureMode,
+          options: ["disabled", "enabled", "quiet"],
+          optionLabel: { value in
+            switch value {
+            case "enabled": "忽略并继续"
+            case "quiet": "静默忽略"
+            default: "严格报错"
+            }
           }
-        }
+        )
       }
     } header: {
       Text("高级选项")

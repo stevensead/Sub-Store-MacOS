@@ -181,6 +181,26 @@ final class SettingsStore {
     await save(updated, patch: updated.appearancePatch, section: "前端外观")
   }
 
+  /// 快捷上传当前后端数据至云端（供侧边栏同步快捷卡调用）。
+  @discardableResult
+  func uploadSync() async -> Bool {
+    await syncGist(action: .upload)
+    if case .succeeded = writeState {
+      return true
+    }
+    return false
+  }
+
+  /// 快捷从云端下载并恢复备份（供侧边栏同步快捷卡调用）。
+  @discardableResult
+  func downloadSync(tokenStrategy: GistDownloadTokenStrategy? = nil) async -> Bool {
+    await syncGist(action: .download, tokenStrategy: tokenStrategy)
+    if case .succeeded = writeState {
+      return true
+    }
+    return false
+  }
+
   func syncGist(
     action: GistSyncAction,
     tokenStrategy: GistDownloadTokenStrategy? = nil

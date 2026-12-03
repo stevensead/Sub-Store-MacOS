@@ -32,71 +32,74 @@ struct ArchiveSnapshotSheet: View {
       VStack(alignment: .leading, spacing: 14) {
         metaSummaryRow
 
-        if isLoading {
-          VStack(spacing: 10) {
-            ProgressView()
-            Text("正在加载归档快照…")
-              .font(SubStoreTypography.facts)
-              .foregroundStyle(SubStorePalette.ink3)
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .subStoreCard(padding: 16, radius: SubStoreMetrics.Radius.card)
-        } else if let loadError {
-          EmptyStateCard(
-            systemImage: "exclamationmark.triangle",
-            title: "快照加载失败",
-            message: "\(loadError)",
-            tone: .bad,
-            actionTitle: "重试",
-            actionSystemImage: "arrow.clockwise"
-          ) {
-            Task { await loadDetail() }
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-          VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-              Text("快照 JSON")
-                .font(SubStoreTypography.section)
-                .foregroundStyle(SubStorePalette.ink2)
-
-              Spacer()
-
-              Text(verbatim: "\(formattedJSON.split(separator: "\n").count) 行")
-                .font(SubStoreTypography.facts)
-                .monospacedDigit()
-                .foregroundStyle(SubStorePalette.ink3)
-
-              Button {
-                wrapsLines.toggle()
-              } label: {
-                Label(
-                  wrapsLines ? "横向滚动" : "自动换行",
-                  systemImage: wrapsLines
-                    ? "arrow.left.and.right.text.vertical"
-                    : "text.word.spacing"
-                )
-              }
-              .buttonStyle(.secondary(.small))
-              .accessibilityIdentifier("归档快照切换换行")
-            }
-
-            SubStoreCodeView(
-              text: formattedJSON,
-              language: .json,
-              wrapsLines: wrapsLines,
-              contentAccessibilityIdentifier: "归档快照JSON内容"
+        ZStack {
+          if isLoading {
+            MacCodeLinesSkeleton(
+              lineCount: 12,
+              cardStyle: true,
+              accessibilityLabelText: "正在加载归档快照"
             )
+            .transition(.opacity)
+          } else if let loadError {
+            EmptyStateCard(
+              systemImage: "exclamationmark.triangle",
+              title: "快照加载失败",
+              message: "\(loadError)",
+              tone: .bad,
+              actionTitle: "重试",
+              actionSystemImage: "arrow.clockwise"
+            ) {
+              Task { await loadDetail() }
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipShape(
-              RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.card, style: .continuous)
-            )
-            .overlay {
-              RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.card, style: .continuous)
-                .strokeBorder(SubStorePalette.line, lineWidth: SubStoreMetrics.Size.hairline)
+            .transition(.opacity)
+          } else {
+            VStack(alignment: .leading, spacing: 8) {
+              HStack(spacing: 8) {
+                Text("快照 JSON")
+                  .font(SubStoreTypography.section)
+                  .foregroundStyle(SubStorePalette.ink2)
+
+                Spacer()
+
+                Text(verbatim: "\(formattedJSON.split(separator: "\n").count) 行")
+                  .font(SubStoreTypography.facts)
+                  .monospacedDigit()
+                  .foregroundStyle(SubStorePalette.ink3)
+
+                Button {
+                  wrapsLines.toggle()
+                } label: {
+                  Label(
+                    wrapsLines ? "横向滚动" : "自动换行",
+                    systemImage: wrapsLines
+                      ? "arrow.left.and.right.text.vertical"
+                      : "text.word.spacing"
+                  )
+                }
+                .buttonStyle(.secondary(.small))
+                .accessibilityIdentifier("归档快照切换换行")
+              }
+
+              SubStoreCodeView(
+                text: formattedJSON,
+                language: .json,
+                wrapsLines: wrapsLines,
+                contentAccessibilityIdentifier: "归档快照JSON内容"
+              )
+              .frame(maxWidth: .infinity, maxHeight: .infinity)
+              .clipShape(
+                RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.card, style: .continuous)
+              )
+              .overlay {
+                RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.card, style: .continuous)
+                  .strokeBorder(SubStorePalette.line, lineWidth: SubStoreMetrics.Size.hairline)
+              }
             }
+            .transition(.opacity)
           }
         }
+        .subStoreContentReveal(value: isLoading ? 0 : (loadError != nil ? 1 : 2))
       }
       .padding(20)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -141,6 +144,7 @@ struct ArchiveSnapshotSheet: View {
       }
     }
     .frame(minWidth: 640, idealWidth: 740, minHeight: 520, idealHeight: 620)
+    .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidDesk)
     .overlay(alignment: .bottom) {
       SubStoreToastHost(bottomPadding: 58)
     }

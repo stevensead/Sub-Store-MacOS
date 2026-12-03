@@ -51,162 +51,180 @@ struct AppearanceSettingsView: View {
       }
     )
 
-    Form {
-      Section {
-        Picker("外观模式", selection: appearanceBinding) {
-          ForEach(AppPreferences.Appearance.allCases) { item in
-            Text(verbatim: item.title).tag(item)
-          }
-        }
-        .pickerStyle(.segmented)
-        .accessibilityIdentifier("设置外观选择")
-
-        Picker("应用语言", selection: languageBinding) {
-          ForEach(AppPreferences.Language.allCases) { item in
-            Text(verbatim: item.title).tag(item)
-          }
-        }
-        .accessibilityIdentifier("设置语言选择")
-      } header: {
-        Text("外观与语言")
-      } footer: {
-        Text("外观模式与简体中文 / English / Русский 界面语言切换后即时生效，无需重启应用。")
-      }
-
-      Section {
-        Picker("订阅流量配额展示", selection: $bindablePreferences.quotaDisplayMode) {
-          ForEach(AppPreferences.QuotaDisplayMode.allCases) { mode in
-            Text(verbatim: mode.title).tag(mode)
-          }
-        }
-        .accessibilityIdentifier("订阅流量配额显示")
-
-        Toggle(
-          "显示资源自定义图标",
-          isOn: Binding(
-            get: { preferences.showResourceIcons },
-            set: { value in
-              preferences.showResourceIcons = value
-              draft.isShowIcon = value
-            }
+    ZStack {
+      if store.loadState == .loading {
+        ScrollView(.vertical) {
+          MacSettingsSkeletonView(
+            groupRowCounts: [2, 3, 2],
+            showsFooter: false,
+            accessibilityLabelText: "正在加载外观与通用配置"
           )
-        )
-        .toggleStyle(.soft)
-
-        Toggle(
-          "自定义图标保留原色",
-          isOn: Binding(
-            get: { preferences.defaultResourceIconColor },
-            set: { value in
-              preferences.defaultResourceIconColor = value
-              draft.isIconColor = value
+          .padding(20)
+        }
+        .scrollDisabled(true)
+        .background(SubStorePalette.desk)
+        .transition(.opacity)
+      } else {
+        Form {
+          Section {
+            Picker("外观模式", selection: appearanceBinding) {
+              ForEach(AppPreferences.Appearance.allCases) { item in
+                Text(verbatim: item.title).tag(item)
+              }
             }
-          )
-        )
-        .toggleStyle(.soft)
-        .disabled(!preferences.showResourceIcons)
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("设置外观选择")
 
-        Picker(
-          "默认图标填充模式",
-          selection: Binding(
-            get: { preferences.defaultResourceIconFit },
-            set: { value in
-              preferences.defaultResourceIconFit = value
-              draft.iconFit = value
+            SubStoreMenuSelectRow(
+              "应用语言",
+              selection: languageBinding,
+              options: AppPreferences.Language.allCases,
+              optionLabel: \.title
+            )
+            .accessibilityIdentifier("设置语言选择")
+          } header: {
+            Text("外观与语言")
+          } footer: {
+            Text("外观模式与简体中文 / English / Русский 界面语言切换后即时生效，无需重启应用。")
+          }
+
+          Section {
+            SubStoreMenuSelectRow(
+              "订阅流量配额展示",
+              selection: $bindablePreferences.quotaDisplayMode,
+              options: AppPreferences.QuotaDisplayMode.allCases,
+              optionLabel: \.title
+            )
+            .accessibilityIdentifier("订阅流量配额显示")
+
+            Toggle(
+              "显示资源自定义图标",
+              isOn: Binding(
+                get: { preferences.showResourceIcons },
+                set: { value in
+                  preferences.showResourceIcons = value
+                  draft.isShowIcon = value
+                }
+              )
+            )
+            .toggleStyle(.soft)
+
+            Toggle(
+              "自定义图标保留原色",
+              isOn: Binding(
+                get: { preferences.defaultResourceIconColor },
+                set: { value in
+                  preferences.defaultResourceIconColor = value
+                  draft.isIconColor = value
+                }
+              )
+            )
+            .toggleStyle(.soft)
+            .disabled(!preferences.showResourceIcons)
+
+            SubStoreMenuSelectRow(
+              "默认图标填充模式",
+              selection: Binding(
+                get: { preferences.defaultResourceIconFit },
+                set: { value in
+                  preferences.defaultResourceIconFit = value
+                  draft.iconFit = value
+                }
+              ),
+              options: ImageFitMode.allCases,
+              optionLabel: \.title
+            )
+            .accessibilityIdentifier("图标填充模式选择")
+
+            Button {
+              activeSheet = .imageFitHelp
+            } label: {
+              FormChevronRow {
+                Text("图标填充模式说明")
+                  .foregroundStyle(SubStorePalette.ink)
+              }
             }
-          )
-        ) {
-          ForEach(ImageFitMode.allCases, id: \.self) { value in
-            Text(verbatim: value.title).tag(value)
-          }
-        }
-        .accessibilityIdentifier("图标填充模式选择")
+            .buttonStyle(.plain)
 
-        Button {
-          activeSheet = .imageFitHelp
-        } label: {
-          FormChevronRow {
-            Text("图标填充模式说明")
-              .foregroundStyle(SubStorePalette.ink)
+            Toggle(
+              "隐藏订阅官网快捷入口",
+              isOn: Binding(
+                get: { preferences.hideSubscriptionHomepageButton },
+                set: { value in
+                  preferences.hideSubscriptionHomepageButton = value
+                  draft.hidePublicLinkActionButton = value
+                }
+              )
+            )
+            .toggleStyle(.soft)
+          } header: {
+            Text("本机显示与图标")
           }
-        }
-        .buttonStyle(.plain)
 
-        Toggle(
-          "隐藏订阅官网快捷入口",
-          isOn: Binding(
-            get: { preferences.hideSubscriptionHomepageButton },
-            set: { value in
-              preferences.hideSubscriptionHomepageButton = value
-              draft.hidePublicLinkActionButton = value
+          Section {
+            Toggle("导出默认关闭缓存 (noCache)", isOn: $bindablePreferences.exportNoCache)
+              .toggleStyle(.soft)
+            Toggle(
+              "导出默认包含不支持协议",
+              isOn: $bindablePreferences.exportIncludeUnsupportedProxy
+            )
+            .toggleStyle(.soft)
+            Toggle("导出默认格式化 YAML", isOn: $bindablePreferences.exportPrettyYaml)
+              .toggleStyle(.soft)
+            Toggle("导出默认隐藏流量信息", isOn: $bindablePreferences.exportNoFlow)
+              .toggleStyle(.soft)
+          } header: {
+            Text("默认导出参数")
+          }
+
+          Section {
+            Toggle("无效分享返回假节点", isOn: $draft.invalidShareFakeNode)
+              .toggleStyle(.soft)
+
+            Button {
+              activeSheet = .webPreferences
+            } label: {
+              FormChevronRow {
+                Label("Web 前端同步偏好…", systemImage: "globe")
+              }
             }
-          )
-        )
-        .toggleStyle(.soft)
-      } header: {
-        Text("本机显示与图标")
-      }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("Web端同步偏好入口")
+          } header: {
+            Text("后端共享策略与跨端偏好")
+          } footer: {
+            Text("当分享链接过期或次数耗尽时可返回占位假节点；点击底部按钮可将图标与分享策略同步到后端。")
+          }
 
-      Section {
-        Toggle("导出默认关闭缓存 (noCache)", isOn: $bindablePreferences.exportNoCache)
-          .toggleStyle(.soft)
-        Toggle(
-          "导出默认包含不支持协议",
-          isOn: $bindablePreferences.exportIncludeUnsupportedProxy
-        )
-        .toggleStyle(.soft)
-        Toggle("导出默认格式化 YAML", isOn: $bindablePreferences.exportPrettyYaml)
-          .toggleStyle(.soft)
-        Toggle("导出默认隐藏流量信息", isOn: $bindablePreferences.exportNoFlow)
-          .toggleStyle(.soft)
-      } header: {
-        Text("默认导出参数")
-      }
+          Section("数据清理") {
+            HStack {
+              Text("恢复本机外观、语言与图标偏好为默认值")
+                .font(SubStoreTypography.facts)
+                .foregroundStyle(SubStorePalette.ink2)
+              Spacer()
+              Button("恢复默认偏好") {
+                activeSheet = .confirmLocalClear
+              }
+              .buttonStyle(.secondary(.small))
+            }
 
-      Section {
-        Toggle("无效分享返回假节点", isOn: $draft.invalidShareFakeNode)
-          .toggleStyle(.soft)
-
-        Button {
-          activeSheet = .webPreferences
-        } label: {
-          FormChevronRow {
-            Label("Web 前端同步偏好…", systemImage: "globe")
+            HStack {
+              Text("清空当前后端全部订阅、文件、产物、分享与归档")
+                .font(SubStoreTypography.facts)
+                .foregroundStyle(SubStorePalette.danger)
+              Spacer()
+              Button("清空后端数据…", role: .destructive) {
+                activeSheet = .confirmBackendClear
+              }
+              .buttonStyle(.danger(.small))
+            }
           }
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("Web端同步偏好入口")
-      } header: {
-        Text("后端共享策略与跨端偏好")
-      } footer: {
-        Text("当分享链接过期或次数耗尽时可返回占位假节点；点击底部按钮可将图标与分享策略同步到后端。")
-      }
-
-      Section("数据清理") {
-        HStack {
-          Text("恢复本机外观、语言与图标偏好为默认值")
-            .font(SubStoreTypography.facts)
-            .foregroundStyle(SubStorePalette.ink2)
-          Spacer()
-          Button("恢复默认偏好") {
-            activeSheet = .confirmLocalClear
-          }
-          .buttonStyle(.secondary(.small))
-        }
-
-        HStack {
-          Text("清空当前后端全部订阅、文件、产物、分享与归档")
-            .font(SubStoreTypography.facts)
-            .foregroundStyle(SubStorePalette.danger)
-          Spacer()
-          Button("清空后端数据…", role: .destructive) {
-            activeSheet = .confirmBackendClear
-          }
-          .buttonStyle(.danger(.small))
-        }
+        .deskForm(.compact, bottomMargin: 28)
+        .transition(.opacity)
       }
     }
-    .deskForm(.compact, bottomMargin: 28)
+    .subStoreContentReveal(value: store.loadState.skeletonVisualStage)
     .safeAreaInset(edge: .bottom, spacing: 0) {
       FormBottomActionBar {
         Text("本机外观切换即时生效，远端配置需点击同步保存")
