@@ -193,3 +193,181 @@ final class WindowDragRegionNSView: NSView {
     window?.performDrag(with: event)
   }
 }
+
+// MARK: - 窗口可见性与遮挡状态监听（用于在后台/遮挡/最小化/隐藏时彻底暂停动效）
+
+enum MacWindowVisibilityPolicy {
+  nonisolated static func isVisible(
+    hasWindow: Bool,
+    occlusionState: NSWindow.OcclusionState,
+    isMiniaturized: Bool,
+    isAppHidden: Bool
+  ) -> Bool {
+    hasWindow && occlusionState.contains(.visible) && !isMiniaturized && !isAppHidden
+  }
+
+  @MainActor
+  static func isVisible(window: NSWindow?) -> Bool {
+    guard let window else { return false }
+    return isVisible(
+      hasWindow: true,
+      occlusionState: window.occlusionState,
+      isMiniaturized: window.isMiniaturized,
+      isAppHidden: NSApp?.isHidden ?? false
+    )
+  }
+}
+
+private struct MacWindowVisibleEnvironmentKey: EnvironmentKey {
+  static let defaultValue: Bool = true
+}
+
+extension EnvironmentValues {
+  /// 当前宿主 `NSWindow` 是否在屏幕上可见（非遮挡、非最小化、应用未隐藏）。
+  var macWindowVisible: Bool {
+    get { self[MacWindowVisibleEnvironmentKey.self] }
+    set { self[MacWindowVisibleEnvironmentKey.self] = newValue }
+  }
+}
+
+extension View {
+  /// 监听当前视图所在 `NSWindow` 的真实可见性（含遮挡、最小化、关闭与应用隐藏状态）。
+  func onWindowVisibilityChange(_ onChange: @escaping @MainActor (Bool) -> Void) -> some View {
+    background(
+      MacWindowVisibilityObserver(onVisibilityChange: onChange)
+        .frame(width: 0, height: 0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    )
+  }
+
+  /// 在窗口根部追踪 `NSWindow` 可见性，并注入到 SwiftUI `\.macWindowVisible` 环境中供子树复用。
+  func trackMacWindowVisibility() -> some View {
+    modifier(MacWindowVisibilityEnvironmentModifier())
+  }
+}
+
+private struct MacWindowVisibilityEnvironmentModifier: ViewModifier {
+  @State private var isWindowVisible = false
+
+  func body(content: Content) -> some View {
+    content
+      .environment(\.macWindowVisible, isWindowVisible)
+      .onWindowVisibilityChange { visible in
+        if isWindowVisible != visible {
+          isWindowVisible = visible
+        }
+      }
+  }
+}
+
+struct MacWindowVisibilityObserver: NSViewRepresentable {
+  let onVisibilityChange: @MainActor (Bool) -> Void
+
+  func makeNSView(context: Context) -> WindowVisibilityObserverNSView {
+    let view = WindowVisibilityObserverNSView()
+    view.onVisibilityChange = onVisibilityChange
+    return view
+  }
+
+  func updateNSView(_ nsView: WindowVisibilityObserverNSView, context: Context) {
+    nsView.onVisibilityChange = onVisibilityChange
+    nsView.syncVisibilityIfNeeded()
+  }
+}
+
+final class WindowVisibilityObserverNSView: NSView {
+  var onVisibilityChange: (@MainActor (Bool) -> Void)?
+
+  private weak var observedWindow: NSWindow?
+  private var lastReportedVisibility: Bool?
+  private var isObservingApplication = false
+
+  deinit {
+    NotificationCenter.default.removeObserver(self)
+  }
+
+  override func viewWillMove(toWindow newWindow: NSWindow?) {
+    super.viewWillMove(toWindow: newWindow)
+    if observedWindow !== newWindow {
+      stopObservingWindow()
+    }
+    if newWindow == nil {
+      reportVisibility(false)
+    }
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    startObservingIfNeeded()
+    syncVisibilityIfNeeded()
+  }
+
+  func syncVisibilityIfNeeded() {
+    reportVisibility(MacWindowVisibilityPolicy.isVisible(window: window))
+  }
+
+  private func startObservingIfNeeded() {
+    if !isObservingApplication {
+      isObservingApplication = true
+      let appNames: [Notification.Name] = [
+        NSApplication.didHideNotification,
+        NSApplication.didUnhideNotification,
+      ]
+      for name in appNames {
+        NotificationCenter.default.addObserver(
+          self,
+          selector: #selector(handleVisibilityNotification),
+          name: name,
+          object: nil
+        )
+      }
+    }
+
+    guard let window, observedWindow !== window else { return }
+    stopObservingWindow()
+    observedWindow = window
+
+    let windowNames: [Notification.Name] = [
+      NSWindow.didChangeOcclusionStateNotification,
+      NSWindow.didMiniaturizeNotification,
+      NSWindow.didDeminiaturizeNotification,
+      NSWindow.didBecomeKeyNotification,
+      NSWindow.didResignKeyNotification,
+      NSWindow.willCloseNotification,
+    ]
+    for name in windowNames {
+      NotificationCenter.default.addObserver(
+        self,
+        selector: #selector(handleVisibilityNotification),
+        name: name,
+        object: window
+      )
+    }
+  }
+
+  private func stopObservingWindow() {
+    if let observedWindow {
+      NotificationCenter.default.removeObserver(self, name: nil, object: observedWindow)
+    }
+    observedWindow = nil
+  }
+
+  @objc
+  private func handleVisibilityNotification(_ notification: Notification) {
+    if notification.name == NSWindow.willCloseNotification {
+      reportVisibility(false)
+      return
+    }
+    syncVisibilityIfNeeded()
+  }
+
+  private func reportVisibility(_ isVisible: Bool) {
+    guard lastReportedVisibility != isVisible else { return }
+    lastReportedVisibility = isVisible
+    let callback = onVisibilityChange
+    DispatchQueue.main.async {
+      callback?(isVisible)
+    }
+  }
+}

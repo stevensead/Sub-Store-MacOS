@@ -138,10 +138,6 @@ final class AppPreferences {
   var brandFollowsIcon: Bool {
     didSet { defaults.set(brandFollowsIcon, forKey: Keys.brandFollowsIcon) }
   }
-  /// 品牌标志待机微呼吸动画。
-  var brandAnimationsEnabled: Bool {
-    didSet { defaults.set(brandAnimationsEnabled, forKey: Keys.brandAnimationsEnabled) }
-  }
   /// 主题/画布/材质修订号，用于驱动 AppKit 原生视图与动态语义色即时重绘。
   var themeRevision: Int = 0
   var language: Language {
@@ -260,8 +256,6 @@ final class AppPreferences {
       defaults.object(forKey: Keys.dockIconFollowsTheme) as? Bool ?? false
     brandFollowsIcon =
       defaults.object(forKey: Keys.brandFollowsIcon) as? Bool ?? true
-    brandAnimationsEnabled =
-      defaults.object(forKey: Keys.brandAnimationsEnabled) as? Bool ?? true
     language =
       Language(rawValue: defaults.string(forKey: Keys.language) ?? "") ?? .system
     defaultLaunchSection =
@@ -349,7 +343,6 @@ final class AppPreferences {
     selectedAppIcon = .original
     dockIconFollowsTheme = false
     brandFollowsIcon = true
-    brandAnimationsEnabled = true
     language = .system
     defaultLaunchSection = .subscriptions
     subscriptionListViewMode = .singleColumn
@@ -395,7 +388,6 @@ final class AppPreferences {
     static let selectedAppIcon = "app.selected-app-icon"
     static let dockIconFollowsTheme = "app.dock-icon-follows-theme"
     static let brandFollowsIcon = "app.brand-follows-icon"
-    static let brandAnimationsEnabled = "app.brand-animations-enabled"
     static let language = "app.language"
     static let defaultLaunchSection = "app.default-launch-section"
     static let subscriptionListViewMode = "app.subscription-list-view-mode"

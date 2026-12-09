@@ -553,17 +553,6 @@ struct MacAppIconSettingsSection: View {
           .toggleStyle(.soft)
           .accessibilityIdentifier("品牌标志跟随图标开关")
       }
-
-      MacSettingsRow(
-        id: "appearance.brandAnimations",
-        title: "标志待机微动画",
-        description: "为侧边栏品牌徽章保留轻柔呼吸动效；系统开启“减弱动态效果”时自动暂停",
-        highlighted: searchResult.matchesItem("appearance.brandAnimations")
-      ) {
-        Toggle("", isOn: $bindablePreferences.brandAnimationsEnabled)
-          .labelsHidden()
-          .toggleStyle(.soft)
-      }
     }
     .onAppear {
       guard !didInitialize else { return }

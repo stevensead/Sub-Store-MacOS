@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import SubStoreMac
@@ -132,5 +133,192 @@ struct SubStoreThemeTests {
 
     let dockHit = MacSettingsSearchCatalog.search("程序坞")
     #expect(dockHit.matchesItem("appearance.dockIconFollowsTheme"))
+
+    // 侧边栏呼吸微动画已移除，设置搜索目录中不应再保留该废弃项
+    #expect(
+      !MacSettingsSearchCatalog.allItems.contains(where: { $0.id == "appearance.brandAnimations" })
+    )
+  }
+
+  @Test
+  func 窗口可见性与流光背景及更新胶囊仅在Key且未被遮挡时动画() {
+    // 1. 窗口可见性策略：遮挡、最小化、应用隐藏或未挂载窗口一律不可见
+    #expect(
+      MacWindowVisibilityPolicy.isVisible(
+        hasWindow: true,
+        occlusionState: [.visible],
+        isMiniaturized: false,
+        isAppHidden: false
+      )
+    )
+    #expect(
+      !MacWindowVisibilityPolicy.isVisible(
+        hasWindow: false,
+        occlusionState: [.visible],
+        isMiniaturized: false,
+        isAppHidden: false
+      )
+    )
+    #expect(
+      !MacWindowVisibilityPolicy.isVisible(
+        hasWindow: true,
+        occlusionState: [],
+        isMiniaturized: false,
+        isAppHidden: false
+      )
+    )
+    #expect(
+      !MacWindowVisibilityPolicy.isVisible(
+        hasWindow: true,
+        occlusionState: [.visible],
+        isMiniaturized: true,
+        isAppHidden: false
+      )
+    )
+    #expect(
+      !MacWindowVisibilityPolicy.isVisible(
+        hasWindow: true,
+        occlusionState: [.visible],
+        isMiniaturized: false,
+        isAppHidden: true
+      )
+    )
+
+    // 2. 流光背景帧率上限 30fps 且严格要求 key + 可见 + 非减弱动态 + 非低电量
+    #expect(abs(SubStoreMeshBackdrop.frameInterval - (1.0 / 30.0)) < 0.0001)
+    #expect(
+      SubStoreMeshBackdrop.shouldAnimate(
+        flowing: true,
+        fixedTime: nil,
+        controlActiveState: .key,
+        isWindowVisible: true,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+    #expect(
+      !SubStoreMeshBackdrop.shouldAnimate(
+        flowing: true,
+        fixedTime: nil,
+        controlActiveState: .active,
+        isWindowVisible: true,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+    #expect(
+      !SubStoreMeshBackdrop.shouldAnimate(
+        flowing: true,
+        fixedTime: nil,
+        controlActiveState: .inactive,
+        isWindowVisible: true,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+    #expect(
+      !SubStoreMeshBackdrop.shouldAnimate(
+        flowing: true,
+        fixedTime: nil,
+        controlActiveState: .key,
+        isWindowVisible: false,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+    #expect(
+      !SubStoreMeshBackdrop.shouldAnimate(
+        flowing: true,
+        fixedTime: nil,
+        controlActiveState: .key,
+        isWindowVisible: true,
+        reduceMotion: true,
+        isLowPowerMode: false
+      )
+    )
+    #expect(
+      !SubStoreMeshBackdrop.shouldAnimate(
+        flowing: true,
+        fixedTime: nil,
+        controlActiveState: .key,
+        isWindowVisible: true,
+        reduceMotion: false,
+        isLowPowerMode: true
+      )
+    )
+    #expect(
+      !SubStoreMeshBackdrop.shouldAnimate(
+        flowing: false,
+        fixedTime: nil,
+        controlActiveState: .key,
+        isWindowVisible: true,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+    #expect(
+      !SubStoreMeshBackdrop.shouldAnimate(
+        flowing: true,
+        fixedTime: 7.0,
+        controlActiveState: .key,
+        isWindowVisible: true,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+
+    // 3. 侧栏更新胶囊低频暂停策略与不透明度范围
+    #expect(
+      SidebarUpdatePillPolicy.shouldAnimate(
+        controlActiveState: .key,
+        isWindowVisible: true,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+    #expect(
+      !SidebarUpdatePillPolicy.shouldAnimate(
+        controlActiveState: .inactive,
+        isWindowVisible: true,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+    #expect(
+      !SidebarUpdatePillPolicy.shouldAnimate(
+        controlActiveState: .key,
+        isWindowVisible: false,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+    #expect(SidebarUpdatePillPolicy.dotOpacity(for: Date(), animating: false) == 1.0)
+    let sampleOpacity = SidebarUpdatePillPolicy.dotOpacity(
+      for: Date(timeIntervalSinceReferenceDate: 1.4),
+      animating: true
+    )
+    #expect(sampleOpacity >= 0.39 && sampleOpacity <= 1.01)
+  }
+
+  @Test
+  @MainActor
+  func 侧边栏品牌铭牌静态图标挂载渲染正常() throws {
+    let suite = "org.substore.SubStoreMac.brandStaticTests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let prefs = AppPreferences(defaults: defaults)
+
+    let size = NSSize(width: 240, height: 64)
+    let hosting = NSHostingView(
+      rootView: SubStoreBrandNameplate(version: "1.0.0")
+        .environment(prefs)
+        .frame(width: size.width, height: size.height)
+    )
+    hosting.frame = NSRect(origin: .zero, size: size)
+    hosting.layoutSubtreeIfNeeded()
+    let bitmap = try #require(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
+    hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
+    let cgImage = try #require(bitmap.cgImage)
+    #expect(cgImage.width > 0 && cgImage.height > 0)
   }
 }

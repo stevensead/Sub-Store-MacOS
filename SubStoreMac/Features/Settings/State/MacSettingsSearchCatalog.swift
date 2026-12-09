@@ -276,14 +276,6 @@ nonisolated enum MacSettingsSearchCatalog {
       keywords: ["brand", "logo", "icon", "标志", "品牌", "跟随图标"]
     ),
     MacSettingsSearchItem(
-      id: "appearance.brandAnimations",
-      section: .appearance,
-      groupTitle: "应用图标",
-      title: "标志待机微动画",
-      description: "为侧边栏品牌徽章保留轻柔微呼吸动效",
-      keywords: ["animation", "motion", "breathe", "动画", "呼吸", "微动效"]
-    ),
-    MacSettingsSearchItem(
       id: "appearance.quotaDisplay",
       section: .appearance,
       groupTitle: "订阅与流量展示",

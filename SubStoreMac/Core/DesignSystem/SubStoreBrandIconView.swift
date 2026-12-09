@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// MARK: - 统一品牌图标展示组件（支持 12 款 iOS 同源图标 + 主题色随动 + 待机呼吸动画）
+// MARK: - 统一品牌图标展示组件（支持 12 款 iOS 同源图标 + 主题色随动，纯静态零空转）
 
 /// Sub-Store macOS 统一品牌标志视图：
 /// - 在默认设置下（`selectedAppIcon == .original` 且未开启 `dockIconFollowsTheme`），100% 显示原版 `BrandAppIcon`；
@@ -11,12 +11,9 @@ struct SubStoreBrandIconView: View {
   var cornerRadius: CGFloat = 12
   var respectsBrandFollowSetting: Bool = true
   var showsBorder: Bool = true
-  var animated: Bool = false
 
   @Environment(AppPreferences.self) private var preferences: AppPreferences?
   @Environment(\.colorScheme) private var colorScheme
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var isBreathing = false
 
   private var usesThemedDynamicIcon: Bool {
     guard let preferences else { return false }
@@ -32,10 +29,6 @@ struct SubStoreBrandIconView: View {
 
   private var resolvedPalette: SubStoreThemePalette {
     preferences?.themePalette ?? .system
-  }
-
-  private var shouldAnimate: Bool {
-    animated && !reduceMotion && (preferences?.brandAnimationsEnabled ?? true)
   }
 
   var body: some View {
@@ -65,23 +58,6 @@ struct SubStoreBrandIconView: View {
       if showsBorder {
         shape.strokeBorder(SubStorePalette.lineSubtle, lineWidth: SubStoreMetrics.Size.hairline)
       }
-    }
-    .scaleEffect(shouldAnimate && isBreathing ? 1.04 : 1.0)
-    .onAppear {
-      updateBreathing()
-    }
-    .onChange(of: shouldAnimate) { _, _ in
-      updateBreathing()
-    }
-  }
-
-  private func updateBreathing() {
-    if shouldAnimate {
-      withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
-        isBreathing = true
-      }
-    } else {
-      isBreathing = false
     }
   }
 }
@@ -117,8 +93,7 @@ struct SubStoreBrandNameplate: View {
         size: 38,
         cornerRadius: 9.5,
         respectsBrandFollowSetting: true,
-        showsBorder: true,
-        animated: true
+        showsBorder: true
       )
       .shadow(
         color: Color.black.opacity(colorScheme == .dark ? 0.34 : 0.14),

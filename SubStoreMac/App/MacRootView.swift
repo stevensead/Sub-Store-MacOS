@@ -534,21 +534,66 @@ struct MacRootView: View {
   }
 }
 
-/// 左下角发现新版本提示胶囊：淡蓝底 + 细小呼吸圆点，点击直达更新详情弹窗。
+enum SidebarUpdatePillPolicy {
+  nonisolated static let frameInterval: TimeInterval = 1.0 / 20.0
+  nonisolated static let cycleDuration: TimeInterval = 2.8
+
+  nonisolated static func shouldAnimate(
+    controlActiveState: ControlActiveState,
+    isWindowVisible: Bool,
+    reduceMotion: Bool,
+    isLowPowerMode: Bool
+  ) -> Bool {
+    controlActiveState == .key
+      && isWindowVisible
+      && !reduceMotion
+      && !isLowPowerMode
+  }
+
+  nonisolated static func dotOpacity(for date: Date, animating: Bool) -> Double {
+    guard animating else { return 1.0 }
+    let seconds = date.timeIntervalSinceReferenceDate
+    let remainder = seconds.truncatingRemainder(dividingBy: cycleDuration)
+    let normalized = (remainder < 0 ? remainder + cycleDuration : remainder) / cycleDuration
+    return 0.7 + 0.3 * cos(normalized * .pi * 2)
+  }
+}
+
+/// 左下角发现新版本提示胶囊：淡蓝底 + 细小呼吸圆点（仅在前台活跃且可见时以低频 TimelineView 渲染，后台彻底暂停），点击直达更新详情弹窗。
 private struct SidebarUpdatePillButton: View {
   let version: String
   let action: () -> Void
 
+  @Environment(\.controlActiveState) private var controlActiveState
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var isPulsing = false
+  @State private var isWindowVisible = false
+  @State private var isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+
+  private var shouldAnimate: Bool {
+    SidebarUpdatePillPolicy.shouldAnimate(
+      controlActiveState: controlActiveState,
+      isWindowVisible: isWindowVisible,
+      reduceMotion: reduceMotion,
+      isLowPowerMode: isLowPowerMode
+    )
+  }
 
   var body: some View {
     Button(action: action) {
       HStack(spacing: 4) {
-        Circle()
-          .fill(SubStorePalette.attentionDot)
-          .frame(width: 5, height: 5)
-          .opacity(reduceMotion ? 1 : (isPulsing ? 0.4 : 1))
+        if shouldAnimate {
+          TimelineView(.animation(minimumInterval: SidebarUpdatePillPolicy.frameInterval)) {
+            timeline in
+            Circle()
+              .fill(SubStorePalette.attentionDot)
+              .frame(width: 5, height: 5)
+              .opacity(SidebarUpdatePillPolicy.dotOpacity(for: timeline.date, animating: true))
+          }
+        } else {
+          Circle()
+            .fill(SubStorePalette.attentionDot)
+            .frame(width: 5, height: 5)
+        }
 
         Text(verbatim: "更新 v\(version)")
           .font(SubStoreTypography.scaled(10.5, .medium, relativeTo: .caption2))
@@ -567,11 +612,11 @@ private struct SidebarUpdatePillButton: View {
     .buttonStyle(.plain)
     .help("发现新版本 v\(version)，点击查看更新内容并安装")
     .accessibilityIdentifier("侧边栏新版本提示胶囊")
-    .onAppear {
-      guard !reduceMotion else { return }
-      withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) {
-        isPulsing = true
-      }
+    .onWindowVisibilityChange { visible in
+      isWindowVisible = visible
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+      isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
     }
   }
 }

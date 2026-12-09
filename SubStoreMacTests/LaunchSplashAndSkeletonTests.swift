@@ -138,6 +138,78 @@ struct LaunchSplashAndSkeletonTests {
       )
       #expect(cgImage.width > 0 && cgImage.height > 0)
     }
+
+    // 冷启动动画与骨架屏扫光均仅在 key 且可见、未开启减弱动态与低电量时运行
+    #expect(
+      SubStoreLaunchSplashView.shouldAnimate(
+        controlActiveState: .key,
+        isWindowVisible: true,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+    #expect(
+      !SubStoreLaunchSplashView.shouldAnimate(
+        controlActiveState: .inactive,
+        isWindowVisible: true,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+    #expect(
+      !SubStoreLaunchSplashView.shouldAnimate(
+        controlActiveState: .key,
+        isWindowVisible: false,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+    #expect(
+      !SubStoreLaunchSplashView.shouldAnimate(
+        controlActiveState: .key,
+        isWindowVisible: true,
+        reduceMotion: true,
+        isLowPowerMode: false
+      )
+    )
+    #expect(
+      !SubStoreLaunchSplashView.shouldAnimate(
+        controlActiveState: .key,
+        isWindowVisible: true,
+        reduceMotion: false,
+        isLowPowerMode: true
+      )
+    )
+
+    #expect(abs(SubStoreSkeletonShimmerPolicy.frameInterval - (1.0 / 30.0)) < 0.0001)
+    #expect(
+      SubStoreSkeletonShimmerPolicy.shouldAnimate(
+        controlActiveState: .key,
+        isWindowVisible: true,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+    #expect(
+      !SubStoreSkeletonShimmerPolicy.shouldAnimate(
+        controlActiveState: .inactive,
+        isWindowVisible: true,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+    #expect(
+      !SubStoreSkeletonShimmerPolicy.shouldAnimate(
+        controlActiveState: .key,
+        isWindowVisible: false,
+        reduceMotion: false,
+        isLowPowerMode: false
+      )
+    )
+    let phase = SubStoreSkeletonShimmerPolicy.shimmerPhase(
+      for: Date(timeIntervalSinceReferenceDate: 0.7)
+    )
+    #expect(phase >= -1.0 && phase <= 1.0)
   }
 
   // MARK: - 3. 全页面骨架屏与设置页骨架屏渲染契约

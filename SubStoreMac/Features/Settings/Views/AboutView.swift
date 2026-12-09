@@ -24,8 +24,7 @@ struct AboutView: View {
             size: 64,
             cornerRadius: 15,
             respectsBrandFollowSetting: true,
-            showsBorder: true,
-            animated: false
+            showsBorder: true
           )
 
           VStack(alignment: .leading, spacing: 5) {

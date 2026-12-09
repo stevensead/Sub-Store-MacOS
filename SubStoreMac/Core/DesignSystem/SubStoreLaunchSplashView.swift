@@ -9,9 +9,33 @@ struct SubStoreLaunchSplashView: View {
 
   @Environment(AppPreferences.self) private var preferences: AppPreferences?
   @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.controlActiveState) private var controlActiveState
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var isWindowVisible = false
+  @State private var isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
 
   static let cycleDuration: TimeInterval = 3.4
+
+  nonisolated static func shouldAnimate(
+    controlActiveState: ControlActiveState,
+    isWindowVisible: Bool,
+    reduceMotion: Bool,
+    isLowPowerMode: Bool
+  ) -> Bool {
+    controlActiveState == .key
+      && isWindowVisible
+      && !reduceMotion
+      && !isLowPowerMode
+  }
+
+  private var shouldAnimate: Bool {
+    Self.shouldAnimate(
+      controlActiveState: controlActiveState,
+      isWindowVisible: isWindowVisible,
+      reduceMotion: reduceMotion,
+      isLowPowerMode: isLowPowerMode
+    )
+  }
 
   private var showsCustomBrandIcon: Bool {
     guard let preferences, preferences.brandFollowsIcon else { return false }
@@ -26,7 +50,7 @@ struct SubStoreLaunchSplashView: View {
       MacWindowDragRegion()
         .ignoresSafeArea()
 
-      TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: reduceMotion)) { timeline in
+      TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !shouldAnimate)) { timeline in
         let phase = Self.animationPhase(for: timeline.date, reduceMotion: reduceMotion)
         let morph = Self.morphProgress(at: phase)
         let rotationDegrees = Self.rotationAngle(at: phase)
@@ -68,8 +92,7 @@ struct SubStoreLaunchSplashView: View {
                   size: 96,
                   cornerRadius: 23,
                   respectsBrandFollowSetting: true,
-                  showsBorder: true,
-                  animated: false
+                  showsBorder: true
                 )
                 .shadow(
                   color: Color.black.opacity(colorScheme == .dark ? 0.36 : 0.14),
@@ -126,6 +149,12 @@ struct SubStoreLaunchSplashView: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .onWindowVisibilityChange { visible in
+      isWindowVisible = visible
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+      isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
     .accessibilityElement(children: .combine)
     .accessibilityLabel(statusText)
     .accessibilityIdentifier("冷启动品牌动画页")

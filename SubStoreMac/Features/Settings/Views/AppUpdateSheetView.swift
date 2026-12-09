@@ -55,8 +55,7 @@ struct AppUpdateSheetView: View {
         size: 52,
         cornerRadius: 12,
         respectsBrandFollowSetting: true,
-        showsBorder: true,
-        animated: false
+        showsBorder: true
       )
 
       VStack(alignment: .leading, spacing: 5) {

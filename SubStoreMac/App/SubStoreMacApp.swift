@@ -43,6 +43,7 @@ struct SubStoreMacApp: App {
               )
             )
           )
+          .trackMacWindowVisibility()
           .environment(appState)
           .environment(preferences)
           .environment(coordinator)
@@ -90,6 +91,7 @@ struct SubStoreMacApp: App {
             configuresTransparentTitleBar: true
           )
         )
+        .trackMacWindowVisibility()
         .environment(appState)
         .environment(preferences)
         .environment(coordinator)

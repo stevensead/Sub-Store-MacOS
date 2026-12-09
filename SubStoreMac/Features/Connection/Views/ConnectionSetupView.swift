@@ -197,8 +197,7 @@ struct ConnectionSetupView: View {
         size: 48,
         cornerRadius: 12,
         respectsBrandFollowSetting: true,
-        showsBorder: true,
-        animated: false
+        showsBorder: true
       )
 
       VStack(alignment: .leading, spacing: 3) {

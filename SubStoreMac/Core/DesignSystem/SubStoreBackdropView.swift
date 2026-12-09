@@ -7,7 +7,7 @@ import SwiftUI
 /// Sub-Store macOS 窗口底层画布：
 /// - `.standard`：纯净中性底板（`fallbackColor`，100% 保持默认原生外观）；
 /// - `.immersive`：静止 4×4 GPU 双三次丝绸曲面柔光渐变；
-/// - `.flowing`：60fps GPU 缓慢流转曲面丝绸渐变，窗口失焦 / 减弱动态效果 / 低电量模式时自动暂停省电。
+/// - `.flowing`：上限 30fps GPU 缓慢流转曲面丝绸渐变，仅在窗口为 key 且未被遮挡时运行，失焦 / 遮挡 / 隐藏 / 减弱动态效果 / 低电量模式时彻底暂停。
 struct SubStorePageBackdrop: View {
   var fallbackColor: Color = SubStorePalette.sidebar
 
@@ -48,6 +48,25 @@ struct SubStoreMeshBackdrop: View {
 
   @State private var phaseClock = FlowPhaseClock()
   @State private var isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+  @State private var isWindowVisible = false
+
+  nonisolated static let frameInterval: TimeInterval = 1.0 / 30.0
+
+  nonisolated static func shouldAnimate(
+    flowing: Bool,
+    fixedTime: Double?,
+    controlActiveState: ControlActiveState,
+    isWindowVisible: Bool,
+    reduceMotion: Bool,
+    isLowPowerMode: Bool
+  ) -> Bool {
+    flowing
+      && fixedTime == nil
+      && controlActiveState == .key
+      && isWindowVisible
+      && !reduceMotion
+      && !isLowPowerMode
+  }
 
   /// 相位累加器：实时调节流动速度时按 `dt * speed` 平滑推进，彻底避免拖动滑条时画面跳变。
   @MainActor
@@ -71,32 +90,37 @@ struct SubStoreMeshBackdrop: View {
   }
 
   private var shouldAnimate: Bool {
-    flowing
-      && fixedTime == nil
-      && controlActiveState != .inactive
-      && !reduceMotion
-      && !isLowPowerMode
+    Self.shouldAnimate(
+      flowing: flowing,
+      fixedTime: fixedTime,
+      controlActiveState: controlActiveState,
+      isWindowVisible: isWindowVisible,
+      reduceMotion: reduceMotion,
+      isLowPowerMode: isLowPowerMode
+    )
   }
 
+  @ViewBuilder
   var body: some View {
-    TimelineView(.animation(paused: !shouldAnimate)) { timeline in
-      let time: Double =
-        if let fixedTime {
-          fixedTime
-        } else if flowing {
-          phaseClock.advance(
-            to: timeline.date.timeIntervalSinceReferenceDate,
-            speed: flowSpeed,
-            active: shouldAnimate
-          )
-        } else {
-          7.0
-        }
-
-      meshView(time: time)
-    }
-    .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
-      isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+    if flowing, fixedTime == nil {
+      TimelineView(.animation(minimumInterval: Self.frameInterval, paused: !shouldAnimate)) {
+        timeline in
+        let time = phaseClock.advance(
+          to: timeline.date.timeIntervalSinceReferenceDate,
+          speed: flowSpeed,
+          active: shouldAnimate
+        )
+        meshView(time: time)
+      }
+      .onWindowVisibilityChange { visible in
+        isWindowVisible = visible
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) {
+        _ in
+        isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+      }
+    } else {
+      meshView(time: fixedTime ?? 7.0)
     }
   }
 

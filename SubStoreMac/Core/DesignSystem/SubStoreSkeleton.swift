@@ -40,10 +40,45 @@ extension View {
 
 // MARK: - 扫光骨架基元
 
-/// 统一平滑扫光修饰符（遵循 `accessibilityReduceMotion`，开启减弱动态效果时回退为柔和静态占位）。
+enum SubStoreSkeletonShimmerPolicy {
+  nonisolated static let frameInterval: TimeInterval = 1.0 / 30.0
+  nonisolated static let cycleDuration: TimeInterval = 1.4
+
+  nonisolated static func shouldAnimate(
+    controlActiveState: ControlActiveState,
+    isWindowVisible: Bool,
+    reduceMotion: Bool,
+    isLowPowerMode: Bool
+  ) -> Bool {
+    controlActiveState == .key
+      && isWindowVisible
+      && !reduceMotion
+      && !isLowPowerMode
+  }
+
+  nonisolated static func shimmerPhase(for date: Date) -> CGFloat {
+    let seconds = date.timeIntervalSinceReferenceDate
+    let remainder = seconds.truncatingRemainder(dividingBy: cycleDuration)
+    let normalized = (remainder < 0 ? remainder + cycleDuration : remainder) / cycleDuration
+    return CGFloat(-1.0 + 2.0 * normalized)
+  }
+}
+
+/// 统一平滑扫光修饰符（仅在窗口为 key 且可见时运行，失焦 / 遮挡 / 隐藏 / 低电量 / 减弱动态效果时彻底暂停为静态占位）。
 private struct SubStoreSkeletonShimmerModifier: ViewModifier {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var phase: CGFloat = -1
+  @Environment(\.controlActiveState) private var controlActiveState
+  @Environment(\.macWindowVisible) private var isWindowVisible
+  @State private var isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+
+  private var shouldAnimate: Bool {
+    SubStoreSkeletonShimmerPolicy.shouldAnimate(
+      controlActiveState: controlActiveState,
+      isWindowVisible: isWindowVisible,
+      reduceMotion: reduceMotion,
+      isLowPowerMode: isLowPowerMode
+    )
+  }
 
   func body(content: Content) -> some View {
     if reduceMotion {
@@ -51,29 +86,33 @@ private struct SubStoreSkeletonShimmerModifier: ViewModifier {
     } else {
       content
         .overlay {
-          GeometryReader { proxy in
-            let width = max(proxy.size.width, 1)
-            let bandWidth = max(96, width * 0.58)
-            LinearGradient(
-              colors: [
-                Color.clear,
-                SubStorePalette.skeletonHighlight,
-                Color.clear,
-              ],
-              startPoint: .leading,
-              endPoint: .trailing
-            )
-            .frame(width: bandWidth)
-            .offset(x: phase * (width + bandWidth))
+          if shouldAnimate {
+            TimelineView(.animation(minimumInterval: SubStoreSkeletonShimmerPolicy.frameInterval)) {
+              timeline in
+              let phase = SubStoreSkeletonShimmerPolicy.shimmerPhase(for: timeline.date)
+              GeometryReader { proxy in
+                let width = max(proxy.size.width, 1)
+                let bandWidth = max(96, width * 0.58)
+                LinearGradient(
+                  colors: [
+                    Color.clear,
+                    SubStorePalette.skeletonHighlight,
+                    Color.clear,
+                  ],
+                  startPoint: .leading,
+                  endPoint: .trailing
+                )
+                .frame(width: bandWidth)
+                .offset(x: phase * (width + bandWidth))
+              }
+            }
+            .allowsHitTesting(false)
           }
-          .allowsHitTesting(false)
         }
         .clipped()
-        .onAppear {
-          phase = -1
-          withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) {
-            phase = 1
-          }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) {
+          _ in
+          isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
     }
   }
