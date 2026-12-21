@@ -107,7 +107,15 @@ struct AboutView: View {
         Text("隐私安全与开源合规")
       }
 
-      Section("上游项目与社区") {
+      Section("项目与社区") {
+        externalLinkRow(
+          "Sub-Store macOS 源码",
+          url: "https://github.com/stevensead/Sub-Store-MacOS"
+        )
+        externalLinkRow(
+          "macOS 客户端发布说明",
+          url: "https://github.com/stevensead/Sub-Store-MacOS/releases"
+        )
         externalLinkRow("Sub-Store 后端源码", url: "https://github.com/sub-store-org/Sub-Store")
         externalLinkRow(
           "Sub-Store 前端源码",

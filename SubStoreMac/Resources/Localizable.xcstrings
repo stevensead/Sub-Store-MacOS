@@ -353,6 +353,28 @@
         }
       }
     },
+    "GNU General Public License v3.0 (GPL-3.0)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GNU General Public License v3.0 (GPL-3.0)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GNU General Public License v3.0 (GPL-3.0)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GNU General Public License v3.0 (GPL-3.0)"
+          }
+        }
+      }
+    },
     "Gist Token": {
       "localizations": {
         "en": {
@@ -771,6 +793,94 @@
         }
       }
     },
+    "Sub-Store for macOS": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sub-Store for macOS"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sub-Store для macOS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sub-Store for macOS"
+          }
+        }
+      }
+    },
+    "Sub-Store macOS 源码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sub-Store macOS Source"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исходный код Sub-Store macOS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sub-Store macOS 源码"
+          }
+        }
+      }
+    },
+    "Sub-Store 前端源码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sub-Store Frontend Source"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исходный код фронтенда Sub-Store"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sub-Store 前端源码"
+          }
+        }
+      }
+    },
+    "Sub-Store 后端源码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sub-Store Backend Source"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исходный код бэкенда Sub-Store"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sub-Store 后端源码"
+          }
+        }
+      }
+    },
     "TFO": {
       "localizations": {
         "en": {
@@ -789,6 +899,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "TFO"
+          }
+        }
+      }
+    },
+    "Telegram 社区": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram Community"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщество в Telegram"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram 社区"
           }
         }
       }
@@ -1097,6 +1229,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "iOS 客户端"
+          }
+        }
+      }
+    },
+    "macOS 15.0+ · Swift 6.0 严格并发": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 15.0+ · Swift 6.0 Strict Concurrency"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 15.0+ · Строгий параллелизм Swift 6.0"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 15.0+ · Swift 6.0 严格并发"
+          }
+        }
+      }
+    },
+    "macOS 客户端发布说明": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS Client Releases"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Релизы клиента macOS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 客户端发布说明"
           }
         }
       }
@@ -2285,6 +2461,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "全部文件 · %lld"
+          }
+        }
+      }
+    },
+    "公开分享能力": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share Support"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поддержка обмена"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公开分享能力"
           }
         }
       }
@@ -3851,6 +4049,28 @@
         }
       }
     },
+    "后端运行环境与诊断": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backend Runtime & Diagnostics"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Среда бэкенда и диагностика"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后端运行环境与诊断"
+          }
+        }
+      }
+    },
     "后端连接配置": {
       "localizations": {
         "en": {
@@ -4621,6 +4841,28 @@
         }
       }
     },
+    "复制摘要": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Summary"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копировать сводку"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制摘要"
+          }
+        }
+      }
+    },
     "复制私钥": {
       "localizations": {
         "en": {
@@ -5061,6 +5303,28 @@
         }
       }
     },
+    "客户端架构": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Client Architecture"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архитектура клиента"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "客户端架构"
+          }
+        }
+      }
+    },
     "宽屏使用窄导航": {
       "localizations": {
         "en": {
@@ -5347,6 +5611,50 @@
         }
       }
     },
+    "导出文件…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export File…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспортировать…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出文件…"
+          }
+        }
+      }
+    },
+    "导出脱敏诊断摘要": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export Sanitized Diagnostics"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспорт обезличенной диагностики"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出脱敏诊断摘要"
+          }
+        }
+      }
+    },
     "导航": {
       "localizations": {
         "en": {
@@ -5501,6 +5809,28 @@
         }
       }
     },
+    "已复制脱敏诊断摘要": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sanitized diagnostics copied"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обезличенная диагностика скопирована"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制脱敏诊断摘要"
+          }
+        }
+      }
+    },
     "已失效": {
       "localizations": {
         "en": {
@@ -5519,6 +5849,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "已失效"
+          }
+        }
+      }
+    },
+    "已支持": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supported"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поддерживается"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已支持"
           }
         }
       }
@@ -5809,6 +6161,28 @@
         }
       }
     },
+    "开源协议": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Source License"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лицензия"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开源协议"
+          }
+        }
+      }
+    },
     "归档": {
       "localizations": {
         "en": {
@@ -5849,6 +6223,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "归档为空"
+          }
+        }
+      }
+    },
+    "归档回收站能力": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive Support"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поддержка архива"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档回收站能力"
           }
         }
       }
@@ -6069,6 +6465,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "当前设备"
+          }
+        }
+      }
+    },
+    "当前连接后端": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current Backend"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текущий бэкенд"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前连接后端"
           }
         }
       }
@@ -7635,6 +8053,28 @@
         }
       }
     },
+    "无": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无"
+          }
+        }
+      }
+    },
     "无效分享返回假节点": {
       "localizations": {
         "en": {
@@ -7763,6 +8203,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法继续"
+          }
+        }
+      }
+    },
+    "无（纯 Apple 系统框架）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None (Apple Frameworks Only)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет (только фреймворки Apple)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无（纯 Apple 系统框架）"
           }
         }
       }
@@ -8159,6 +8621,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "有效期"
+          }
+        }
+      }
+    },
+    "未探测": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Detected"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не обнаружено"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未探测"
           }
         }
       }
@@ -9923,6 +10407,28 @@
         }
       }
     },
+    "由社区独立开发的 Sub-Store 非官方原生 macOS 桌面客户端（SwiftUI + AppKit，零第三方运行时依赖）。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An unofficial native macOS desktop client for Sub-Store built independently by the community (SwiftUI + AppKit, zero third-party runtime dependencies)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неофициальный нативный клиент Sub-Store для macOS, независимо разработанный сообществом (SwiftUI + AppKit, без сторонних зависимостей времени выполнения)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由社区独立开发的 Sub-Store 非官方原生 macOS 桌面客户端（SwiftUI + AppKit，零第三方运行时依赖）。"
+          }
+        }
+      }
+    },
     "直接连接图标仓库": {
       "localizations": {
         "en": {
@@ -10803,6 +11309,28 @@
         }
       }
     },
+    "脱敏诊断报告": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sanitized Diagnostics"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обезличенная диагностика"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "脱敏诊断报告"
+          }
+        }
+      }
+    },
     "自动刷新": {
       "localizations": {
         "en": {
@@ -11063,6 +11591,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "节点链接"
+          }
+        }
+      }
+    },
+    "行为追踪 / 分析 SDK": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tracking / Analytics SDKs"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отслеживание / аналитика"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行为追踪 / 分析 SDK"
           }
         }
       }
@@ -11481,6 +12031,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "诊断摘要不会包含后端地址、Token、私钥、资源正文或设备标识。"
+          }
+        }
+      }
+    },
+    "诊断摘要自动剔除后端地址、Magic Path、Token、私钥、节点正文及设备标识。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostic summaries automatically omit backend URLs, Magic Paths, tokens, private keys, node payloads, and device identifiers."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диагностическая сводка автоматически исключает адреса бэкенда, Magic Path, токены, приватные ключи, содержимое узлов и идентификаторы устройства."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断摘要自动剔除后端地址、Magic Path、Token、私钥、节点正文及设备标识。"
           }
         }
       }
@@ -12031,6 +12603,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "输出平台"
+          }
+        }
+      }
+    },
+    "运行环境与版本": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runtime & Version"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Среда и версия"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行环境与版本"
           }
         }
       }
@@ -12849,6 +13443,28 @@
         }
       }
     },
+    "隐私安全与开源合规": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy, Security & License"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфиденциальность и лицензия"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐私安全与开源合规"
+          }
+        }
+      }
+    },
     "隐藏 Gist 同步入口": {
       "localizations": {
         "en": {
@@ -12959,6 +13575,28 @@
         }
       }
     },
+    "非官方声明：本项目为社区独立开发的第三方客户端，与 Sub-Store 上游官方项目无隶属或背书关系。所有网络请求仅直接发往用户自建的后端实例，敏感连接与凭据仅加密保存在本机 macOS 钥匙串。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unofficial notice: This is an independent community client with no official affiliation or endorsement from the upstream Sub-Store project. All network requests go directly to your configured backend instance, and sensitive connections and credentials are stored encrypted in the local macOS Keychain."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неофициальное уведомление: этот клиент независимо разработан сообществом и не связан с официальным проектом Sub-Store. Все сетевые запросы отправляются напрямую на ваш бэкенд, а конфиденциальные подключения и учетные данные хранятся в зашифрованном виде в локальной Связке ключей macOS."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "非官方声明：本项目为社区独立开发的第三方客户端，与 Sub-Store 上游官方项目无隶属或背书关系。所有网络请求仅直接发往用户自建的后端实例，敏感连接与凭据仅加密保存在本机 macOS 钥匙串。"
+          }
+        }
+      }
+    },
     "项目": {
       "localizations": {
         "en": {
@@ -12977,6 +13615,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "项目"
+          }
+        }
+      }
+    },
+    "项目 Wiki 文档": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project Wiki"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вики проекта"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目 Wiki 文档"
+          }
+        }
+      }
+    },
+    "项目与社区": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project & Community"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проект и сообщество"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目与社区"
           }
         }
       }

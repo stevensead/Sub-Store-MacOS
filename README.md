@@ -6,14 +6,14 @@
 [![Dependencies: Zero](https://img.shields.io/badge/Dependencies-0%20Third--Party-2EA44F.svg)](#技术栈与架构)
 
 > [!IMPORTANT]
-> **非官方社区客户端声明**：本项目（`SubStoreMac`）是由社区独立开发的 **Sub-Store 非官方原生 macOS 桌面客户端**，并非 Sub-Store 官方出品，与上游项目无官方隶属或背书关系。项目采用纯 **SwiftUI / AppKit / Foundation** 实现，**零第三方运行时依赖**，遵循 **Swift 6.0 严格并发（`complete`）**，支持 **macOS 15.0+ (Sequoia 及以上)**。
+> **非官方社区客户端声明**：本项目（`SubStoreMac`）是由社区独立开发的 **Sub-Store 非官方原生 macOS 桌面客户端**，并非 Sub-Store 官方出品，与上游项目无官方隶属或背书关系。项目采用纯 **SwiftUI / AppKit / Foundation** 实现，**零第三方运行时依赖**，遵循 **Swift 6.0 严格并发（`complete`）**，支持 **macOS 15.0+（Sequoia 及以上）**，并原生适配 **macOS 26 Tahoe** 的 Liquid Glass 视觉质感。
 
 ---
 
-## 核心桌面特性
+## 核心功能特性
 
 ### 1. 原生双栏桌面架构与全局快捷键
-- **双栏工作台（`NavigationSplitView`）**：左侧边栏统一承载「资源管理（订阅 / 文件 / 同步产物 / 分享）」与「维护与工具（归档 / 日志 / Age 密钥 / 图标库）」全部 8 个业务分区，顶部内置多后端切换胶囊，底部直达原生独立 `Settings` 窗口。
+- **双栏工作台（`NavigationSplitView`）**：左侧边栏统一承载「资源管理（订阅 / 文件 / 同步产物 / 分享）」与「维护与工具（归档 / 日志 / Age 密钥 / 图标库）」共 8 个业务分区，顶部内置多后端切换胶囊，底部直达原生独立 `Settings` 窗口。
 - **桌面键盘效率**：全面支持 `⌘1`–`⌘8` 快速切换分区、`⌘N` 新建资源、`⌘R` 刷新当前列表、`⌘S` 保存编辑器、`⇧⌘B` 打开后端管理与 `⌘,` 打开设置窗口。
 - **多后端连接与 Magic Path**：支持完整后端 URL、路径前缀与 Sub-Store Magic Path 实时探测，所有敏感凭据加密保存在本机 macOS 钥匙串（Keychain），切换后端自动隔离全部业务缓存。
 
@@ -25,16 +25,16 @@
 
 ### 3. 分发中心（云端同步 · 公开分享 · 归档回收站）
 - **云端同步产物（Artifact）**：支持标签筛选、搜索、拖拽排序、单项同步与一键全量同步（Sync All）、独立 Cron 调度表达式、从 Gist 恢复、远程直链复制与同步进度/结果横幅。
-- **公开分享管理（Share）**：支持按单条订阅 / 组合订阅 / 文件分组管理，支持永不过期 / 按时长 / 按精确日期时间（含后端版本 2.22.6 兼容性检测）/ 按访问次数 4 种失效策略，提供多客户端分享导出、二维码复制与 `NSSavePanel` 导出高清 PNG、右键定位原资源；并已在订阅与文件右键菜单中打通「创建公开分享」联动。
+- **公开分享管理（Share）**：支持按单条订阅 / 组合订阅 / 文件分组管理，支持永不过期 / 按时长 / 按精确日期时间（含后端版本 2.22.6 兼容性检测）/ 按访问次数 4 种失效策略，提供多客户端分享导出、二维码复制与 `NSSavePanel` 导出高清 PNG、右键定位原资源；并在订阅与文件右键菜单中打通「创建公开分享」联动。
 - **归档回收站（Archive）**：支持搜索、资源类型与标签筛选、语法高亮 JSON 快照预览与复制、一键恢复（自动通过 `ResourceSyncBus` 联动刷新对应业务列表）、全局 Undo Toast 撤销与彻底删除二次确认。
 
 ### 4. 运维工具箱（日志 · Age 密钥 · 在线图标库）
 - **实时后端日志**：支持关键词/正则/忽略大小写检索、日志级别过滤（全部 / INFO / WARN / ERROR）、定时自动刷新、点击方括号标签快捷过滤、多选批量复制、`NSSavePanel` 导出 `.log` 文件与清空日志二次确认。
 - **Age 密钥工作台**：支持通过后端一键生成 X25519 及后量子 ML-KEM-768 + X25519 密钥对、从私钥推导公钥、私钥脱敏遮罩与敏感复制安全提醒；同时作为弹层助手接入产物、分享与 Gist 同步设置。
-- **在线图标仓库**：内置 18 套社区图标集并支持自定义 JSON 图标源与 GitHub Proxy 加速，支持网格搜索、一键复制图标 URL；已全面打通订阅、文件、产物、分享编辑器的「从图标库选择」联动。
+- **在线图标仓库**：内置 18 套社区图标集并支持自定义 JSON 图标源与 GitHub Proxy 加速，支持网格搜索、一键复制图标 URL；全面打通订阅、文件、产物、分享编辑器的「从图标库选择」联动。
 
 ### 5. 原生 `Settings` 窗口（`⌘,`）与本地备份
-- **5 分栏原生设置**：涵盖常规与外观（含深浅无闪烁切肤、简中/英/俄三语即时切换与 Web 前端同步偏好）、后端管理、同步与备份、请求与缓存、关于与合规诊断。
+- **5 分栏原生设置**：涵盖常规与外观（含主题配色、动态背景、深浅无闪烁切肤、应用图标切换、简中/英/俄三语即时切换与 Web 前端同步偏好）、后端管理、同步与备份、请求与缓存、关于与合规诊断。
 - **云端与原生本地备份**：支持 GitHub Gist / GitLab Snippet 凭据配置（含 Base64 / 明文 / age 加密）及一键上传/下载恢复；内置基于 `NSSavePanel` / `NSOpenPanel` 的本地全量 JSON 备份导出与二次确认恢复。
 
 ---
@@ -47,17 +47,33 @@
 
 ---
 
-## 环境要求与源码构建
+## 安装与源码构建
 
-### 环境要求
+### 方式一：下载 DMG 直接安装（推荐）
+
+1. 前往本仓库 [**GitHub Releases**](https://github.com/stevensead/Sub-Store-MacOS/releases) 页面，下载对应架构的安装包（例如 Apple Silicon 设备的 `Sub-Store-1.0.0-macos-arm64.dmg`）与同名 `.sha256` 校验文件，并验证文件完整性：
+   ```bash
+   shasum -a 256 -c Sub-Store-1.0.0-macos-arm64.dmg.sha256
+   ```
+2. 双击打开 `.dmg` 镜像，将 `Sub Store.app` 拖入 `Applications`（应用程序）文件夹，再从「应用程序」中启动。
+3. **首次打开未公证（ad-hoc 签名）应用的放行说明**：由于本客户端采用本地 ad-hoc 签名构建、未经过 Apple 付费开发者公证，首次打开时 macOS Gatekeeper 可能会拦截并提示无法验证开发者或文件已损坏。可任选以下方式放行：
+   - **系统设置放行**：在拦截提示后打开「系统设置 → 隐私与安全性」，滑至底部安全区域点击 **「仍要打开」**；
+   - **终端一键放行**：移除隔离属性后再启动应用：
+     ```bash
+     xattr -dr com.apple.quarantine "/Applications/Sub Store.app"
+     ```
+
+### 方式二：从源码编译运行
+
+#### 环境要求
 - **macOS 15.0+**（推荐 macOS 15 Sequoia / macOS 26 Tahoe）
 - **Xcode 26+**（Swift 6.0 编译器与 macOS SDK）
 - [**XcodeGen**](https://github.com/yonaskolb/XcodeGen) 2.40+
 
-### 生成工程并运行
+#### 生成工程并运行
 
 ```bash
-git clone <your-sub-store-macos-repo-url>
+git clone https://github.com/stevensead/Sub-Store-MacOS.git
 cd Sub-Store-MacOS
 
 # 1. 根据 project.yml 生成 Xcode 工程
@@ -67,17 +83,18 @@ xcodegen generate
 open SubStoreMac.xcodeproj
 ```
 
-### 命令行构建、测试与代码规范检查
+#### 命令行构建、测试与打包
 
 ```bash
 # 生成工程
 xcodegen generate
 
-# Debug 构建
+# Debug 构建（Swift 6.0 严格并发 + 警告即错误）
 xcodebuild -project SubStoreMac.xcodeproj \
   -scheme SubStoreMac \
   -configuration Debug \
   -destination 'platform=macOS' \
+  SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
   build
 
 # 运行全量单元测试（严格零警告门禁）
