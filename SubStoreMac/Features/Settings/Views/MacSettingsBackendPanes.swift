@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 
 struct MacSyncBackupSettingsPane: View {
   @Environment(AppState.self) private var appState
+  @Environment(AppPreferences.self) private var preferences: AppPreferences?
   @Environment(AppNotificationCenter.self) private var notifications
   @Environment(ResourceSyncBus.self) private var syncBus
 
@@ -339,65 +340,69 @@ struct MacSyncBackupSettingsPane: View {
       AgeKeyHelperSheet(value: $draft.ageSecretKey, mode: .secretKey)
         .environment(appState)
         .environment(notifications)
+        .environment(\.locale, preferences?.effectiveLocale ?? AppPreferences.simplifiedChineseLocale)
     }
     .sheet(item: $confirmSheet) { sheet in
-      switch sheet {
-      case .uploadGist:
-        SubStoreConfirmSheet.attentionConfirm(
-          title: "上传备份至云端",
-          headingIcon: "icloud.and.arrow.up.fill",
-          subject: SubStoreConfirmSheet.Subject(
-            icon: "icloud.and.arrow.up",
-            name: "\(syncPlatformBinding.wrappedValue.title) · \(draft.gistUpload.title)",
-            meta: draft.githubUser.isEmpty ? "当前已配置账号" : draft.githubUser
-          ),
-          reason: "将使用当前所选后端数据覆盖云端备份快照，请确认已保存最新的 Token 与编码设置。",
-          confirmTitle: "确认上传",
-          confirmIcon: "icloud.and.arrow.up"
-        ) {
-          Task { await store.syncGist(action: .upload) }
-        }
-      case .downloadGist:
-        SubStoreConfirmSheet.destructive(
-          title: "从云端下载并覆盖恢复",
-          headingIcon: "icloud.and.arrow.down.fill",
-          subject: SubStoreConfirmSheet.Subject(
-            icon: "icloud.and.arrow.down",
-            name: "\(syncPlatformBinding.wrappedValue.title) 云端快照",
-            meta: "策略：\(draft.gistDownloadTokenStrategy.title)"
-          ),
-          reason: "将从云端拉取备份并覆盖所选后端的全部资源与配置，建议先导出本地备份。",
-          confirmTitle: "确认下载恢复",
-          confirmIcon: "icloud.and.arrow.down"
-        ) {
-          Task { await performDownloadGist(strategy: draft.gistDownloadTokenStrategy) }
-        }
-      case .restoreLocal(let candidate):
-        SubStoreConfirmSheet.destructive(
-          title: "从本地备份恢复后端数据",
-          headingIcon: "externaldrive.badge.checkmark",
-          subject: SubStoreConfirmSheet.Subject(
-            icon: "doc.text",
-            name: candidate.filename,
-            meta: ByteCountFormatter.string(
-              fromByteCount: Int64(candidate.byteCount),
-              countStyle: .file
-            )
-          ),
-          reason: "恢复将覆盖所选后端的全部订阅、文件、产物、分享、归档与设置，此操作无法撤销。",
-          confirmTitle: "确认恢复",
-          confirmIcon: "arrow.uturn.backward"
-        ) {
-          Task {
-            if await store.restoreBackup(data: candidate.data) {
-              await store.load(force: true)
-              if scopedProfile?.id == appState.currentProfile?.id {
-                syncBus.notifyAllChanged()
+      Group {
+        switch sheet {
+        case .uploadGist:
+          SubStoreConfirmSheet.attentionConfirm(
+            title: "上传备份至云端",
+            headingIcon: "icloud.and.arrow.up.fill",
+            subject: SubStoreConfirmSheet.Subject(
+              icon: "icloud.and.arrow.up",
+              name: "\(syncPlatformBinding.wrappedValue.title) · \(draft.gistUpload.title)",
+              meta: draft.githubUser.isEmpty ? "当前已配置账号" : draft.githubUser
+            ),
+            reason: "将使用当前所选后端数据覆盖云端备份快照，请确认已保存最新的 Token 与编码设置。",
+            confirmTitle: "确认上传",
+            confirmIcon: "icloud.and.arrow.up"
+          ) {
+            Task { await store.syncGist(action: .upload) }
+          }
+        case .downloadGist:
+          SubStoreConfirmSheet.destructive(
+            title: "从云端下载并覆盖恢复",
+            headingIcon: "icloud.and.arrow.down.fill",
+            subject: SubStoreConfirmSheet.Subject(
+              icon: "icloud.and.arrow.down",
+              name: "\(syncPlatformBinding.wrappedValue.title) 云端快照",
+              meta: "策略：\(draft.gistDownloadTokenStrategy.title)"
+            ),
+            reason: "将从云端拉取备份并覆盖所选后端的全部资源与配置，建议先导出本地备份。",
+            confirmTitle: "确认下载恢复",
+            confirmIcon: "icloud.and.arrow.down"
+          ) {
+            Task { await performDownloadGist(strategy: draft.gistDownloadTokenStrategy) }
+          }
+        case .restoreLocal(let candidate):
+          SubStoreConfirmSheet.destructive(
+            title: "从本地备份恢复后端数据",
+            headingIcon: "externaldrive.badge.checkmark",
+            subject: SubStoreConfirmSheet.Subject(
+              icon: "doc.text",
+              name: candidate.filename,
+              meta: ByteCountFormatter.string(
+                fromByteCount: Int64(candidate.byteCount),
+                countStyle: .file
+              )
+            ),
+            reason: "恢复将覆盖所选后端的全部订阅、文件、产物、分享、归档与设置，此操作无法撤销。",
+            confirmTitle: "确认恢复",
+            confirmIcon: "arrow.uturn.backward"
+          ) {
+            Task {
+              if await store.restoreBackup(data: candidate.data) {
+                await store.load(force: true)
+                if scopedProfile?.id == appState.currentProfile?.id {
+                  syncBus.notifyAllChanged()
+                }
               }
             }
           }
         }
       }
+      .environment(\.locale, preferences?.effectiveLocale ?? AppPreferences.simplifiedChineseLocale)
     }
     .confirmationDialog(
       "选择下载备份时的 Token 合并策略",
@@ -649,6 +654,7 @@ struct MacRequestNetworkSettingsPane: View {
 
 struct MacCacheLogsSettingsPane: View {
   @Environment(AppState.self) private var appState
+  @Environment(AppPreferences.self) private var preferences: AppPreferences?
   @Environment(NavigationCoordinator.self) private var coordinator
   @Environment(ResourceSyncBus.self) private var syncBus
 
@@ -834,6 +840,7 @@ struct MacCacheLogsSettingsPane: View {
       ) {
         Task { await store.refreshCache() }
       }
+      .environment(\.locale, preferences?.effectiveLocale ?? AppPreferences.simplifiedChineseLocale)
     }
     .sheet(isPresented: $showsClearBackendDataConfirm) {
       SubStoreConfirmSheet.destructive(
@@ -855,6 +862,7 @@ struct MacCacheLogsSettingsPane: View {
           }
         }
       }
+      .environment(\.locale, preferences?.effectiveLocale ?? AppPreferences.simplifiedChineseLocale)
     }
     .onChange(of: store.draft, initial: true) { _, updated in
       draft = updated

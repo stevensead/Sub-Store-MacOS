@@ -302,6 +302,7 @@ struct MacSettingsDialogView: View {
     .onChange(of: coordinator.target, initial: true) { _, target in
       handleIncomingBackupTarget(target)
     }
+    .environment(\.locale, preferences.effectiveLocale)
   }
 
   // MARK: - 左侧固定 232pt 导航栏

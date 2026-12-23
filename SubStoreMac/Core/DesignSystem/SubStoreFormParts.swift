@@ -199,15 +199,40 @@ private enum DeskFormSegment {
   case card([Subview])
   case bare(Subview)
   case footnote(Subview)
+}
 
-  var id: AnyHashable {
-    switch self {
-    case .card(let group):
-      return AnyHashable(group.first?.id)
-    case .bare(let row):
-      return AnyHashable(row.id)
-    case .footnote(let row):
-      return AnyHashable(row.id)
+/// 为 `SubviewsCollection` 或 `[Subview]` 构造严格唯一且稳定的行标识序列：
+/// - 正常情况下每个子视图拥有独立的 `Subview.ID`，`occurrence` 恒为 `0`，条件行动态插删不会导致兄弟行状态错位；
+/// - 即使极端场景下存在重复 `Subview.ID`（如显式重复 `.id(...)` 或跨 macOS/SwiftUI 运行时行为差异），
+///   通过 `(baseID, occurrence)` 复合键兜底，杜绝 `ForEach` ID 碰撞与后续行被复用渲染为前一行副本。
+enum SubStoreSubviewIdentity {
+  struct OccurrenceKey<BaseID: Hashable>: Hashable {
+    let baseID: BaseID
+    let occurrence: Int
+  }
+
+  struct IdentifiedSubview: Identifiable {
+    let id: OccurrenceKey<Subview.ID>
+    let index: Int
+    let subview: Subview
+  }
+
+  static func uniqueKeys<ID: Hashable>(for rawIDs: [ID]) -> [OccurrenceKey<ID>] {
+    var seenCounts: [ID: Int] = [:]
+    seenCounts.reserveCapacity(rawIDs.count)
+    return rawIDs.map { rawID in
+      let occurrence = seenCounts[rawID, default: 0]
+      seenCounts[rawID] = occurrence + 1
+      return OccurrenceKey(baseID: rawID, occurrence: occurrence)
+    }
+  }
+
+  static func identifiedSubviews<S: Sequence>(from subviews: S) -> [IdentifiedSubview]
+  where S.Element == Subview {
+    let array = Array(subviews)
+    let keys = uniqueKeys(for: array.map(\.id))
+    return zip(array.indices, zip(keys, array)).map { index, pair in
+      IdentifiedSubview(id: pair.0, index: index, subview: pair.1)
     }
   }
 }
@@ -271,8 +296,10 @@ private struct DeskFormCardGroup: View {
     let horizontalPad = SubStoreMetrics.Spacing.formCardInnerHorizontal
 
     VStack(spacing: 0) {
-      ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-        if index > 0 {
+      let items = SubStoreSubviewIdentity.identifiedSubviews(from: rows)
+      ForEach(items) { item in
+        let row = item.subview
+        if item.index > 0 {
           Rectangle()
             .fill(SubStorePalette.lineSubtle)
             .frame(height: SubStoreMetrics.Size.hairline)

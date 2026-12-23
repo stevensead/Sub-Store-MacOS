@@ -68,14 +68,15 @@ struct MacSettingsGroup<Content: View>: View {
 
       VStack(spacing: 0) {
         Group(subviews: content) { subviews in
-          ForEach(Array(subviews.enumerated()), id: \.element.id) { index, subview in
-            if index > 0 {
+          let items = SubStoreSubviewIdentity.identifiedSubviews(from: subviews)
+          ForEach(items) { item in
+            if item.index > 0 {
               Rectangle()
                 .fill(SubStorePalette.lineSubtle)
                 .frame(height: SubStoreMetrics.Size.hairline)
                 .padding(.horizontal, 14)
             }
-            subview
+            item.subview
           }
         }
       }
@@ -153,7 +154,19 @@ struct MacSettingsRow<Trailing: View>: View {
           .frame(width: 2.5)
       }
     }
-    .id(itemID)
+    .optionalScrollID(itemID)
+  }
+}
+
+private extension View {
+  /// 仅当提供非空标识时附加显式 `.id(_:)`，避免多个未传 `id:` 的设置行共享同一 `Optional<String>.none` 引发 SwiftUI ID 碰撞。
+  @ViewBuilder
+  func optionalScrollID(_ id: String?) -> some View {
+    if let id, !id.isEmpty {
+      self.id(id)
+    } else {
+      self
+    }
   }
 }
 

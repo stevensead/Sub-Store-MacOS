@@ -32,29 +32,43 @@ struct SubStoreMacTests {
   }
 
   @Test @MainActor
-  func 应用语言支持系统中文英文俄文并持久化() throws {
+  func 应用语言默认简体中文且过渡期生效Locale恒为zhHans() throws {
     let suiteName = "SubStoreMacTests.\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: suiteName))
     defer { defaults.removePersistentDomain(forName: suiteName) }
 
+    // 1. 首次初始化默认简体中文
     let preferences = AppPreferences(defaults: defaults)
-    #expect(preferences.language == .system)
-    #expect(preferences.language.localeIdentifier == nil)
+    #expect(preferences.language == .simplifiedChinese)
+    #expect(preferences.effectiveLanguage == .simplifiedChinese)
+    #expect(preferences.effectiveLocale.identifier == "zh-Hans")
+    #expect(preferences.language.localeIdentifier == "zh-Hans")
 
-    preferences.language = .simplifiedChinese
-    #expect(preferences.language.locale.identifier == "zh-Hans")
-    #expect(AppPreferences(defaults: defaults).language == .simplifiedChinese)
+    // 2. 即使老用户历史 UserDefaults 存了 system / english / russian，保留持久化结构的同时过渡期生效 Locale 仍强制为 zh-Hans
+    for legacyLanguage in [AppPreferences.Language.system, .english, .russian] {
+      defaults.set(legacyLanguage.rawValue, forKey: "app.language")
+      let reloaded = AppPreferences(defaults: defaults)
+      #expect(reloaded.language == legacyLanguage)
+      #expect(reloaded.effectiveLanguage == .simplifiedChinese)
+      #expect(reloaded.effectiveLocale.identifier == "zh-Hans")
+    }
 
-    preferences.language = .english
-    #expect(preferences.language.locale.identifier == "en")
-    #expect(AppPreferences(defaults: defaults).language == .english)
+    // 3. 枚举自身的多语言元数据保持完整，便于下一阶段全量国际化直接启用
+    #expect(AppPreferences.Language.system.localeIdentifier == nil)
+    #expect(AppPreferences.Language.simplifiedChinese.locale.identifier == "zh-Hans")
+    #expect(AppPreferences.Language.english.locale.identifier == "en")
+    #expect(AppPreferences.Language.russian.locale.identifier == "ru")
 
-    preferences.language = .russian
-    #expect(preferences.language.locale.identifier == "ru")
-    #expect(AppPreferences(defaults: defaults).language == .russian)
-
+    // 4. 未知值回退简体中文；重置偏好后恢复为简体中文
     defaults.set("unsupported-language", forKey: "app.language")
-    #expect(AppPreferences(defaults: defaults).language == .system)
+    let fallback = AppPreferences(defaults: defaults)
+    #expect(fallback.language == .simplifiedChinese)
+
+    fallback.language = .english
+    fallback.resetInterfacePreferences()
+    #expect(fallback.language == .simplifiedChinese)
+    #expect(AppPreferences(defaults: defaults).language == .simplifiedChinese)
+    #expect(fallback.effectiveLocale.identifier == "zh-Hans")
   }
 
   @Test

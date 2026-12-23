@@ -164,24 +164,41 @@ struct ConnectionSetupView: View {
         }
       }
 
-      OnboardingMenuCapsule(
-        systemImage: "globe",
-        prefix: "语言",
-        value: preferences.language.title,
-        helpText: "切换应用显示语言",
-        accessibilityIdentifier: "引导页语言选择"
-      ) {
-        ForEach(AppPreferences.Language.allCases) { item in
-          Button {
-            guard preferences.language != item else { return }
-            WindowCrossFade.perform {
-              preferences.language = item
-            }
-          } label: {
-            if preferences.language == item {
-              Label(item.title, systemImage: "checkmark")
-            } else {
-              Text(verbatim: item.title)
+      if AppPreferences.isSimplifiedChineseTransitionLocked {
+        OnboardingMenuCapsule(
+          systemImage: "globe",
+          prefix: "语言",
+          value: AppPreferences.Language.simplifiedChinese.title,
+          helpText: "当前仅支持简体中文，更多语言正在完善中",
+          accessibilityIdentifier: "引导页语言选择"
+        ) {
+          Button {} label: {
+            Label(AppPreferences.Language.simplifiedChinese.title, systemImage: "checkmark")
+          }
+          Divider()
+          Text("更多语言正在完善中")
+        }
+        .disabled(true)
+      } else {
+        OnboardingMenuCapsule(
+          systemImage: "globe",
+          prefix: "语言",
+          value: preferences.language.title,
+          helpText: "切换应用显示语言",
+          accessibilityIdentifier: "引导页语言选择"
+        ) {
+          ForEach(AppPreferences.Language.allCases) { item in
+            Button {
+              guard preferences.language != item else { return }
+              WindowCrossFade.perform {
+                preferences.language = item
+              }
+            } label: {
+              if preferences.language == item {
+                Label(item.title, systemImage: "checkmark")
+              } else {
+                Text(verbatim: item.title)
+              }
             }
           }
         }

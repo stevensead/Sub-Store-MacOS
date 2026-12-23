@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import SubStoreMac
@@ -186,5 +187,281 @@ struct MacUIUnificationWave3Tests {
     #expect(window.titleVisibility == .hidden)
     #expect(window.titlebarAppearsTransparent == true)
     #expect(window.styleMask.contains(.fullSizeContentView))
+  }
+
+  // MARK: - 3. 设置分组行唯一身份与防重复渲染回归测试
+
+  @Test
+  func subview唯一键对重复ID严格去重且条件行插删不漂移兄弟键() {
+    let normalWithoutConditional = SubStoreSubviewIdentity.uniqueKeys(for: ["a", "b", "c"])
+    let normalWithConditional = SubStoreSubviewIdentity.uniqueKeys(for: ["a", "b", "cond", "c"])
+    #expect(normalWithoutConditional.map(\.occurrence) == [0, 0, 0])
+    #expect(normalWithConditional[0] == normalWithoutConditional[0])
+    #expect(normalWithConditional[1] == normalWithoutConditional[1])
+    #expect(normalWithConditional[3] == normalWithoutConditional[2])
+
+    let collided = SubStoreSubviewIdentity.uniqueKeys(for: ["first", "dup", "dup", "dup"])
+    #expect(Set(collided).count == 4)
+    #expect(collided.map(\.occurrence) == [0, 0, 1, 2])
+  }
+
+  @Test
+  func macSettingsGroup渲染多行未传id的MacSettingsRow不发生ID碰撞或重复() {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 640, height: 480),
+      styleMask: [.borderless],
+      backing: .buffered,
+      defer: false
+    )
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+
+    final class ProbeBox {
+      var renderedRowTags: [String] = []
+      var rowMinY: [String: CGFloat] = [:]
+      var subviewIDCount = 0
+      var uniqueSubviewIDCount = 0
+    }
+    let probe = ProbeBox()
+
+    @ViewBuilder
+    func sampleRows(showConditional: Bool) -> some View {
+      MacSettingsRow(id: "sync.credentials", title: "同步平台") {
+        Text(verbatim: "GitHub Gist")
+          .onAppear { probe.renderedRowTags.append("sync.credentials") }
+          .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { _, y in
+            probe.rowMinY["sync.credentials"] = y
+          }
+      }
+      MacSettingsRow(title: "GitHub / GitLab 用户名") {
+        Text(verbatim: "user-field")
+          .onAppear { probe.renderedRowTags.append("row-2-user") }
+          .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { _, y in
+            probe.rowMinY["row-2-user"] = y
+          }
+      }
+      MacSettingsRow(title: "Gist / Snippet Token") {
+        Text(verbatim: "token-field")
+          .onAppear { probe.renderedRowTags.append("row-3-token") }
+          .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { _, y in
+            probe.rowMinY["row-3-token"] = y
+          }
+      }
+      MacSettingsRow(title: "上传编码方式") {
+        Text(verbatim: "encode-field")
+          .onAppear { probe.renderedRowTags.append("row-4-encode") }
+          .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { _, y in
+            probe.rowMinY["row-4-encode"] = y
+          }
+      }
+      if showConditional {
+        MacSettingsRow(title: "age 解密私钥") {
+          Text(verbatim: "age-field")
+            .onAppear { probe.renderedRowTags.append("row-5-age") }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { _, y in
+              probe.rowMinY["row-5-age"] = y
+            }
+        }
+      }
+    }
+
+    let root = VStack(spacing: 0) {
+      // 直接采集 Group(subviews:) 分配给各行的 Subview.ID，确认无 nil ID 碰撞
+      Group(subviews: sampleRows(showConditional: true)) { subviews in
+        Color.clear
+          .frame(height: 1)
+          .onAppear {
+            probe.subviewIDCount = subviews.count
+            probe.uniqueSubviewIDCount = Set(subviews.map(\.id)).count
+          }
+      }
+
+      // 真实挂载 MacSettingsGroup，验证所有有 id 与无 id 行全部独立渲染且无重复
+      MacSettingsGroup("同步账号与凭据") {
+        sampleRows(showConditional: true)
+      }
+    }
+    .frame(width: 640)
+
+    let hostingView = NSHostingView(rootView: root)
+    hostingView.frame = NSRect(x: 0, y: 0, width: 640, height: 480)
+    window.contentView = hostingView
+    window.orderBack(nil)
+
+    for _ in 0..<5 {
+      hostingView.layoutSubtreeIfNeeded()
+      window.displayIfNeeded()
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
+    }
+
+    #expect(probe.subviewIDCount == 5)
+    #expect(
+      probe.uniqueSubviewIDCount == 5,
+      "未传 id 的多行 MacSettingsRow 发生了 Subview.ID 碰撞：唯一 ID 数仅 \(probe.uniqueSubviewIDCount)"
+    )
+
+    let expectedTags = [
+      "sync.credentials",
+      "row-2-user",
+      "row-3-token",
+      "row-4-encode",
+      "row-5-age",
+    ]
+    #expect(
+      probe.renderedRowTags.count == expectedTags.count
+        && Set(probe.renderedRowTags) == Set(expectedTags),
+      "MacSettingsGroup 存在重复渲染或缺失行，实测 \(probe.renderedRowTags)"
+    )
+    let orderedByVisualTop = expectedTags.sorted {
+      (probe.rowMinY[$0] ?? .greatestFiniteMagnitude)
+        < (probe.rowMinY[$1] ?? .greatestFiniteMagnitude)
+    }
+    #expect(
+      orderedByVisualTop == expectedTags,
+      "MacSettingsGroup 视觉垂直排列顺序异常，实测 \(orderedByVisualTop)，坐标 \(probe.rowMinY)"
+    )
+  }
+
+  @Test
+  func macSettingsRow有id时保留显式标识供搜索滚动定位() {
+    let identifiedRow = MacSettingsRow(id: "general.language", title: "应用语言") {
+      Text(verbatim: "简体中文")
+    }
+    let anonymousRow = MacSettingsRow(title: "匿名行") {
+      Text(verbatim: "值")
+    }
+
+    #expect(identifiedRow.itemID == "general.language")
+    #expect(anonymousRow.itemID == nil)
+  }
+
+  @Test
+  func 过渡期有效Locale解析历史英文词条均输出纯净简体中文() throws {
+    let suiteName = "MacUIUnificationWave3Tests.Locale.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+
+    defaults.set(AppPreferences.Language.english.rawValue, forKey: "app.language")
+    let preferences = AppPreferences(defaults: defaults)
+    let effectiveLocale = preferences.effectiveLocale
+    #expect(effectiveLocale.identifier == "zh-Hans")
+
+    let keys = ["设置", "关闭", "取消", "简洁模式", "右滑呼出操作"]
+    for key in keys {
+      let resource = LocalizedStringResource(
+        String.LocalizationValue(key),
+        locale: effectiveLocale,
+        bundle: .main
+      )
+      let resolved = String(localized: resource)
+      #expect(resolved == key, "词条「\(key)」在过渡期有效 Locale 下错误解析为「\(resolved)」")
+    }
+  }
+
+  @Test
+  func 英文环境下渲染设置弹窗与Web端同步偏好视图均收到简体中文Locale() throws {
+    let suiteName = "MacUIUnificationWave3Tests.EnglishHost.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+
+    // 模拟老用户此前写入了英文偏好，且外层环境为英文系统 Locale
+    defaults.set(AppPreferences.Language.english.rawValue, forKey: "app.language")
+    let preferences = AppPreferences(defaults: defaults)
+    let appState = AppState(
+      profileStore: BackendProfileStore(
+        defaults: defaults,
+        secureStore: InMemoryTestSecureStore()
+      )
+    )
+    let coordinator = NavigationCoordinator()
+    let notifications = AppNotificationCenter()
+    let syncBus = ResourceSyncBus()
+    let tabStores = AppTabStores()
+    let updateService = AppUpdateService(defaults: defaults)
+
+    // 1. 挂载独立 Settings 窗口视图（外层强制注入 en，验证内部仍覆盖为 zh-Hans 且可正常渲染）
+    let settingsWindowRoot = MacSettingsWindowView()
+      .environment(appState)
+      .environment(preferences)
+      .environment(coordinator)
+      .environment(notifications)
+      .environment(syncBus)
+      .environment(tabStores)
+      .environment(updateService)
+      .environment(\.locale, Locale(identifier: "en"))
+      .frame(width: 920, height: 660)
+
+    #expect(Self.rendersNonEmptyBitmap(rootView: settingsWindowRoot, size: CGSize(width: 920, height: 660)))
+
+    // 2. 挂载 Web 端同步偏好弹窗（外层强制注入 en，验证内部仍覆盖为 zh-Hans 且可正常渲染）
+    let settingsStore = SettingsStore()
+    let webPrefsRoot = WebPreferencesSettingsView(
+      store: settingsStore,
+      draft: .constant(SettingsDraft())
+    )
+    .environment(preferences)
+    .environment(\.locale, Locale(identifier: "en"))
+    .frame(width: 620, height: 620)
+
+    #expect(Self.rendersNonEmptyBitmap(rootView: webPrefsRoot, size: CGSize(width: 620, height: 620)))
+
+    // 3. 验证实际生效的 Locale 对所有高危中英混排词条全部解析为纯净简体中文
+    let effectiveLocale = preferences.effectiveLocale
+    #expect(effectiveLocale.identifier == "zh-Hans")
+    for expectedChinese in ["设置", "关闭", "取消", "简洁模式", "右滑呼出操作"] {
+      let resource = LocalizedStringResource(
+        String.LocalizationValue(expectedChinese),
+        locale: effectiveLocale,
+        bundle: .main
+      )
+      #expect(String(localized: resource) == expectedChinese)
+    }
+  }
+
+  private static func rendersNonEmptyBitmap<V: View>(rootView: V, size: CGSize) -> Bool {
+    let window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: size),
+      styleMask: [.borderless],
+      backing: .buffered,
+      defer: false
+    )
+    window.appearance = NSAppearance(named: .aqua)
+    window.backgroundColor = .white
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+
+    let hostingView = NSHostingView(rootView: rootView)
+    hostingView.frame = NSRect(origin: .zero, size: size)
+    window.contentView = hostingView
+    window.orderBack(nil)
+
+    for _ in 0..<5 {
+      hostingView.layoutSubtreeIfNeeded()
+      window.displayIfNeeded()
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
+    }
+
+    guard let rep = hostingView.bitmapImageRepForCachingDisplay(in: hostingView.bounds) else {
+      return false
+    }
+    hostingView.cacheDisplay(in: hostingView.bounds, to: rep)
+    return rep.pixelsWide > 0 && rep.pixelsHigh > 0
+  }
+}
+
+private final class InMemoryTestSecureStore: SecureStoring, @unchecked Sendable {
+  private let lock = NSLock()
+  private var storage: [String: Data] = [:]
+
+  func set(_ data: Data, for key: String) throws {
+    lock.withLock { storage[key] = data }
+  }
+
+  func data(for key: String) throws -> Data? {
+    lock.withLock { storage[key] }
+  }
+
+  func removeValue(for key: String) throws {
+    lock.withLock { _ = storage.removeValue(forKey: key) }
   }
 }

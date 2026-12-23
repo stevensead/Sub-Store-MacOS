@@ -75,17 +75,33 @@ struct AppearanceSettingsView: View {
             .pickerStyle(.segmented)
             .accessibilityIdentifier("设置外观选择")
 
-            SubStoreMenuSelectRow(
-              "应用语言",
-              selection: languageBinding,
-              options: AppPreferences.Language.allCases,
-              optionLabel: \.title
-            )
-            .accessibilityIdentifier("设置语言选择")
+            if AppPreferences.isSimplifiedChineseTransitionLocked {
+              SubStoreMenuSelectRow(
+                "应用语言",
+                selection: .constant(AppPreferences.Language.simplifiedChinese),
+                options: [AppPreferences.Language.simplifiedChinese],
+                optionLabel: \.title
+              )
+              .disabled(true)
+              .help("当前仅支持简体中文，更多语言正在完善中")
+              .accessibilityIdentifier("设置语言选择")
+            } else {
+              SubStoreMenuSelectRow(
+                "应用语言",
+                selection: languageBinding,
+                options: AppPreferences.Language.allCases,
+                optionLabel: \.title
+              )
+              .accessibilityIdentifier("设置语言选择")
+            }
           } header: {
             Text("外观与语言")
           } footer: {
-            Text("外观模式与简体中文 / English / Русский 界面语言切换后即时生效，无需重启应用。")
+            Text(
+              AppPreferences.isSimplifiedChineseTransitionLocked
+                ? "外观模式切换后即时生效；当前仅支持简体中文，更多语言正在完善中。"
+                : "外观模式与简体中文 / English / Русский 界面语言切换后即时生效，无需重启应用。"
+            )
           }
 
           Section {
@@ -251,52 +267,56 @@ struct AppearanceSettingsView: View {
       }
     }
     .sheet(item: $activeSheet) { sheet in
-      switch sheet {
-      case .webPreferences:
-        WebPreferencesSettingsView(store: store, draft: $draft)
-      case .imageFitHelp:
-        imageFitHelpSheet
-      case .confirmLocalClear:
-        SubStoreConfirmSheet.destructive(
-          title: "清理本地界面偏好",
-          headingIcon: "paintbrush.fill",
-          subject: SubStoreConfirmSheet.Subject(
-            icon: "paintbrush",
-            name: "本地界面偏好",
-            meta: "外观、语言与图标显示设置"
-          ),
-          reason: "将恢复系统外观、语言与图标显示设置，不会删除后端连接、资源或钥匙串数据。",
-          confirmTitle: "恢复默认",
-          confirmIcon: "arrow.counterclockwise"
-        ) {
-          WindowCrossFade.perform {
-            preferences.resetInterfacePreferences()
+      Group {
+        switch sheet {
+        case .webPreferences:
+          WebPreferencesSettingsView(store: store, draft: $draft)
+            .environment(preferences)
+        case .imageFitHelp:
+          imageFitHelpSheet
+        case .confirmLocalClear:
+          SubStoreConfirmSheet.destructive(
+            title: "清理本地界面偏好",
+            headingIcon: "paintbrush.fill",
+            subject: SubStoreConfirmSheet.Subject(
+              icon: "paintbrush",
+              name: "本地界面偏好",
+              meta: "外观、语言与图标显示设置"
+            ),
+            reason: "将恢复系统外观、语言与图标显示设置，不会删除后端连接、资源或钥匙串数据。",
+            confirmTitle: "恢复默认",
+            confirmIcon: "arrow.counterclockwise"
+          ) {
+            WindowCrossFade.perform {
+              preferences.resetInterfacePreferences()
+            }
+            notifications.show(
+              title: "本地界面偏好已重置",
+              kind: .success,
+              channel: "settings.local.reset"
+            )
           }
-          notifications.show(
-            title: "本地界面偏好已重置",
-            kind: .success,
-            channel: "settings.local.reset"
-          )
-        }
-      case .confirmBackendClear:
-        SubStoreConfirmSheet.destructive(
-          title: "永久清空后端全部数据",
-          headingIcon: "exclamationmark.triangle.fill",
-          subject: SubStoreConfirmSheet.Subject(
-            icon: "externaldrive.badge.xmark",
-            name: "当前后端全部数据",
-            meta: "订阅、文件、Artifact、分享、归档与设置"
-          ),
-          reason: "订阅、文件、Artifact、分享、归档和设置都将被清空且无法撤销。建议先在「同步与备份」导出完整本地备份。",
-          confirmTitle: "清空全部数据"
-        ) {
-          Task {
-            if await store.clearBackendData() {
-              syncBus.notifyAllChanged()
+        case .confirmBackendClear:
+          SubStoreConfirmSheet.destructive(
+            title: "永久清空后端全部数据",
+            headingIcon: "exclamationmark.triangle.fill",
+            subject: SubStoreConfirmSheet.Subject(
+              icon: "externaldrive.badge.xmark",
+              name: "当前后端全部数据",
+              meta: "订阅、文件、Artifact、分享、归档与设置"
+            ),
+            reason: "订阅、文件、Artifact、分享、归档和设置都将被清空且无法撤销。建议先在「同步与备份」导出完整本地备份。",
+            confirmTitle: "清空全部数据"
+          ) {
+            Task {
+              if await store.clearBackendData() {
+                syncBus.notifyAllChanged()
+              }
             }
           }
         }
       }
+      .environment(\.locale, preferences.effectiveLocale)
     }
     .onChange(of: store.draft, initial: true) { _, updated in
       draft = updated

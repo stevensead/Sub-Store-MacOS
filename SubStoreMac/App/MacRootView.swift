@@ -123,6 +123,7 @@ struct MacRootView: View {
         .environment(coordinator)
         .environment(notifications)
         .environment(syncBus)
+        .environment(\.locale, preferences.effectiveLocale)
     }
     .sheet(isPresented: $backendMenu.showsAddBackend) {
       ConnectionSetupView(mode: .addBackend)
@@ -130,11 +131,13 @@ struct MacRootView: View {
         .environment(preferences)
         .environment(coordinator)
         .environment(notifications)
+        .environment(\.locale, preferences.effectiveLocale)
         .frame(minWidth: 540, idealWidth: 580, minHeight: 520, idealHeight: 560)
     }
     .sheet(isPresented: $bindableUpdate.showsUpdateSheet) {
       AppUpdateSheetView()
         .environment(updateService)
+        .environment(\.locale, preferences.effectiveLocale)
     }
   }
 

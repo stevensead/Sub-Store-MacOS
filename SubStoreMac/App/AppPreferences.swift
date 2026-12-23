@@ -5,6 +5,25 @@ import SwiftUI
 @MainActor
 @Observable
 final class AppPreferences {
+  /// 全量多语言国际化完成前的短期过渡开关：
+  /// 开启时将运行期实际生效语言与 `Locale` 强制解析为简体中文（`zh-Hans`），
+  /// 避免英文等系统语言命中 `Localizable.xcstrings` 中约 11% 旧词条导致界面中英混排；
+  /// 保留 `Language` 枚举与持久化结构，后续完成全量国际化后将此开关置为 `false` 即可平滑恢复多语言。
+  nonisolated static let isSimplifiedChineseTransitionLocked = true
+
+  /// 过渡期强制生效的纯净简体中文 `Locale`。
+  nonisolated static let simplifiedChineseLocale = Locale(identifier: "zh-Hans")
+
+  /// 当前运行期实际生效的应用语言（过渡期内强制为 `.simplifiedChinese`）。
+  var effectiveLanguage: Language {
+    Self.isSimplifiedChineseTransitionLocked ? .simplifiedChinese : language
+  }
+
+  /// 当前运行期实际生效的 `Locale`（过渡期内强制为 `zh-Hans`，不受历史 `UserDefaults` 值影响）。
+  var effectiveLocale: Locale {
+    Self.isSimplifiedChineseTransitionLocked ? Self.simplifiedChineseLocale : language.locale
+  }
+
   enum Appearance: String, CaseIterable, Identifiable {
     case system
     case light
@@ -257,7 +276,7 @@ final class AppPreferences {
     brandFollowsIcon =
       defaults.object(forKey: Keys.brandFollowsIcon) as? Bool ?? true
     language =
-      Language(rawValue: defaults.string(forKey: Keys.language) ?? "") ?? .system
+      Language(rawValue: defaults.string(forKey: Keys.language) ?? "") ?? .simplifiedChinese
     defaultLaunchSection =
       AppSection(rawValue: defaults.string(forKey: Keys.defaultLaunchSection) ?? "")
       ?? .subscriptions
@@ -343,7 +362,7 @@ final class AppPreferences {
     selectedAppIcon = .original
     dockIconFollowsTheme = false
     brandFollowsIcon = true
-    language = .system
+    language = .simplifiedChinese
     defaultLaunchSection = .subscriptions
     subscriptionListViewMode = .singleColumn
     showFloatingRefreshButton = true

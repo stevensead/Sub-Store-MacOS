@@ -5,6 +5,7 @@ import SwiftUI
 /// 确保无论从主窗口左下角齿轮、`⌘,` 还是系统菜单栏「设置…」打开，都呈现完全一致的双栏设置体验。
 struct MacSettingsWindowView: View {
   @Environment(\.dismiss) private var dismiss
+  @Environment(AppPreferences.self) private var preferences
   @Environment(AppUpdateService.self) private var updateService
 
   var body: some View {
@@ -25,9 +26,11 @@ struct MacSettingsWindowView: View {
       idealHeight: 660
     )
     .tint(SubStorePalette.control)
+    .environment(\.locale, preferences.effectiveLocale)
     .sheet(isPresented: $bindableUpdate.showsUpdateSheet) {
       AppUpdateSheetView()
         .environment(updateService)
+        .environment(\.locale, preferences.effectiveLocale)
     }
   }
 }

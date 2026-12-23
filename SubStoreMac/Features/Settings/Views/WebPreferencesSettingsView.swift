@@ -3,6 +3,7 @@ import SwiftUI
 /// Web 端同步偏好弹窗：完整保留并同步全部后端 Web 前端配置字段，不影响 macOS 原生桌面布局。
 struct WebPreferencesSettingsView: View {
   @Environment(\.dismiss) private var dismiss
+  @Environment(AppPreferences.self) private var preferences: AppPreferences?
 
   let store: SettingsStore
   @Binding var draft: SettingsDraft
@@ -178,5 +179,6 @@ struct WebPreferencesSettingsView: View {
       }
     }
     .frame(minWidth: 560, idealWidth: 620, minHeight: 540, idealHeight: 620)
+    .environment(\.locale, preferences?.effectiveLocale ?? AppPreferences.simplifiedChineseLocale)
   }
 }

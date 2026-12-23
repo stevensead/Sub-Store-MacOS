@@ -33,21 +33,37 @@ struct MacGeneralSettingsPane: View {
 
       MacSettingsGroup(
         "基础偏好",
-        footnote: "界面语言切换后立即生效，无需重启应用。"
+        footnote: AppPreferences.isSimplifiedChineseTransitionLocked
+          ? "当前版本界面固定使用简体中文；更多语言国际化正在完善中。"
+          : "界面语言切换后立即生效，无需重启应用。"
       ) {
         MacSettingsRow(
           id: "general.language",
           title: "应用语言",
-          description: "支持跟随系统、简体中文、English 与 Русский",
+          description: AppPreferences.isSimplifiedChineseTransitionLocked
+            ? "当前仅支持简体中文，更多语言正在完善中"
+            : "支持跟随系统、简体中文、English 与 Русский",
           highlighted: searchResult.matchesItem("general.language")
         ) {
-          SubStoreMenuSelect(
-            selection: languageBinding,
-            options: AppPreferences.Language.allCases,
-            minWidth: 150,
-            label: \.title
-          )
-          .accessibilityIdentifier("设置语言选择")
+          if AppPreferences.isSimplifiedChineseTransitionLocked {
+            SubStoreMenuSelect(
+              selection: .constant(AppPreferences.Language.simplifiedChinese),
+              options: [AppPreferences.Language.simplifiedChinese],
+              minWidth: 150,
+              label: \.title
+            )
+            .disabled(true)
+            .help("当前仅支持简体中文，更多语言正在完善中")
+            .accessibilityIdentifier("设置语言选择")
+          } else {
+            SubStoreMenuSelect(
+              selection: languageBinding,
+              options: AppPreferences.Language.allCases,
+              minWidth: 150,
+              label: \.title
+            )
+            .accessibilityIdentifier("设置语言选择")
+          }
         }
 
         MacSettingsRow(
@@ -151,6 +167,7 @@ struct MacGeneralSettingsPane: View {
           channel: "settings.local.reset"
         )
       }
+      .environment(\.locale, preferences.effectiveLocale)
     }
   }
 }
@@ -368,10 +385,13 @@ struct MacAppearanceSettingsPane: View {
       switch sheet {
       case .webPreferences:
         WebPreferencesSettingsView(store: store, draft: $draft)
+          .environment(preferences)
+          .environment(\.locale, preferences.effectiveLocale)
       case .imageFitHelp:
         MacImageFitHelpSheet {
           activeSheet = nil
         }
+        .environment(\.locale, preferences.effectiveLocale)
       }
     }
     .onChange(of: store.draft, initial: true) { _, updated in
@@ -443,6 +463,7 @@ private struct MacImageFitHelpSheet: View {
 
 struct MacBackendsSettingsPane: View {
   @Environment(AppState.self) private var appState
+  @Environment(AppPreferences.self) private var preferences
   @Environment(AppNotificationCenter.self) private var notifications
   @Environment(ResourceSyncBus.self) private var syncBus
 
@@ -515,6 +536,7 @@ struct MacBackendsSettingsPane: View {
       BackendProfileEditorSheet(profile: profile)
         .environment(appState)
         .environment(notifications)
+        .environment(\.locale, preferences.effectiveLocale)
     }
     .sheet(item: $pendingDeletion) { profile in
       SubStoreConfirmSheet.destructive(
@@ -529,9 +551,12 @@ struct MacBackendsSettingsPane: View {
       ) {
         appState.removeBackend(profile, notifications: notifications)
       }
+      .environment(\.locale, preferences.effectiveLocale)
     }
     .sheet(isPresented: $showsAddBackendSheet) {
       ConnectionSetupView(mode: .addBackend)
+        .environment(preferences)
+        .environment(\.locale, preferences.effectiveLocale)
         .frame(minWidth: 540, idealWidth: 580, minHeight: 520, idealHeight: 560)
     }
   }

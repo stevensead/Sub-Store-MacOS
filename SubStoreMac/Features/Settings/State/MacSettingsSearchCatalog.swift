@@ -161,7 +161,7 @@ nonisolated enum MacSettingsSearchCatalog {
       section: .general,
       groupTitle: "基础偏好",
       title: "应用语言",
-      description: "切换简体中文、English、Русский 或跟随系统语言，立即生效",
+      description: "当前仅支持简体中文，更多语言正在完善中",
       keywords: ["language", "locale", "zh", "english", "russian", "中文", "英文", "俄文", "多语言"]
     ),
     MacSettingsSearchItem(

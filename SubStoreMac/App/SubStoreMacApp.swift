@@ -52,7 +52,7 @@ struct SubStoreMacApp: App {
           .environment(tabStores)
           .environment(updateService)
           .preferredColorScheme(preferences.appearance.colorScheme)
-          .environment(\.locale, preferences.language.locale)
+          .environment(\.locale, preferences.effectiveLocale)
           .onOpenURL { url in
             coordinator.handle(url)
           }
@@ -100,7 +100,7 @@ struct SubStoreMacApp: App {
         .environment(tabStores)
         .environment(updateService)
         .preferredColorScheme(preferences.appearance.colorScheme)
-        .environment(\.locale, preferences.language.locale)
+        .environment(\.locale, preferences.effectiveLocale)
     }
     .windowStyle(.hiddenTitleBar)
     .windowResizability(.contentMinSize)
