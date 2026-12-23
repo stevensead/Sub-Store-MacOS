@@ -310,13 +310,18 @@ struct AppUpdateServiceTests {
 
     let script = AppUpdateService.buildRestartReplaceScript(
       pid: 42_123,
-      sourceAppURL: URL(fileURLWithPath: "/tmp/new/SubStoreMac.app"),
-      targetAppURL: URL(fileURLWithPath: "/Applications/SubStoreMac.app"),
-      cleanupDirectoryURL: URL(fileURLWithPath: "/tmp/new")
+      sourceAppURL: URL(fileURLWithPath: "/tmp/new/Sub Store.app"),
+      targetAppURL: URL(fileURLWithPath: "/Applications/Sub Store.app"),
+      cleanupDirectoryURL: URL(fileURLWithPath: "/tmp/new"),
+      launchUID: 501
     )
     #expect(script.contains("PID=42123"))
+    #expect(script.contains("LAUNCH_UID=501"))
+    #expect(script.contains("trap '' HUP"))
+    #expect(script.contains("/usr/bin/ditto \"$SRC\" \"$STAGED\""))
     #expect(script.contains("com.apple.quarantine"))
     #expect(script.contains("/usr/bin/open -n"))
+    #expect(script.contains("/bin/launchctl asuser \"$LAUNCH_UID\""))
 
     // 设置搜索关键词命中校验
     for keyword in ["更新", "检查更新", "版本号"] {
@@ -325,6 +330,137 @@ struct AppUpdateServiceTests {
     }
     #expect(MacSettingsSearchCatalog.search("检查更新").matchesItem("about.update"))
     #expect(MacSettingsSearchCatalog.search("自动更新").matchesItem("about.autoUpdate"))
+  }
+
+  // MARK: - 6. 非沙盒真实 DMG 挂载提取与独立会话替换脚本端到端验证
+
+  @Test
+  func 非沙盒环境_真实临时DMG挂载提取并校验应用包且安全卸载卷() throws {
+    let fm = FileManager.default
+    let rootDir = fm.temporaryDirectory
+      .appendingPathComponent("AppUpdateDMGTest-\(UUID().uuidString)", isDirectory: true)
+    defer { try? fm.removeItem(at: rootDir) }
+
+    let stageDir = rootDir.appendingPathComponent("stage", isDirectory: true)
+    let workDir = rootDir.appendingPathComponent("work", isDirectory: true)
+    let dmgURL = rootDir.appendingPathComponent("Sub-Store-test.dmg")
+    let sampleApp = stageDir.appendingPathComponent("Sub Store.app", isDirectory: true)
+    let contentsDir = sampleApp.appendingPathComponent("Contents", isDirectory: true)
+    let macOSDir = contentsDir.appendingPathComponent("MacOS", isDirectory: true)
+    try fm.createDirectory(at: macOSDir, withIntermediateDirectories: true)
+
+    let infoPlist = """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+      <plist version="1.0">
+      <dict>
+        <key>CFBundleIdentifier</key>
+        <string>org.substore.SubStoreMac</string>
+        <key>CFBundleShortVersionString</key>
+        <string>1.0.2</string>
+      </dict>
+      </plist>
+      """
+    try infoPlist.write(
+      to: contentsDir.appendingPathComponent("Info.plist"),
+      atomically: true,
+      encoding: .utf8
+    )
+
+    let executableURL = macOSDir.appendingPathComponent("Sub Store")
+    try "#!/bin/sh\necho SubStoreV2\n".write(to: executableURL, atomically: true, encoding: .utf8)
+    try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executableURL.path)
+
+    // 使用系统 hdiutil 创建真实 UDZO DMG
+    let volumeName = "SubStoreTest-\(UUID().uuidString.prefix(8))"
+    let createProc = Process()
+    createProc.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+    createProc.arguments = [
+      "create",
+      "-volname", volumeName,
+      "-srcfolder", stageDir.path,
+      "-fs", "HFS+",
+      "-format", "UDZO",
+      "-ov",
+      dmgURL.path,
+    ]
+    createProc.standardOutput = FileHandle.nullDevice
+    createProc.standardError = FileHandle.nullDevice
+    try createProc.run()
+    createProc.waitUntilExit()
+    #expect(createProc.terminationStatus == 0, "测试临时 DMG 创建应成功")
+
+    // 执行真实挂载、提取、校验与卸载
+    let extractedApp = try AppUpdateService.extractAppBundle(from: dmgURL, workDirectory: workDir)
+    #expect(extractedApp.lastPathComponent == "Sub Store.app")
+    #expect(AppUpdateService.validateExtractedAppBundle(at: extractedApp))
+    let extractedBin = extractedApp.appendingPathComponent("Contents/MacOS/Sub Store")
+    #expect(try String(contentsOf: extractedBin, encoding: .utf8).contains("SubStoreV2"))
+
+    // 确认临时卷已彻底 detach
+    let mountedPath = "/Volumes/\(volumeName)"
+    #expect(!fm.fileExists(atPath: mountedPath), "提取完成后 DMG 卷必须已安全卸载")
+  }
+
+  @Test
+  func 非沙盒环境_独立会话启动替换脚本并完成原子替换与清理() async throws {
+    let fm = FileManager.default
+    let rootDir = fm.temporaryDirectory
+      .appendingPathComponent("AppUpdateReplaceTest-\(UUID().uuidString)", isDirectory: true)
+    defer { try? fm.removeItem(at: rootDir) }
+
+    let workDir = rootDir.appendingPathComponent("work", isDirectory: true)
+    let sourceApp = workDir.appendingPathComponent("Sub Store.app", isDirectory: true)
+    let targetApp = rootDir.appendingPathComponent("Sub Store.app", isDirectory: true)
+    try fm.createDirectory(at: sourceApp, withIntermediateDirectories: true)
+    try fm.createDirectory(at: targetApp, withIntermediateDirectories: true)
+
+    try "v1-old".write(
+      to: targetApp.appendingPathComponent("version.txt"),
+      atomically: true,
+      encoding: .utf8
+    )
+    try "v2-new".write(
+      to: sourceApp.appendingPathComponent("version.txt"),
+      atomically: true,
+      encoding: .utf8
+    )
+
+    // 生成真实替换脚本，并将末尾 open 命令替换为写入完成标记（避免单测中真正启动假 .app）
+    let doneMarker = rootDir.appendingPathComponent("replace-done.marker")
+    let rawScript = AppUpdateService.buildRestartReplaceScript(
+      pid: 999_999,
+      sourceAppURL: sourceApp,
+      targetAppURL: targetApp,
+      cleanupDirectoryURL: workDir
+    )
+    let testScript = rawScript.replacingOccurrences(
+      of: "/usr/bin/open -n \"$DST\"",
+      with: "/usr/bin/touch '\(doneMarker.path)'"
+    )
+    let scriptURL = workDir.appendingPathComponent("install-update.sh")
+    try testScript.write(to: scriptURL, atomically: true, encoding: .utf8)
+    try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
+
+    // 通过 posix_spawn + POSIX_SPAWN_SETSID 启动脱离父进程的替换脚本
+    let launched = AppUpdateService.launchDetachedShellScript(at: scriptURL)
+    #expect(launched)
+
+    // 轮询等待脚本在独立会话中完成原子替换（上限 5 秒）
+    for _ in 0..<50 {
+      if fm.fileExists(atPath: doneMarker.path) {
+        break
+      }
+      try await Task.sleep(for: .milliseconds(100))
+    }
+
+    #expect(fm.fileExists(atPath: doneMarker.path), "独立会话替换脚本应在超时前完成执行")
+    let replacedVersion = try String(
+      contentsOf: targetApp.appendingPathComponent("version.txt"),
+      encoding: .utf8
+    )
+    #expect(replacedVersion == "v2-new")
+    #expect(!fm.fileExists(atPath: workDir.path), "临时工作目录应被自动清理")
   }
 }
 

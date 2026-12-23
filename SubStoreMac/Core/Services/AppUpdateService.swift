@@ -1,5 +1,6 @@
 import AppKit
 import CryptoKit
+import Darwin
 import Foundation
 import Observation
 
@@ -805,25 +806,35 @@ final class AppUpdateService {
     return false
   }
 
-  /// 生成等待当前进程退出、备份旧版、原子替换、清除 quarantine 并重启新版的 Shell 脚本。
+  /// 生成等待当前进程退出、暂存拷贝、原子替换、清除 quarantine 并重启新版的 Shell 脚本。
   nonisolated static func buildRestartReplaceScript(
     pid: Int32,
     sourceAppURL: URL,
     targetAppURL: URL,
-    cleanupDirectoryURL: URL
+    cleanupDirectoryURL: URL,
+    launchUID: uid_t = getuid()
   ) -> String {
     let quotedSrc = shellQuote(sourceAppURL.path)
     let quotedDst = shellQuote(targetAppURL.path)
+    let quotedStaged = shellQuote("\(targetAppURL.path).substore-new.\(pid)")
     let quotedBackup = shellQuote("\(targetAppURL.path).substore-old.\(pid)")
     let quotedCleanup = shellQuote(cleanupDirectoryURL.path)
     return """
       #!/bin/sh
       set -e
+      trap '' HUP
+
       PID=\(pid)
+      LAUNCH_UID=\(launchUID)
       SRC=\(quotedSrc)
       DST=\(quotedDst)
+      STAGED=\(quotedStaged)
       BAK=\(quotedBackup)
       TMP=\(quotedCleanup)
+
+      cleanup_staging() {
+        /bin/rm -rf "$STAGED" "$TMP" 2>/dev/null || true
+      }
 
       # 等待旧版本进程退出（最多 30 秒）
       i=0
@@ -831,24 +842,40 @@ final class AppUpdateService {
         /bin/sleep 0.2
         i=$((i + 1))
         if [ "$i" -ge 150 ]; then
-          break
+          cleanup_staging
+          exit 1
         fi
       done
 
-      /bin/rm -rf "$BAK"
+      # 先通过 ditto 拷贝至目标同级暂存路径，兼容跨文件系统并保留权限与符号链接
+      /bin/rm -rf "$STAGED" "$BAK"
+      if ! /usr/bin/ditto "$SRC" "$STAGED"; then
+        cleanup_staging
+        exit 1
+      fi
+      /usr/bin/xattr -dr com.apple.quarantine "$STAGED" 2>/dev/null || true
+
+      # 在同一父目录下执行原子备份与替换
       if [ -d "$DST" ]; then
-        /bin/mv "$DST" "$BAK"
+        if ! /bin/mv "$DST" "$BAK"; then
+          cleanup_staging
+          exit 1
+        fi
       fi
 
-      if /bin/mv "$SRC" "$DST"; then
+      if /bin/mv "$STAGED" "$DST"; then
         /usr/bin/xattr -dr com.apple.quarantine "$DST" 2>/dev/null || true
-        /bin/rm -rf "$BAK" "$TMP"
-        /usr/bin/open -n "$DST"
+        /bin/rm -rf "$BAK" "$TMP" 2>/dev/null || true
+        if [ "$(/usr/bin/id -u)" -eq 0 ] && [ "$LAUNCH_UID" -ne 0 ]; then
+          /bin/launchctl asuser "$LAUNCH_UID" /usr/bin/open -n "$DST" || /usr/bin/open -n "$DST"
+        else
+          /usr/bin/open -n "$DST"
+        fi
       else
         if [ -d "$BAK" ]; then
           /bin/mv "$BAK" "$DST" || true
         fi
-        /bin/rm -rf "$TMP"
+        cleanup_staging
         exit 1
       fi
       """
@@ -871,7 +898,7 @@ final class AppUpdateService {
 
   // MARK: - 内部解压与拉起工具
 
-  private nonisolated static func extractAppBundle(
+  nonisolated static func extractAppBundle(
     from packageURL: URL,
     workDirectory: URL
   ) throws -> URL {
@@ -880,22 +907,43 @@ final class AppUpdateService {
     try FileManager.default.createDirectory(at: extractedDir, withIntermediateDirectories: true)
 
     if lower.hasSuffix(".dmg") {
+      let mountDir = workDirectory.appendingPathComponent("mount", isDirectory: true)
+      try FileManager.default.createDirectory(at: mountDir, withIntermediateDirectories: true)
+
+      // 注意：不可同时传 `-quiet` 与 `-plist`，否则 hdiutil 会抑制 plist 输出导致无法解析挂载点。
       let attach = try runProcess(
         executable: "/usr/bin/hdiutil",
-        arguments: ["attach", packageURL.path, "-nobrowse", "-quiet", "-plist"]
+        arguments: [
+          "attach",
+          packageURL.path,
+          "-readonly",
+          "-nobrowse",
+          "-noautoopen",
+          "-noverify",
+          "-mountpoint",
+          mountDir.path,
+          "-plist",
+        ]
       )
       guard attach.exitCode == 0 else {
         throw AppUpdateError.extractFailed(
           attach.stderr.isEmpty ? L10n.tr("hdiutil attach 失败") : attach.stderr)
       }
-      guard let mountPoint = parseMountPoint(fromHdiutilPlistData: attach.stdoutData) else {
-        throw AppUpdateError.extractFailed(L10n.tr("未解析到 DMG 挂载点"))
-      }
+      let mountPoint = parseMountPoint(fromHdiutilPlistData: attach.stdoutData) ?? mountDir.path
       defer {
-        _ = try? runProcess(
+        let normalDetach = try? runProcess(
           executable: "/usr/bin/hdiutil",
           arguments: ["detach", mountPoint, "-quiet"]
         )
+        if normalDetach?.exitCode != 0 {
+          _ = try? runProcess(
+            executable: "/usr/bin/hdiutil",
+            arguments: ["detach", mountPoint, "-force", "-quiet"]
+          )
+        }
+      }
+      guard FileManager.default.fileExists(atPath: mountPoint) else {
+        throw AppUpdateError.extractFailed(L10n.tr("未解析到 DMG 挂载点"))
       }
       guard let mountedApp = findFirstAppBundle(in: URL(fileURLWithPath: mountPoint)) else {
         throw AppUpdateError.invalidAppBundle
@@ -930,10 +978,17 @@ final class AppUpdateService {
     throw AppUpdateError.extractFailed(L10n.tr("不支持的安装包格式"))
   }
 
-  private nonisolated static func parseMountPoint(fromHdiutilPlistData data: Data) -> String? {
+  nonisolated static func parseMountPoint(fromHdiutilPlistData data: Data) -> String? {
+    let xmlMarker = Data("<?xml".utf8)
+    let candidateData: Data
+    if let range = data.range(of: xmlMarker), range.lowerBound > data.startIndex {
+      candidateData = Data(data[range.lowerBound...])
+    } else {
+      candidateData = data
+    }
     guard
       let plist = try? PropertyListSerialization.propertyList(
-        from: data,
+        from: candidateData,
         options: [],
         format: nil
       ) as? [String: Any],
@@ -993,26 +1048,70 @@ final class AppUpdateService {
     }
   }
 
-  private nonisolated static func launchDetachedShellScript(at scriptURL: URL) -> Bool {
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/bin/sh")
-    process.arguments = [
-      "-c", "/usr/bin/nohup /bin/sh \(shellQuote(scriptURL.path)) >/dev/null 2>&1 &",
-    ]
-    do {
-      try process.run()
-      return true
-    } catch {
+  /// 使用 `posix_spawn` + `POSIX_SPAWN_SETSID` 创建独立会话并断开标准 IO，
+  /// 确保脚本在 `NSApp.terminate(nil)` 退出原进程后不会被进程组信号一并终止。
+  nonisolated static func launchDetachedShellScript(at scriptURL: URL) -> Bool {
+    var fileActions: posix_spawn_file_actions_t?
+    guard posix_spawn_file_actions_init(&fileActions) == 0 else {
       return false
     }
+    defer { posix_spawn_file_actions_destroy(&fileActions) }
+
+    posix_spawn_file_actions_addopen(&fileActions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
+    posix_spawn_file_actions_addopen(&fileActions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0)
+    posix_spawn_file_actions_addopen(&fileActions, STDERR_FILENO, "/dev/null", O_WRONLY, 0)
+
+    var attributes: posix_spawnattr_t?
+    guard posix_spawnattr_init(&attributes) == 0 else {
+      return false
+    }
+    defer { posix_spawnattr_destroy(&attributes) }
+
+    guard posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID)) == 0 else {
+      return false
+    }
+
+    let argvStrings = ["/bin/sh", scriptURL.path]
+    var cArgs: [UnsafeMutablePointer<CChar>?] = argvStrings.map { strdup($0) }
+    cArgs.append(nil)
+    defer {
+      for ptr in cArgs where ptr != nil {
+        free(ptr)
+      }
+    }
+
+    let envStrings = ProcessInfo.processInfo.environment.map { "\($0.key)=\($0.value)" }
+    var cEnv: [UnsafeMutablePointer<CChar>?] = envStrings.map { strdup($0) }
+    cEnv.append(nil)
+    defer {
+      for ptr in cEnv where ptr != nil {
+        free(ptr)
+      }
+    }
+
+    var childPID: pid_t = 0
+    let spawnResult = posix_spawn(
+      &childPID,
+      "/bin/sh",
+      &fileActions,
+      &attributes,
+      &cArgs,
+      &cEnv
+    )
+    return spawnResult == 0 && childPID > 0
   }
 
   private static func launchScriptWithAdministratorPrivileges(at scriptURL: URL) -> Bool {
-    let escapedPath = scriptURL.path
+    // 严格先按 shell 单引号转义再按 AppleScript 字符串转义，
+    // 同时重定向 stdin/stdout/stderr（</dev/null >/dev/null 2>&1 &）避免 do shell script 阻塞死锁。
+    let shellCommand =
+      "/usr/bin/nohup /bin/sh \(shellQuote(scriptURL.path)) </dev/null >/dev/null 2>&1 &"
+    let escapedForAppleScript =
+      shellCommand
       .replacingOccurrences(of: "\\", with: "\\\\")
       .replacingOccurrences(of: "\"", with: "\\\"")
     let appleScriptSource =
-      "do shell script \"/usr/bin/nohup /bin/sh \\\"\(escapedPath)\\\" >/dev/null 2>&1 &\" with administrator privileges"
+      "do shell script \"\(escapedForAppleScript)\" with administrator privileges"
     guard let script = NSAppleScript(source: appleScriptSource) else { return false }
     var errorInfo: NSDictionary?
     _ = script.executeAndReturnError(&errorInfo)
@@ -1026,18 +1125,39 @@ final class AppUpdateService {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: executable)
     process.arguments = arguments
+    process.standardInput = FileHandle.nullDevice
     let outPipe = Pipe()
     let errPipe = Pipe()
     process.standardOutput = outPipe
     process.standardError = errPipe
     try process.run()
-    let outData = outPipe.fileHandleForReading.readDataToEndOfFile()
-    let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+
+    final class DataBox: @unchecked Sendable {
+      var data = Data()
+    }
+    let outBox = DataBox()
+    let errBox = DataBox()
+    let readGroup = DispatchGroup()
+
+    readGroup.enter()
+    DispatchQueue.global(qos: .userInitiated).async {
+      outBox.data = outPipe.fileHandleForReading.readDataToEndOfFile()
+      readGroup.leave()
+    }
+
+    readGroup.enter()
+    DispatchQueue.global(qos: .userInitiated).async {
+      errBox.data = errPipe.fileHandleForReading.readDataToEndOfFile()
+      readGroup.leave()
+    }
+
     process.waitUntilExit()
+    readGroup.wait()
+
     let errText =
-      String(data: errData, encoding: .utf8)?
+      String(data: errBox.data, encoding: .utf8)?
       .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    return (process.terminationStatus, outData, errText)
+    return (process.terminationStatus, outBox.data, errText)
   }
 
   private nonisolated static func shellQuote(_ value: String) -> String {

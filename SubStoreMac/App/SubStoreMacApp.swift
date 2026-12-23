@@ -6,21 +6,42 @@ struct SubStoreMacApp: App {
     ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
   }
 
-  @State private var appState: AppState = {
-    if SubStoreMacApp.isRunningUnitTests {
+  @State private var appState: AppState
+  @State private var preferences: AppPreferences
+  @State private var coordinator: NavigationCoordinator
+  @State private var notifications: AppNotificationCenter
+  @State private var syncBus: ResourceSyncBus
+  @State private var tabStores: AppTabStores
+  @State private var updateService: AppUpdateService
+
+  init() {
+    if Self.isRunningUnitTests {
       let suiteName = "org.substore.SubStoreMac.testHost.\(UUID().uuidString)"
       let defaults = UserDefaults(suiteName: suiteName) ?? .standard
       let store = BackendProfileStore(defaults: defaults, secureStore: TestHostMemorySecureStore())
-      return AppState(profileStore: store)
+      _appState = State(initialValue: AppState(profileStore: store))
+      _preferences = State(
+        initialValue: AppPreferences(defaults: defaults, syncsGlobalLocalization: false)
+      )
+      _coordinator = State(initialValue: NavigationCoordinator())
+      _notifications = State(initialValue: AppNotificationCenter())
+      _syncBus = State(initialValue: ResourceSyncBus())
+      _tabStores = State(initialValue: AppTabStores())
+      _updateService = State(
+        initialValue: AppUpdateService(defaults: defaults, isRunningUnitTests: true)
+      )
+    } else {
+      // 必须在任何读取 UserDefaults.standard 或 vault.bin 的对象初始化前同步完成旧沙盒容器迁移。
+      SandboxContainerMigrator.migrateIfNeeded()
+      _appState = State(initialValue: AppState())
+      _preferences = State(initialValue: AppPreferences())
+      _coordinator = State(initialValue: NavigationCoordinator())
+      _notifications = State(initialValue: AppNotificationCenter())
+      _syncBus = State(initialValue: ResourceSyncBus())
+      _tabStores = State(initialValue: AppTabStores())
+      _updateService = State(initialValue: AppUpdateService())
     }
-    return AppState()
-  }()
-  @State private var preferences = AppPreferences()
-  @State private var coordinator = NavigationCoordinator()
-  @State private var notifications = AppNotificationCenter()
-  @State private var syncBus = ResourceSyncBus()
-  @State private var tabStores = AppTabStores()
-  @State private var updateService = AppUpdateService()
+  }
 
   var body: some Scene {
     WindowGroup("Sub Store") {
