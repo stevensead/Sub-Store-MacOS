@@ -110,13 +110,13 @@ struct OperatorContractsTests {
     #expect(flagDraft.mode == .add)
     #expect(flagDraft.tw == .ws)
     #expect(flagDraft.preservedArguments["extra"] == .bool(true))
-    #expect(ProcessSummaryFormatter.summarize(flagProcess) == "添加旗帜 · TW→WS")
+    #expect(ProcessSummaryFormatter.summarize(flagProcess) == L10n.tr("添加旗帜 · TW→%@", "WS"))
 
     flagDraft.mode = .remove
     let updatedFlag = OperatorArgumentsContract.applying(.flag(flagDraft), to: flagProcess)
     #expect(updatedFlag.args?.objectValue?["mode"] == .string("remove"))
     #expect(updatedFlag.args?.objectValue?["extra"] == .bool(true))
-    #expect(ProcessSummaryFormatter.summarize(updatedFlag) == "移除旗帜")
+    #expect(ProcessSummaryFormatter.summarize(updatedFlag) == L10n.tr("移除旗帜"))
 
     // Sort Operator 必须是顶层 JSON String
     let sortProcess = SubscriptionProcess(
@@ -124,7 +124,7 @@ struct OperatorContractsTests {
     let sortDraft = SortOperatorDraft.parse(from: sortProcess.args)
     #expect(sortDraft.order == .random)
     #expect(sortDraft.encodeToJSONValue() == .string("random"))
-    #expect(ProcessSummaryFormatter.summarize(sortProcess) == "随机排序")
+    #expect(ProcessSummaryFormatter.summarize(sortProcess) == L10n.tr("随机排序"))
   }
 
   @Test
@@ -178,7 +178,10 @@ struct OperatorContractsTests {
 
     let summaryProcess = OperatorArgumentsContract.applying(
       .resolveDomain(draft), to: legacyProcess)
-    #expect(ProcessSummaryFormatter.summarize(summaryProcess) == "自定义 DNS · IPv6 · 移除失败")
+    #expect(
+      ProcessSummaryFormatter.summarize(summaryProcess)
+        == "\(L10n.tr("自定义 DNS")) · IPv6 · \(L10n.tr("移除失败"))"
+    )
   }
 
   // MARK: - 家族 B：Region Filter / Type Filter（含 30 协议与旧数组兼容）
@@ -205,7 +208,11 @@ struct OperatorContractsTests {
     let savedRegion = OperatorArgumentsContract.applying(
       .regionFilter(regionDraft), to: legacyRegion)
     #expect(savedRegion.args?.objectValue?["keep"] == .bool(true))
-    #expect(ProcessSummaryFormatter.summarize(savedRegion) == "保留 · HK, TW, SG, JP 等 9 项")
+    let expectedRegionList = L10n.tr("%@ 等 %lld %@", "HK, TW, SG, JP", 9, L10n.tr("项"))
+    #expect(
+      ProcessSummaryFormatter.summarize(savedRegion)
+        == L10n.tr("%@ · %@", L10n.tr("保留"), expectedRegionList)
+    )
 
     // 旧版裸数组兼容 Type Filter
     let legacyType = SubscriptionProcess(
@@ -219,7 +226,11 @@ struct OperatorContractsTests {
     #expect(typeDraft.keep == true)
     #expect(typeDraft.values == ["vless", "hysteria2", "trojan", "future-proto"])
     #expect(typeDraft.encodeToJSONValue().objectValue?["keep"] == .bool(true))
-    #expect(ProcessSummaryFormatter.summarize(legacyType) == "保留 · VLESS, HY2, Trojan 等 4 种协议")
+    let expectedTypeList = L10n.tr("%@ 等 %lld %@", "VLESS, HY2, Trojan", 4, L10n.tr("种协议"))
+    #expect(
+      ProcessSummaryFormatter.summarize(legacyType)
+        == L10n.tr("%@ · %@", L10n.tr("保留"), expectedTypeList)
+    )
   }
 
   // MARK: - 家族 C：4 种正则处理器
@@ -238,7 +249,10 @@ struct OperatorContractsTests {
     #expect(filterDraft.keep == false)
     #expect(filterDraft.rules.map(\.pattern) == ["过期", "剩余"])
     #expect(filterDraft.encodeToJSONValue().objectValue?["x"] == .number(1))
-    #expect(ProcessSummaryFormatter.summarize(filterProcess) == "移除 · 2 条正则")
+    #expect(
+      ProcessSummaryFormatter.summarize(filterProcess)
+        == L10n.tr("%@ · %lld 条正则", L10n.tr("移除"), 2)
+    )
 
     // Regex Sort Operator（兼容旧版裸数组）
     let legacySort = SubscriptionProcess(
@@ -252,7 +266,10 @@ struct OperatorContractsTests {
     let encodedSort = sortDraft.encodeToJSONValue()
     #expect(encodedSort.objectValue?["order"] == .string("asc"))
     #expect(encodedSort.objectValue?["expressions"]?.arrayValue?.count == 2)
-    #expect(ProcessSummaryFormatter.summarize(legacySort) == "正则排序 (asc) · 2 条")
+    #expect(
+      ProcessSummaryFormatter.summarize(legacySort)
+        == L10n.tr("正则排序 (%@) · %lld 条", "asc", 2)
+    )
 
     // Regex Delete Operator（顶层 Array）
     let deleteProcess = SubscriptionProcess(
@@ -263,7 +280,10 @@ struct OperatorContractsTests {
     let deleteDraft = RegexDeleteOperatorDraft.parse(from: deleteProcess.args)
     #expect(deleteDraft.expressions.map(\.pattern) == ["\\[.*?\\]", "广告"])
     #expect(deleteDraft.encodeToJSONValue() == deleteProcess.args)
-    #expect(ProcessSummaryFormatter.summarize(deleteProcess) == "删除匹配 · 2 条正则")
+    #expect(
+      ProcessSummaryFormatter.summarize(deleteProcess)
+        == L10n.tr("删除匹配 · %lld 条正则", 2)
+    )
 
     // Regex Rename Operator（顶层 Array of Objects + 未知字段保留）
     let renameProcess = SubscriptionProcess(
@@ -278,7 +298,10 @@ struct OperatorContractsTests {
     #expect(renameDraft.rules[0].expr == "Hong Kong")
     #expect(renameDraft.rules[0].now == "香港")
     #expect(renameDraft.encodeToJSONValue() == renameProcess.args)
-    #expect(ProcessSummaryFormatter.summarize(renameProcess) == "重命名 · 1 组规则")
+    #expect(
+      ProcessSummaryFormatter.summarize(renameProcess)
+        == L10n.tr("重命名 · %lld 组规则", 1)
+    )
 
     // 非法正则返回错误提示
     #expect(RegexSyntaxChecker.validationMessage(for: "[unclosed") != nil)
@@ -304,7 +327,10 @@ struct OperatorContractsTests {
     var draft = HandleDuplicateOperatorDraft.parse(from: dupProcess.args)
     #expect(draft.fields == ["name", "server"])
     #expect(draft.previewRenamedSamples(baseName: "香港", count: 3) == ["香港-1", "香港-2", "香港-3"])
-    #expect(ProcessSummaryFormatter.summarize(dupProcess) == #"重命名 · 后缀 "-" · 按 name, server"#)
+    #expect(
+      ProcessSummaryFormatter.summarize(dupProcess)
+        == L10n.tr("重命名 · %@ \"%@\" · 按 %@", L10n.tr("后缀"), "-", "name, server")
+    )
 
     draft.position = .front
     draft.link = " "
@@ -314,7 +340,9 @@ struct OperatorContractsTests {
     draft.action = .delete
     let updated = OperatorArgumentsContract.applying(.handleDuplicate(draft), to: dupProcess)
     #expect(updated.args?.objectValue?["extra"] == .string("ok"))
-    #expect(ProcessSummaryFormatter.summarize(updated) == "删除重复 · 按 name, server")
+    #expect(
+      ProcessSummaryFormatter.summarize(updated) == L10n.tr("删除重复 · 按 %@", "name, server")
+    )
   }
 
   @Test
@@ -336,7 +364,10 @@ struct OperatorContractsTests {
     #expect(draft.includeUnsupportedProxy == true)
     #expect(draft.position == .replace)
     #expect(draft.encodeToJSONValue() == addProcess.args)
-    #expect(ProcessSummaryFormatter.summarize(addProcess) == "组合「主力机场」· 替换 proxies")
+    #expect(
+      ProcessSummaryFormatter.summarize(addProcess)
+        == L10n.tr("%@「%@」· %@", L10n.tr("组合"), "主力机场", L10n.tr("替换 proxies"))
+    )
 
     // 未知第三方扩展处理器回退为 unsupported 并完整透传 args
     let unknown = SubscriptionProcess(

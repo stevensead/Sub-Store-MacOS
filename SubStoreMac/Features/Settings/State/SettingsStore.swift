@@ -121,7 +121,7 @@ final class SettingsStore {
     guard force || loadState == .idle || isFailed else { return }
     let hadLoadedBefore = loadState == .loaded || loadState == .refreshing
     guard let baseURL, let service else {
-      loadState = .failed("尚未连接后端")
+      loadState = .failed(L10n.tr("尚未连接后端"))
       return
     }
     loadState = (silent || hadLoadedBefore) ? .refreshing : .loading
@@ -155,30 +155,30 @@ final class SettingsStore {
 
   func saveGitHub(_ updated: SettingsDraft) async -> Bool {
     guard updated.isGitHubValid else {
-      writeState = .failed("GitHub／Gist 参数无效，请检查超时、批次和 age 私钥")
+      writeState = .failed(L10n.tr("GitHub／Gist 参数无效，请检查超时、批次和 age 私钥"))
       return false
     }
-    return await save(updated, patch: updated.githubPatch, section: "GitHub／Gist")
+    return await save(updated, patch: updated.githubPatch, section: L10n.tr("GitHub／Gist"))
   }
 
   func saveRequest(_ updated: SettingsDraft) async -> Bool {
     guard updated.isRequestValid else {
-      writeState = .failed("请求配置无效：超时和并发数必须符合范围")
+      writeState = .failed(L10n.tr("请求配置无效：超时和并发数必须符合范围"))
       return false
     }
-    return await save(updated, patch: updated.requestPatch, section: "请求")
+    return await save(updated, patch: updated.requestPatch, section: L10n.tr("请求"))
   }
 
   func saveCache(_ updated: SettingsDraft) async -> Bool {
     guard updated.isCacheValid else {
-      writeState = .failed("缓存配置无效：TTL 必须为正数，日志上限不能为负数")
+      writeState = .failed(L10n.tr("缓存配置无效：TTL 必须为正数，日志上限不能为负数"))
       return false
     }
-    return await save(updated, patch: updated.cachePatch, section: "缓存与日志")
+    return await save(updated, patch: updated.cachePatch, section: L10n.tr("缓存与日志"))
   }
 
   func saveAppearance(_ updated: SettingsDraft) async -> Bool {
-    await save(updated, patch: updated.appearancePatch, section: "前端外观")
+    await save(updated, patch: updated.appearancePatch, section: L10n.tr("前端外观"))
   }
 
   /// 快捷上传当前后端数据至云端（供侧边栏同步快捷卡调用）。
@@ -206,16 +206,18 @@ final class SettingsStore {
     tokenStrategy: GistDownloadTokenStrategy? = nil
   ) async {
     guard !draft.gistToken.isEmpty else {
-      writeState = .failed("请先配置 Gist Token")
+      writeState = .failed(L10n.tr("请先配置 Gist Token"))
       return
     }
     if draft.gistUpload == .age, draft.ageSecretKey.isEmpty {
-      writeState = .failed("age 备份需要先配置私钥")
+      writeState = .failed(L10n.tr("age 备份需要先配置私钥"))
       return
     }
-    writeState = .submitting(action == .upload ? "正在上传 Gist 备份" : "正在下载 Gist 备份")
+    writeState = .submitting(
+      action == .upload ? L10n.tr("正在上传 Gist 备份") : L10n.tr("正在下载 Gist 备份")
+    )
     guard let baseURL, let service else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return
     }
     do {
@@ -226,7 +228,9 @@ final class SettingsStore {
         baseURL: baseURL
       )
       await load(force: true)
-      writeState = .succeeded(action == .upload ? "Gist 备份上传成功" : "Gist 备份下载成功")
+      writeState = .succeeded(
+        action == .upload ? L10n.tr("Gist 备份上传成功") : L10n.tr("Gist 备份下载成功")
+      )
     } catch {
       writeState = .failed(error.localizedDescription)
     }
@@ -239,7 +243,7 @@ final class SettingsStore {
 
   /// 获取完整后端备份二进制负载（供 macOS `NSSavePanel` 原生保存对话框写入用户选定路径）。
   func exportBackupPayload() async -> BackupPayload? {
-    writeState = .submitting("正在导出完整备份")
+    writeState = .submitting(L10n.tr("正在导出完整备份"))
     do {
       guard let baseURL, let service else {
         throw SettingsStoreError.missingConnection
@@ -248,7 +252,7 @@ final class SettingsStore {
       let filename = sanitizedFilename(
         file.suggestedFilename ?? "sub-store-backup-\(timestamp).json"
       )
-      writeState = .succeeded("完整备份已就绪")
+      writeState = .succeeded(L10n.tr("完整备份已就绪"))
       return BackupPayload(filename: filename, data: file.data)
     } catch {
       writeState = .failed(error.localizedDescription)
@@ -257,7 +261,7 @@ final class SettingsStore {
   }
 
   func downloadBackup() async -> URL? {
-    writeState = .submitting("正在导出完整备份")
+    writeState = .submitting(L10n.tr("正在导出完整备份"))
     do {
       guard let baseURL, let service else {
         throw SettingsStoreError.missingConnection
@@ -268,7 +272,7 @@ final class SettingsStore {
       )
       let url = FileManager.default.temporaryDirectory.appending(path: filename)
       try file.data.write(to: url, options: .atomic)
-      writeState = .succeeded("完整备份已导出")
+      writeState = .succeeded(L10n.tr("完整备份已导出"))
       return url
     } catch {
       writeState = .failed(error.localizedDescription)
@@ -279,12 +283,12 @@ final class SettingsStore {
   func restoreBackup(data: Data) async -> Bool {
     do {
       let content = try validatedBackupContent(data)
-      writeState = .submitting("正在恢复完整备份")
+      writeState = .submitting(L10n.tr("正在恢复完整备份"))
       guard let baseURL, let service else {
         throw SettingsStoreError.missingConnection
       }
       try await service.restoreStorage(content: content, baseURL: baseURL)
-      writeState = .succeeded("完整备份恢复成功，请刷新各资源列表")
+      writeState = .succeeded(L10n.tr("完整备份恢复成功，请刷新各资源列表"))
       return true
     } catch {
       writeState = .failed(error.localizedDescription)
@@ -293,25 +297,25 @@ final class SettingsStore {
   }
 
   func refreshCache() async {
-    writeState = .submitting("正在清理后端缓存")
+    writeState = .submitting(L10n.tr("正在清理后端缓存"))
     guard let baseURL, let service else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return
     }
     do {
       try await service.refresh(baseURL: baseURL)
-      writeState = .succeeded("Artifact Store 已刷新，资源缓存已清理")
+      writeState = .succeeded(L10n.tr("Artifact Store 已刷新，资源缓存已清理"))
     } catch {
       writeState = .failed(error.localizedDescription)
     }
   }
 
   func clearBackendData() async -> Bool {
-    writeState = .submitting("正在清理后端全部数据")
+    writeState = .submitting(L10n.tr("正在清理后端全部数据"))
     let emptyStorage =
       #"{"settings":{"istabBar2":false,"istabBar3":false}}"#
     guard let baseURL, let service else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return false
     }
     do {
@@ -319,7 +323,7 @@ final class SettingsStore {
       settings = RemoteSettings()
       draft = SettingsDraft()
       try persistSecrets()
-      writeState = .succeeded("后端全部数据已清理，请重新加载各资源列表")
+      writeState = .succeeded(L10n.tr("后端全部数据已清理，请重新加载各资源列表"))
       return true
     } catch {
       writeState = .failed(error.localizedDescription)
@@ -328,7 +332,7 @@ final class SettingsStore {
   }
 
   func generateAgeKey(type: AgeKeyType) async -> String? {
-    writeState = .submitting("正在生成 age 密钥")
+    writeState = .submitting(L10n.tr("正在生成 age 密钥"))
     do {
       guard let baseURL, let ageService else {
         throw SettingsStoreError.missingConnection
@@ -337,7 +341,7 @@ final class SettingsStore {
       draft.ageSecretKey = pair.secretKey
       derivedAgePublicKey = pair.publicKey
       try persistSecrets()
-      writeState = .succeeded("age 密钥已生成，私钥已写入系统钥匙串")
+      writeState = .succeeded(L10n.tr("age 密钥已生成，私钥已写入系统钥匙串"))
       return pair.secretKey
     } catch {
       writeState = .failed(error.localizedDescription)
@@ -347,7 +351,7 @@ final class SettingsStore {
 
   func deriveAgePublicKey(secretKey: String) async -> String? {
     guard !secretKey.isEmpty else { return nil }
-    writeState = .submitting("正在派生 age 公钥")
+    writeState = .submitting(L10n.tr("正在派生 age 公钥"))
     do {
       guard let baseURL, let ageService else {
         throw SettingsStoreError.missingConnection
@@ -357,7 +361,7 @@ final class SettingsStore {
         baseURL: baseURL
       ).publicKey
       derivedAgePublicKey = key
-      writeState = .succeeded("age 公钥已派生")
+      writeState = .succeeded(L10n.tr("age 公钥已派生"))
       return key
     } catch {
       writeState = .failed(error.localizedDescription)
@@ -379,16 +383,16 @@ final class SettingsStore {
     patch: [String: JSONValue],
     section: String
   ) async -> Bool {
-    writeState = .submitting("正在保存\(section)配置")
+    writeState = .submitting(L10n.tr("正在保存%@配置", section))
     guard let baseURL, let service else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return false
     }
     do {
       settings = try await service.update(patch, baseURL: baseURL)
       draft = SettingsDraft(settings: settings)
       try persistSecrets()
-      writeState = .succeeded("\(section)配置已保存")
+      writeState = .succeeded(L10n.tr("%@配置已保存", section))
       return true
     } catch {
       writeState = .failed(error.localizedDescription)
@@ -468,11 +472,11 @@ enum SettingsStoreError: LocalizedError {
   var errorDescription: String? {
     switch self {
     case .missingConnection:
-      "尚未连接后端"
+      L10n.tr("尚未连接后端")
     case .invalidBackup:
-      "备份必须是有效的 JSON 对象或 Base64 JSON"
+      L10n.tr("备份必须是有效的 JSON 对象或 Base64 JSON")
     case .backupTooLarge:
-      "备份文件超过 20 MB 安全上限"
+      L10n.tr("备份文件超过 20 MB 安全上限")
     }
   }
 }

@@ -59,7 +59,7 @@ final class AgeKeyHelperStore {
   func derive() async {
     let normalizedSecret = secretKey.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !normalizedSecret.isEmpty else {
-      errorMessage = "请先输入 age 解密私钥"
+      errorMessage = L10n.tr("请先输入 age 解密私钥")
       return
     }
     isBusy = true
@@ -90,6 +90,6 @@ private enum AgeKeyHelperError: LocalizedError {
   case missingConnection
 
   var errorDescription: String? {
-    "尚未连接后端，无法执行 age 密钥操作"
+    L10n.tr("尚未连接后端，无法执行 age 密钥操作")
   }
 }

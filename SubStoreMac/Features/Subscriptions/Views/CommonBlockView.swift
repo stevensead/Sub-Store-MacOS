@@ -29,7 +29,7 @@ struct CommonBlockView: View {
         in: RoundedRectangle(cornerRadius: SubStoreMetrics.Radius.resourceCard, style: .continuous)
       )
 
-      Text("点击任意选项直接写入 Quick Setting Operator（置于操作链首位执行）；再次点击高亮项或点击右侧清除按钮可恢复节点原设置。")
+      Text(L10n.tr("点击任意选项直接写入 Quick Setting Operator（置于操作链首位执行）；再次点击高亮项或点击右侧清除按钮可恢复节点原设置。"))
         .font(SubStoreTypography.footnote)
         .foregroundStyle(SubStorePalette.ink3)
         .padding(.horizontal, 6)
@@ -46,13 +46,13 @@ struct CommonBlockView: View {
         .font(SubStoreTypography.icon(13, .semibold))
         .foregroundStyle(SubStorePalette.control)
 
-      Text("常用快捷配置")
+      Text(L10n.tr("常用快捷配置"))
         .font(SubStoreTypography.section)
         .foregroundStyle(SubStorePalette.ink2)
 
       StatusPill(
-        Text(
-          verbatim: "已启用 \(quickSetting.configuredCount) / \(QuickSettingOptionKey.allCases.count)"),
+        L10n.tr(
+          "已启用 %lld / %lld", quickSetting.configuredCount, QuickSettingOptionKey.allCases.count),
         tone: quickSetting.configuredCount > 0 ? .blue : .neutral
       )
 
@@ -66,7 +66,7 @@ struct CommonBlockView: View {
             }
           }
         } label: {
-          Label("全部重置", systemImage: "arrow.counterclockwise")
+          Label(L10n.tr("全部重置"), systemImage: "arrow.counterclockwise")
         }
         .buttonStyle(.quiet(.small))
         .accessibilityIdentifier("重置全部快捷配置")
@@ -99,10 +99,12 @@ struct CommonBlockView: View {
               .font(SubStoreTypography.body.weight(active ? .semibold : .medium))
               .foregroundStyle(SubStorePalette.ink)
               .lineLimit(1)
-            Text(verbatim: active ? activeSubtitle(for: key, value: currentValue) : "保持节点原设置")
-              .font(SubStoreTypography.tag)
-              .foregroundStyle(active ? SubStorePalette.control : SubStorePalette.ink3)
-              .lineLimit(1)
+            Text(
+              verbatim: active ? activeSubtitle(for: key, value: currentValue) : L10n.tr("保持节点原设置")
+            )
+            .font(SubStoreTypography.tag)
+            .foregroundStyle(active ? SubStorePalette.control : SubStorePalette.ink3)
+            .lineLimit(1)
           }
         }
         .contentShape(Rectangle())
@@ -127,8 +129,8 @@ struct CommonBlockView: View {
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .help("恢复「\(key.title)」为默认（不覆写）")
-        .accessibilityLabel("移除 \(key.title)")
+        .help(L10n.tr("恢复「%@」为默认（不覆写）", key.title))
+        .accessibilityLabel(L10n.tr("移除 %@", key.title))
         .accessibilityIdentifier("移除快捷配置-\(key.rawValue)")
       }
     }
@@ -198,9 +200,9 @@ struct CommonBlockView: View {
           }
         } label: {
           if !active {
-            Label("保持默认（不覆写）", systemImage: "checkmark")
+            Label(L10n.tr("保持默认（不覆写）"), systemImage: "checkmark")
           } else {
-            Text("保持默认（不覆写）")
+            Text(L10n.tr("保持默认（不覆写）"))
           }
         }
         Divider()
@@ -222,7 +224,7 @@ struct CommonBlockView: View {
           Image(systemName: "network")
             .font(SubStoreTypography.icon(11, .medium))
             .foregroundStyle(active ? SubStorePalette.control : SubStorePalette.ink3)
-          Text(verbatim: active ? activeSubtitle(for: key, value: currentValue) : "默认")
+          Text(verbatim: active ? activeSubtitle(for: key, value: currentValue) : L10n.tr("默认"))
             .font(SubStoreTypography.pill.weight(active ? .semibold : .medium))
             .foregroundStyle(active ? SubStorePalette.primaryInk : SubStorePalette.ink2)
             .lineLimit(1)

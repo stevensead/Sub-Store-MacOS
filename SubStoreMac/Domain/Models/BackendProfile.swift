@@ -73,11 +73,11 @@ enum BackendProfileError: Error, LocalizedError, Sendable, Equatable {
   var errorDescription: String? {
     switch self {
     case .emptyURL:
-      "请输入后端地址"
+      L10n.tr("请输入后端地址")
     case .invalidURL:
-      "请输入有效的 HTTP 或 HTTPS 后端地址"
+      L10n.tr("请输入有效的 HTTP 或 HTTPS 后端地址")
     case .persistenceFailed:
-      "后端配置保存失败"
+      L10n.tr("后端配置保存失败")
     }
   }
 }

@@ -13,7 +13,7 @@ struct ResourceSourcePickerSheet: View {
   @State private var searchText = ""
 
   init(
-    title: String = "选择来源",
+    title: String = L10n.tr("选择来源"),
     groups: [ResourceSourceGroup],
     selection: ResourceSourceSelection,
     onApply: @escaping (ResourceSourceSelection) -> Void
@@ -61,7 +61,7 @@ struct ResourceSourcePickerSheet: View {
           Text(verbatim: title)
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
-          Text("按来源分组快速检索并应用关联资源")
+          Text(L10n.tr("按来源分组快速检索并应用关联资源"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
         }
@@ -79,8 +79,8 @@ struct ResourceSourcePickerSheet: View {
           Spacer()
           EmptyStateCard(
             systemImage: "tray",
-            title: "没有可用来源",
-            message: "请先创建订阅、组合订阅或文件。"
+            title: L10n.tr("没有可用来源"),
+            message: L10n.tr("请先创建订阅、组合订阅或文件。")
           )
           .frame(maxWidth: 380)
           Spacer()
@@ -109,17 +109,17 @@ struct ResourceSourcePickerSheet: View {
             .scrollIndicators(.hidden)
           }
 
-          SubStoreSearchField("搜索来源名称", text: $searchText, desk: true)
+          SubStoreSearchField(L10n.tr("搜索来源名称"), text: $searchText, desk: true)
 
           if filteredItems.isEmpty {
             VStack {
               Spacer()
               EmptyStateCard(
                 systemImage: selectedGroup?.systemImage ?? "tray",
-                title: searchText.isEmpty ? "该类型暂无来源" : "没有匹配的来源",
+                title: searchText.isEmpty ? L10n.tr("该类型暂无来源") : L10n.tr("没有匹配的来源"),
                 message: searchText.isEmpty
-                  ? "请先创建对应资源，或切换其他来源类型。"
-                  : "尝试更改搜索词或清空筛选。"
+                  ? L10n.tr("请先创建对应资源，或切换其他来源类型。")
+                  : L10n.tr("尝试更改搜索词或清空筛选。")
               )
               .frame(maxWidth: 380)
               Spacer()
@@ -159,7 +159,7 @@ struct ResourceSourcePickerSheet: View {
                       }
                       Spacer()
                       if !item.isAvailable {
-                        StatusPill("已失效", tone: .warn)
+                        StatusPill(L10n.tr("已失效"), tone: .warn)
                       }
                     }
                     .padding(.horizontal, 14)
@@ -194,10 +194,10 @@ struct ResourceSourcePickerSheet: View {
 
       FormBottomActionBar {
         Spacer()
-        Button("取消") { dismiss() }
+        Button(L10n.tr("取消")) { dismiss() }
           .buttonStyle(.secondary(.regular))
           .keyboardShortcut(.cancelAction)
-        Button("应用") {
+        Button(L10n.tr("应用")) {
           onApply(selection)
           dismiss()
         }

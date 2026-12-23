@@ -57,6 +57,7 @@ struct SubStoreMacApp: App {
             coordinator.handle(url)
           }
           .task {
+            preferences.syncLocalization()
             preferences.applyCurrentDockIcon()
             if coordinator.target == nil {
               coordinator.selectedSection = preferences.defaultLaunchSection
@@ -73,7 +74,7 @@ struct SubStoreMacApp: App {
       height: SubStoreMetrics.Shell.defaultWindowHeight
     )
     .commands {
-      AppCommands(coordinator: coordinator)
+      AppCommands(coordinator: coordinator, preferences: preferences)
     }
 
     Settings {

@@ -81,10 +81,10 @@ final class AppNotificationCenter {
     actionTitle: String? = nil,
     action: (@MainActor @Sendable () -> Void)? = nil
   ) {
-    let fallbackTitle = kind == .error ? "操作失败" : "通知"
+    let fallbackTitle = kind == .error ? L10n.tr("操作失败") : L10n.tr("通知")
     let safeTitle = normalized(title) ?? fallbackTitle
     let safeContent = normalized(content)
-    let safeActionTitle = normalized(actionTitle) ?? (action != nil ? "撤销" : nil)
+    let safeActionTitle = normalized(actionTitle) ?? (action != nil ? L10n.tr("撤销") : nil)
     let defaultForAction: TimeInterval? = (duration == nil && action != nil) ? 4.2 : duration
     let resolvedDuration = resolvedDuration(kind: kind, requested: defaultForAction)
     let notification = AppNotification(

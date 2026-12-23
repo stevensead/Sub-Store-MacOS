@@ -158,10 +158,10 @@ struct MacSettingsRow<Trailing: View>: View {
   }
 }
 
-private extension View {
+extension View {
   /// 仅当提供非空标识时附加显式 `.id(_:)`，避免多个未传 `id:` 的设置行共享同一 `Optional<String>.none` 引发 SwiftUI ID 碰撞。
   @ViewBuilder
-  func optionalScrollID(_ id: String?) -> some View {
+  fileprivate func optionalScrollID(_ id: String?) -> some View {
     if let id, !id.isEmpty {
       self.id(id)
     } else {
@@ -238,7 +238,7 @@ struct MacSettingsActionFooter: View {
             ProgressView()
               .controlSize(.small)
               .scaleEffect(0.75)
-            Text("保存中…")
+            Text(L10n.tr("保存中…"))
           }
         } else {
           Label(buttonTitle, systemImage: "checkmark")

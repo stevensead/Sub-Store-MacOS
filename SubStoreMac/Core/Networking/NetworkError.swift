@@ -16,27 +16,28 @@ extension NetworkError: LocalizedError {
   var errorDescription: String? {
     switch self {
     case .invalidBaseURL:
-      "后端地址无效"
+      L10n.tr("后端地址无效")
     case .invalidResponse:
-      "后端返回了无法识别的响应"
+      L10n.tr("后端返回了无法识别的响应")
     case .canceled:
-      "请求已取消"
+      L10n.tr("请求已取消")
     case .timedOut:
-      "连接超时，请检查网络或后端地址"
+      L10n.tr("连接超时，请检查网络或后端地址")
     case .transport(let code):
       switch code {
       case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
         .serverCertificateHasUnknownRoot:
-        "TLS 安全连接失败"
+        L10n.tr("TLS 安全连接失败")
       case .notConnectedToInternet:
-        "当前设备未连接网络"
+        L10n.tr("当前设备未连接网络")
       case .cannotFindHost, .cannotConnectToHost:
-        "无法连接到后端"
+        L10n.tr("无法连接到后端")
       default:
-        "网络请求失败（\(code.rawValue)）"
+        L10n.tr("网络请求失败（%lld）", code.rawValue)
       }
     case .httpStatus(let code, let message):
-      message.map { "后端返回 HTTP \(code)：\($0)" } ?? "后端返回 HTTP \(code)"
+      message.map { L10n.tr("后端返回 HTTP %lld：%@", code, $0) }
+        ?? L10n.tr("后端返回 HTTP %lld", code)
     case .business(let error):
       if let details = error.details?.trimmingCharacters(in: .whitespacesAndNewlines),
         !details.isEmpty,
@@ -47,9 +48,9 @@ extension NetworkError: LocalizedError {
         error.message
       }
     case .decoding:
-      "后端响应格式不兼容"
+      L10n.tr("后端响应格式不兼容")
     case .missingData:
-      "后端响应缺少必要数据"
+      L10n.tr("后端响应缺少必要数据")
     }
   }
 }

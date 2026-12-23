@@ -442,16 +442,18 @@ struct DeviceFeedbackRegressionTests {
 
     #expect(await store.clone(kind: .subscription, name: subName))
     #expect(store.subscriptions.count == initialSubCount + 1)
+    let expectedSubCloneName = L10n.tr("%@ 副本", subName)
     if case .succeeded(let message) = store.writeState {
-      #expect(message.contains("已克隆订阅"))
+      #expect(message == L10n.tr("已克隆订阅「%@」", expectedSubCloneName))
     } else {
       Issue.record("克隆订阅后 writeState 应为 .succeeded")
     }
 
     #expect(await store.clone(kind: .collection, name: colName))
     #expect(store.collections.count == initialColCount + 1)
+    let expectedColCloneName = L10n.tr("%@ 副本", colName)
     if case .succeeded(let message) = store.writeState {
-      #expect(message.contains("已克隆组合"))
+      #expect(message == L10n.tr("已克隆组合「%@」", expectedColCloneName))
     } else {
       Issue.record("克隆组合后 writeState 应为 .succeeded")
     }
@@ -583,7 +585,7 @@ struct DeviceFeedbackRegressionTests {
     #expect(appState.phase == .connected)
     #expect(appState.connectionContextID != contextBefore)
     #expect(notifications.current?.kind == .success)
-    #expect(notifications.current?.title == "已切换至 后端 B")
+    #expect(notifications.current?.title == L10n.tr("已切换至 %@", "后端 B"))
   }
 
   @Test
@@ -634,7 +636,12 @@ struct DeviceFeedbackRegressionTests {
     #expect(appState.currentProfile?.id == profileA.id)
     #expect(appState.connectionContextID == contextBefore)
     #expect(notifications.current?.kind == .error)
-    #expect(notifications.current?.title.contains("切换至“离线后端”失败") == true)
+    let expectedFailureReason = NetworkError.httpStatus(code: 503, message: "连接超时")
+      .localizedDescription
+    #expect(
+      notifications.current?.title
+        == L10n.tr("切换至“%@”失败：%@", "离线后端", expectedFailureReason)
+    )
   }
 
   // MARK: - Round 3 任务 1.2：删除当前后端自动平滑切至剩余首个后端，仅删空时回初始化页
@@ -750,7 +757,7 @@ struct DeviceFeedbackRegressionTests {
     #expect(store.flowStates["Sub-ctx-A"] == nil)
     #expect(!store.isFlowCacheValid(for: "Sub-ctx-A"))
     #expect(store.loadState == .empty)
-    #expect(store.writeState == .succeeded("已永久删除"))
+    #expect(store.writeState == .succeeded(L10n.tr("已永久删除")))
 
     // 同样验证单条订阅归档与组合订阅永久删除清理
     let multiStore = SubscriptionsStore()

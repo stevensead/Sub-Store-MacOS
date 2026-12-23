@@ -87,7 +87,7 @@ struct InlineScriptProcessFormView: View {
 
       if draft.mode == .script {
         Picker(
-          "语言",
+          L10n.tr("语言"),
           selection: Binding(
             get: { draft.editorLanguage },
             set: {
@@ -98,7 +98,7 @@ struct InlineScriptProcessFormView: View {
         ) {
           Text("JavaScript").tag("javascript")
           Text("TypeScript").tag("typescript")
-          Text("纯文本").tag("text")
+          Text(L10n.tr("纯文本")).tag("text")
         }
         .pickerStyle(.segmented)
         .frame(maxWidth: 230)
@@ -110,7 +110,7 @@ struct InlineScriptProcessFormView: View {
           )
           commitDraft()
         } label: {
-          Label("填入模板", systemImage: "text.badge.plus")
+          Label(L10n.tr("填入模板"), systemImage: "text.badge.plus")
         }
         .buttonStyle(.secondary(.small))
         .accessibilityIdentifier("内联填入脚本模板")
@@ -122,10 +122,10 @@ struct InlineScriptProcessFormView: View {
         Button {
           onOpenExpandedEditor()
         } label: {
-          Label("宽屏放大编辑", systemImage: "arrow.up.left.and.arrow.down.right")
+          Label(L10n.tr("宽屏放大编辑"), systemImage: "arrow.up.left.and.arrow.down.right")
         }
         .buttonStyle(.secondary(.small))
-        .help("在宽屏弹窗中专注编辑长脚本与参数")
+        .help(L10n.tr("在宽屏弹窗中专注编辑长脚本与参数"))
         .accessibilityIdentifier("宽屏放大编辑脚本")
       }
     }
@@ -163,7 +163,7 @@ struct InlineScriptProcessFormView: View {
 
       HStack(spacing: 18) {
         Toggle(
-          "不使用缓存 (noCache)",
+          L10n.tr("不使用缓存 (noCache)"),
           isOn: Binding(
             get: { draft.noCache },
             set: {
@@ -176,7 +176,7 @@ struct InlineScriptProcessFormView: View {
         .accessibilityIdentifier("内联脚本不使用缓存")
 
         Toggle(
-          "允许不安全证书 (insecure)",
+          L10n.tr("允许不安全证书 (insecure)"),
           isOn: Binding(
             get: { draft.insecure },
             set: {
@@ -209,7 +209,7 @@ struct InlineScriptProcessFormView: View {
           Button {
             ClipboardService.copy(previewLink)
           } label: {
-            Label("复制链接", systemImage: "doc.on.doc")
+            Label(L10n.tr("复制链接"), systemImage: "doc.on.doc")
           }
           .buttonStyle(.quiet(.small))
         }
@@ -257,7 +257,7 @@ struct InlineScriptProcessFormView: View {
   private var parametersEditorSection: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
-        Text("附加参数 (arguments)")
+        Text(L10n.tr("附加参数 (arguments)"))
           .font(SubStoreTypography.facts.weight(.semibold))
           .foregroundStyle(SubStorePalette.ink2)
 
@@ -272,7 +272,7 @@ struct InlineScriptProcessFormView: View {
             ScriptProcessParameter(key: "", value: "", isFlag: false)
           )
         } label: {
-          Label("新增参数", systemImage: "plus")
+          Label(L10n.tr("新增参数"), systemImage: "plus")
         }
         .buttonStyle(.secondary(.small))
         .accessibilityIdentifier("内联添加脚本参数")
@@ -280,19 +280,19 @@ struct InlineScriptProcessFormView: View {
 
       if !duplicateKeys.isEmpty {
         Label(
-          "存在重复参数 Key：\(duplicateKeys.sorted().joined(separator: "、"))",
+          L10n.tr("存在重复参数 Key：%@", duplicateKeys.sorted().joined(separator: "、")),
           systemImage: "exclamationmark.triangle.fill"
         )
         .font(SubStoreTypography.pill)
         .foregroundStyle(SubStorePalette.danger)
       } else if hasEmptyKeys {
-        Label("存在未填写 Key 的参数行（空 Key 不会写入保存结果）", systemImage: "info.circle")
+        Label(L10n.tr("存在未填写 Key 的参数行（空 Key 不会写入保存结果）"), systemImage: "info.circle")
           .font(SubStoreTypography.pill)
           .foregroundStyle(SubStorePalette.warning)
       }
 
       if draft.parameters.isEmpty {
-        Text("暂无附加参数。可在脚本中通过 $arguments[key] 读取，裸标记将传为 true。")
+        Text(L10n.tr("暂无附加参数。可在脚本中通过 $arguments[key] 读取，裸标记将传为 true。"))
           .font(SubStoreTypography.tag)
           .foregroundStyle(SubStorePalette.ink3)
       } else {
@@ -354,14 +354,14 @@ struct InlineScriptProcessFormView: View {
             .autocorrectionDisabled()
             .accessibilityIdentifier("内联脚本参数Value")
           } else {
-            Text("裸标记（true）")
+            Text(L10n.tr("裸标记（true）"))
               .font(SubStoreTypography.tag)
               .foregroundStyle(SubStorePalette.ink3)
               .frame(maxWidth: .infinity, alignment: .leading)
           }
 
           Toggle(
-            "裸标记",
+            L10n.tr("裸标记"),
             isOn: Binding(
               get: {
                 draft.parameters.first { $0.id == id }?.isFlag ?? false
@@ -386,11 +386,11 @@ struct InlineScriptProcessFormView: View {
               .foregroundStyle(SubStorePalette.danger)
           }
           .buttonStyle(.plain)
-          .help("删除参数")
+          .help(L10n.tr("删除参数"))
         }
 
         if isDuplicate {
-          Label("Key 与其他参数重复", systemImage: "exclamationmark.triangle.fill")
+          Label(L10n.tr("Key 与其他参数重复"), systemImage: "exclamationmark.triangle.fill")
             .font(SubStoreTypography.pill)
             .foregroundStyle(SubStorePalette.danger)
         }

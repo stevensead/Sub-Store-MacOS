@@ -8,12 +8,18 @@ import Testing
 struct SubscriptionsPhase2Tests {
   @Test
   func 克隆名称防重名递增编号准确() {
-    let existing: Set<String> = ["机场A", "机场A 副本", "机场A 副本 2"]
+    let existing: Set<String> = [
+      "机场A",
+      L10n.tr("%@ 副本", "机场A"),
+      L10n.tr("%@ 副本 %lld", "机场A", 2),
+    ]
     #expect(
-      SubscriptionsStore.uniqueCloneName(for: "机场A", existingNames: existing) == "机场A 副本 3"
+      SubscriptionsStore.uniqueCloneName(for: "机场A", existingNames: existing)
+        == L10n.tr("%@ 副本 %lld", "机场A", 3)
     )
     #expect(
-      SubscriptionsStore.uniqueCloneName(for: "机场B", existingNames: existing) == "机场B 副本"
+      SubscriptionsStore.uniqueCloneName(for: "机场B", existingNames: existing)
+        == L10n.tr("%@ 副本", "机场B")
     )
   }
 
@@ -28,13 +34,13 @@ struct SubscriptionsPhase2Tests {
     let sourceSub = try #require(store.subscriptions.first)
     let clonedSub1 = try #require(await store.cloneSubscription(sourceSub))
     let clonedSub2 = try #require(await store.cloneSubscription(sourceSub))
-    #expect(clonedSub1.name == "\(sourceSub.name) 副本")
-    #expect(clonedSub2.name == "\(sourceSub.name) 副本 2")
+    #expect(clonedSub1.name == L10n.tr("%@ 副本", sourceSub.name))
+    #expect(clonedSub2.name == L10n.tr("%@ 副本 %lld", sourceSub.name, 2))
     #expect(clonedSub1.url == sourceSub.url)
 
     let sourceCol = try #require(store.collections.first)
     let clonedCol = try #require(await store.cloneCollection(sourceCol))
-    #expect(clonedCol.name == "\(sourceCol.name) 副本")
+    #expect(clonedCol.name == L10n.tr("%@ 副本", sourceCol.name))
     #expect(clonedCol.subscriptions == sourceCol.subscriptions)
   }
 

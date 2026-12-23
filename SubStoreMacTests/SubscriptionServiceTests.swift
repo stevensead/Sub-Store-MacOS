@@ -341,35 +341,47 @@ struct SubscriptionServiceTests {
 
   @Test
   func 节点信息保留后端扩展字段() async throws {
-    let client = ContractAPIClient(
-      responses: [
-        """
-        {
-          "status":"success",
-          "data":{
-            "shareUrl":"ss://example",
-            "info":{"country":"中国","hosting":false,"future":{"score":9}}
-          }
+    let responseJSON = """
+      {
+        "status":"success",
+        "data":{
+          "shareUrl":"ss://example",
+          "info":{"country":"中国","hosting":false,"future":{"score":9}}
         }
-        """
-      ]
-    )
+      }
+      """
+    let client = ContractAPIClient(responses: [responseJSON, responseJSON])
     let baseURL = try #require(URL(string: "https://example.com"))
     let node: JSONValue = .object([
       "name": .string("A"),
       "server": .string("1.2.3.4"),
     ])
 
-    let result = try await SubscriptionService(client: client).nodeInfo(
-      node,
-      baseURL: baseURL
-    )
+    let zhResult = try await AppLocalization.withLanguage("zh-Hans") {
+      try await SubscriptionService(client: client).nodeInfo(
+        node,
+        baseURL: baseURL
+      )
+    }
+    let enResult = try await AppLocalization.withLanguage("en") {
+      try await SubscriptionService(client: client).nodeInfo(
+        node,
+        baseURL: baseURL
+      )
+    }
 
-    #expect(result.shareURL == "ss://example")
-    #expect(await client.recordedPaths() == [["api", "utils", "node-info"]])
+    #expect(zhResult.shareURL == "ss://example")
+    #expect(enResult.shareURL == "ss://example")
     #expect(
-      await client.recordedQueries().first
-        == [URLQueryItem(name: "lang", value: "zh-CN")]
+      await client.recordedPaths()
+        == [["api", "utils", "node-info"], ["api", "utils", "node-info"]]
+    )
+    #expect(
+      await client.recordedQueries()
+        == [
+          [URLQueryItem(name: "lang", value: "zh-CN")],
+          [URLQueryItem(name: "lang", value: "en")],
+        ]
     )
   }
 }

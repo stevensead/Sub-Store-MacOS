@@ -184,7 +184,7 @@ struct SubStoreMenuSelectRow<Value: Hashable, LabelView: View>: View {
 
 extension SubStoreMenuSelectRow where LabelView == AnyView {
   init(
-    _ title: LocalizedStringKey,
+    _ title: String,
     note: String? = nil,
     selection: Binding<Value>,
     options: [Value],
@@ -203,7 +203,7 @@ extension SubStoreMenuSelectRow where LabelView == AnyView {
     ) {
       AnyView(
         VStack(alignment: .leading, spacing: 2) {
-          Text(title)
+          Text(verbatim: title)
             .foregroundStyle(SubStorePalette.ink)
           if let note, !note.isEmpty {
             Text(verbatim: note)

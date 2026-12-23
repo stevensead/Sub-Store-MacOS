@@ -829,7 +829,7 @@ private final class MacNativeCardView: NSView {
         )
       }
       drawText(
-        "按住拖动排序",
+        L10n.tr("按住拖动排序"),
         in: NSRect(x: padX + 16, y: cursorY - 1, width: w - padX * 2 - 16, height: 14),
         font: MacNativeCardTypography.reorderFont,
         color: SubStorePalette.nsControl,

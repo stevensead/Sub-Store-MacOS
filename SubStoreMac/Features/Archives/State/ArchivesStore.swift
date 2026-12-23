@@ -114,7 +114,7 @@ final class ArchivesStore {
   func load(force: Bool = false) async {
     guard force || loadState == .idle || isFailed else { return }
     guard let baseURL, let service else {
-      loadState = .failed("尚未连接后端")
+      loadState = .failed(L10n.tr("尚未连接后端"))
       return
     }
     loadState = entries.isEmpty ? .loading : .refreshing
@@ -131,7 +131,7 @@ final class ArchivesStore {
   func restore(_ entry: ArchiveEntry) async -> Bool {
     writeState = .submitting
     guard let baseURL, let service else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return false
     }
     do {
@@ -141,10 +141,10 @@ final class ArchivesStore {
       }
       selectedIDs.remove(entry.id)
       updateEmptyState()
-      writeState = .succeeded("已恢复“\(entry.displayTitle)”")
+      writeState = .succeeded(L10n.tr("已恢复“%@”", entry.displayTitle))
       return true
     } catch {
-      writeState = .failed("恢复失败，归档条目已保留：\(error.localizedDescription)")
+      writeState = .failed(L10n.tr("恢复失败，归档条目已保留：%@", error.localizedDescription))
       return false
     }
   }
@@ -152,7 +152,7 @@ final class ArchivesStore {
   func delete(_ entry: ArchiveEntry) async -> Bool {
     writeState = .submitting
     guard let baseURL, let service else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return false
     }
     do {
@@ -162,7 +162,7 @@ final class ArchivesStore {
       }
       selectedIDs.remove(entry.id)
       updateEmptyState()
-      writeState = .succeeded("已永久删除“\(entry.displayTitle)”")
+      writeState = .succeeded(L10n.tr("已永久删除“%@”", entry.displayTitle))
       return true
     } catch {
       writeState = .failed(error.localizedDescription)
@@ -179,7 +179,7 @@ final class ArchivesStore {
         restoredTypes.append(entry.itemType)
       }
     }
-    finishBatch(action: "恢复", total: selected.count, succeeded: restoredTypes.count)
+    finishBatch(action: .restore, total: selected.count, succeeded: restoredTypes.count)
     return restoredTypes
   }
 
@@ -191,7 +191,7 @@ final class ArchivesStore {
         succeeded += 1
       }
     }
-    finishBatch(action: "删除", total: selected.count, succeeded: succeeded)
+    finishBatch(action: .delete, total: selected.count, succeeded: succeeded)
   }
 
   func move(
@@ -212,7 +212,7 @@ final class ArchivesStore {
     do {
       entries = try await service.sort(ids: entries.map(\.id), baseURL: baseURL)
     } catch {
-      writeState = .failed("归档排序失败：\(error.localizedDescription)")
+      writeState = .failed(L10n.tr("归档排序失败：%@", error.localizedDescription))
       await load(force: true)
     }
   }
@@ -248,13 +248,26 @@ final class ArchivesStore {
     return false
   }
 
-  private func finishBatch(action: String, total: Int, succeeded: Int) {
+  private enum BatchAction {
+    case restore
+    case delete
+  }
+
+  private func finishBatch(action: BatchAction, total: Int, succeeded: Int) {
     selectedIDs.removeAll()
     isSelectionMode = false
-    writeState =
-      succeeded == total
-      ? .succeeded("已\(action) \(succeeded) 项归档")
-      : .failed("批量\(action)完成：成功 \(succeeded) 项，失败 \(total - succeeded) 项")
+    switch action {
+    case .restore:
+      writeState =
+        succeeded == total
+        ? .succeeded(L10n.tr("已恢复 %lld 项归档", succeeded))
+        : .failed(L10n.tr("批量恢复完成：成功 %lld 项，失败 %lld 项", succeeded, total - succeeded))
+    case .delete:
+      writeState =
+        succeeded == total
+        ? .succeeded(L10n.tr("已删除 %lld 项归档", succeeded))
+        : .failed(L10n.tr("批量删除完成：成功 %lld 项，失败 %lld 项", succeeded, total - succeeded))
+    }
   }
 
   private func updateEmptyState() {

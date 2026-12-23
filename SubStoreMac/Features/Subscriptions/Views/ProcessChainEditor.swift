@@ -10,9 +10,9 @@ nonisolated enum ProcessChainJSONSync {
     var errorDescription: String? {
       switch self {
       case .invalidJSON:
-        "JSON 格式无效或不符合处理器数组结构，请检查括号与字段类型。"
+        L10n.tr("JSON 格式无效或不符合处理器数组结构，请检查括号与字段类型。")
       case .emptyArrayExpected:
-        "操作链 JSON 必须是由处理器对象组成的数组（如 []）。"
+        L10n.tr("操作链 JSON 必须是由处理器对象组成的数组（如 []）。")
       }
     }
   }
@@ -108,7 +108,7 @@ struct ProcessChainEditor: View {
     case json
 
     var id: Self { self }
-    var title: String { self == .visual ? "可视化管线" : "JSON 原文" }
+    var title: String { self == .visual ? L10n.tr("可视化管线") : L10n.tr("JSON 原文") }
   }
 
   @Binding var processes: [SubscriptionProcess]
@@ -158,10 +158,10 @@ struct ProcessChainEditor: View {
       } else if processes.isEmpty {
         EmptyStateCard(
           systemImage: "point.3.connected.trianglepath.dotted",
-          title: "还没有节点操作",
-          message: "从 14 类内置处理器中选择过滤、排序、重命名、去重或脚本操作，按顺序编排并在卡片内直接编辑参数。",
+          title: L10n.tr("还没有节点操作"),
+          message: L10n.tr("从 14 类内置处理器中选择过滤、排序、重命名、去重或脚本操作，按顺序编排并在卡片内直接编辑参数。"),
           tone: .blue,
-          actionTitle: "浏览 14 类操作目录",
+          actionTitle: L10n.tr("浏览 14 类操作目录"),
           actionSystemImage: "plus"
         ) {
           showsCatalog = true
@@ -244,7 +244,7 @@ struct ProcessChainEditor: View {
         }
       }
 
-      Text("所有步骤默认展开平铺，修改实时生效；支持卡片拖拽调整顺序、单步「表单 / JSON」切换及整链 JSON 原文双向无损同步。")
+      Text(L10n.tr("所有步骤默认展开平铺，修改实时生效；支持卡片拖拽调整顺序、单步「表单 / JSON」切换及整链 JSON 原文双向无损同步。"))
         .font(SubStoreTypography.footnote)
         .foregroundStyle(SubStorePalette.ink3)
         .padding(.horizontal, 6)
@@ -272,26 +272,26 @@ struct ProcessChainEditor: View {
     .sheet(item: $pendingDeletion) { presentation in
       let definition = ProcessDefinition.definition(for: presentation.process.type)
       SubStoreConfirmSheet.destructive(
-        title: "删除操作",
+        title: L10n.tr("删除操作"),
         subject: SubStoreConfirmSheet.Subject(
           icon: definition?.systemImage ?? "puzzlepiece.extension",
           name: displayName(presentation),
           meta: ProcessSummaryFormatter.summarize(presentation.process)
         ),
-        reason: "删除后无法恢复；如果只是暂时停用，可以关闭卡片右上角开关。",
-        confirmTitle: "删除操作"
+        reason: L10n.tr("删除后无法恢复；如果只是暂时停用，可以关闭卡片右上角开关。"),
+        confirmTitle: L10n.tr("删除操作")
       ) {
         deleteProcess(presentation.process)
       }
     }
     .alert(
-      "无法导入操作链",
+      L10n.tr("无法导入操作链"),
       isPresented: Binding(
         get: { importError != nil },
         set: { if !$0 { importError = nil } }
       )
     ) {
-      Button("确定") {}
+      Button(L10n.tr("确定")) {}
     } message: {
       Text(importError ?? "")
     }
@@ -306,12 +306,12 @@ struct ProcessChainEditor: View {
           .font(SubStoreTypography.icon(13, .semibold))
           .foregroundStyle(SubStorePalette.control)
 
-        Text("节点操作链")
+        Text(L10n.tr("节点操作链"))
           .font(SubStoreTypography.section)
           .foregroundStyle(SubStorePalette.ink2)
 
         StatusPill(
-          Text(verbatim: "\(processes.count) 步"),
+          L10n.tr("%lld 步", processes.count),
           tone: processes.isEmpty ? .neutral : .blue
         )
 
@@ -338,7 +338,7 @@ struct ProcessChainEditor: View {
             toggleAllCollapsed()
           } label: {
             Label(
-              areAllCollapsed ? "全部展开" : "全部收起",
+              areAllCollapsed ? L10n.tr("全部展开") : L10n.tr("全部收起"),
               systemImage: areAllCollapsed
                 ? "rectangle.expand.vertical" : "rectangle.compress.vertical"
             )
@@ -353,7 +353,7 @@ struct ProcessChainEditor: View {
           Button {
             showsCatalog = true
           } label: {
-            Label("添加操作", systemImage: "plus")
+            Label(L10n.tr("添加操作"), systemImage: "plus")
           }
           .buttonStyle(.primary(.small))
           .accessibilityIdentifier("添加操作")
@@ -361,7 +361,7 @@ struct ProcessChainEditor: View {
           Button {
             applyRawJSONChanges(switchBackToVisual: false)
           } label: {
-            Label("同步至管线", systemImage: "checkmark.circle")
+            Label(L10n.tr("同步至管线"), systemImage: "checkmark.circle")
           }
           .buttonStyle(.primary(.small))
           .accessibilityIdentifier("同步操作链JSON")
@@ -374,17 +374,17 @@ struct ProcessChainEditor: View {
             }
             onPreviewChain(previewExcludedProcessIDs)
           } label: {
-            Label("预览链路", systemImage: "eye")
+            Label(L10n.tr("预览链路"), systemImage: "eye")
           }
           .buttonStyle(.secondary(.small))
           .accessibilityIdentifier("预览当前操作链")
         }
 
         Menu {
-          Button("从剪贴板导入 JSON", systemImage: "doc.on.clipboard") {
+          Button(L10n.tr("从剪贴板导入 JSON"), systemImage: "doc.on.clipboard") {
             importFromPasteboard()
           }
-          Button("复制全部操作 JSON", systemImage: "doc.on.doc") {
+          Button(L10n.tr("复制全部操作 JSON"), systemImage: "doc.on.doc") {
             copyAll()
           }
           .disabled(processes.isEmpty)
@@ -395,7 +395,7 @@ struct ProcessChainEditor: View {
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .accessibilityLabel("操作链更多功能")
+        .accessibilityLabel(L10n.tr("操作链更多功能"))
 
         Button {
           helpContent = .overview
@@ -405,8 +405,8 @@ struct ProcessChainEditor: View {
             .foregroundStyle(SubStorePalette.ink2)
         }
         .buttonStyle(.plain)
-        .help("查看节点操作链帮助")
-        .accessibilityLabel("节点操作帮助")
+        .help(L10n.tr("查看节点操作链帮助"))
+        .accessibilityLabel(L10n.tr("节点操作帮助"))
         .accessibilityIdentifier("节点操作帮助")
       }
       .padding(.horizontal, 14)
@@ -423,7 +423,7 @@ struct ProcessChainEditor: View {
   private var chainJSONEditorCard: some View {
     VStack(alignment: .leading, spacing: 8) {
       SubStoreCodeEditorView(
-        title: "操作链 JSON",
+        title: L10n.tr("操作链 JSON"),
         text: $rawJSONText,
         language: $rawJSONLanguage,
         embedded: true,
@@ -611,7 +611,7 @@ struct ProcessChainEditor: View {
     guard let value = ClipboardService.currentString(),
       !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     else {
-      importError = "剪贴板中没有文本"
+      importError = L10n.tr("剪贴板中没有文本")
       return
     }
     do {
@@ -639,7 +639,7 @@ struct ProcessChainEditor: View {
         onDidAddProcess?(lastAddedID)
       }
     } catch {
-      importError = "剪贴板内容不是有效的 Sub-Store 操作 JSON"
+      importError = L10n.tr("剪贴板内容不是有效的 Sub-Store 操作 JSON")
     }
   }
 
@@ -708,15 +708,15 @@ private struct ProcessCatalogSheet: View {
           size: .small
         )
         VStack(alignment: .leading, spacing: 1) {
-          Text("添加节点操作")
+          Text(L10n.tr("添加节点操作"))
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
-          Text("按 4 大分类选择处理器，追加至管线末尾后自动展开并定位")
+          Text(L10n.tr("按 4 大分类选择处理器，追加至管线末尾后自动展开并定位"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
         }
         Spacer()
-        Button("关闭") { dismiss() }
+        Button(L10n.tr("关闭")) { dismiss() }
           .buttonStyle(.secondary(.small))
           .keyboardShortcut(.cancelAction)
       }
@@ -727,7 +727,7 @@ private struct ProcessCatalogSheet: View {
       Divider()
         .overlay(SubStorePalette.line)
 
-      SubStoreSearchField("搜索 14 类处理器名称或功能", text: $searchText, desk: true)
+      SubStoreSearchField(L10n.tr("搜索 14 类处理器名称或功能"), text: $searchText, desk: true)
         .padding(.horizontal, 18)
         .padding(.top, 12)
         .padding(.bottom, 8)
@@ -736,8 +736,8 @@ private struct ProcessCatalogSheet: View {
         if groups.isEmpty {
           EmptyStateCard(
             systemImage: "magnifyingglass",
-            title: "没有匹配的处理器",
-            message: "尝试更改搜索词或清空筛选条件。"
+            title: L10n.tr("没有匹配的处理器"),
+            message: L10n.tr("尝试更改搜索词或清空筛选条件。")
           )
           .padding(24)
         } else {

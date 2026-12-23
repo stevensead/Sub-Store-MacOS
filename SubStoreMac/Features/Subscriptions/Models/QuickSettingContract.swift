@@ -29,15 +29,15 @@ nonisolated enum QuickSettingOptionKey: String, CaseIterable, Identifiable, Hash
   /// 展示标题。
   var title: String {
     switch self {
-    case .useless: "过滤无用节点"
-    case .udp: "UDP 转发"
-    case .scert: "跳过证书验证"
+    case .useless: L10n.tr("过滤无用节点")
+    case .udp: L10n.tr("UDP 转发")
+    case .scert: L10n.tr("跳过证书验证")
     case .tfo: "TCP Fast Open"
     case .vmessAEAD: "VMess AEAD"
-    case .reuse: "连接复用"
-    case .blockQuic: "阻止 QUIC"
+    case .reuse: L10n.tr("连接复用")
+    case .blockQuic: L10n.tr("阻止 QUIC")
     case .ecn: "ECN"
-    case .ipVersion: "IP 版本"
+    case .ipVersion: L10n.tr("IP 版本")
     }
   }
 
@@ -68,22 +68,22 @@ nonisolated enum QuickSettingOptionKey: String, CaseIterable, Identifiable, Hash
     switch self {
     case .useless, .udp, .scert, .tfo, .vmessAEAD, .reuse:
       [
-        OptionChoice(value: "ENABLED", title: "开启"),
-        OptionChoice(value: "DISABLED", title: "关闭"),
+        OptionChoice(value: "ENABLED", title: L10n.tr("开启")),
+        OptionChoice(value: "DISABLED", title: L10n.tr("关闭")),
       ]
     case .blockQuic, .ecn:
       [
-        OptionChoice(value: "auto", title: "自动"),
-        OptionChoice(value: "on", title: "开启"),
-        OptionChoice(value: "off", title: "关闭"),
+        OptionChoice(value: "auto", title: L10n.tr("自动")),
+        OptionChoice(value: "on", title: L10n.tr("开启")),
+        OptionChoice(value: "off", title: L10n.tr("关闭")),
       ]
     case .ipVersion:
       [
-        OptionChoice(value: "dual", title: "双栈 (dual)"),
-        OptionChoice(value: "v4-only", title: "仅 IPv4"),
-        OptionChoice(value: "v6-only", title: "仅 IPv6"),
-        OptionChoice(value: "prefer-v4", title: "优先 IPv4"),
-        OptionChoice(value: "prefer-v6", title: "优先 IPv6"),
+        OptionChoice(value: "dual", title: L10n.tr("双栈 (dual)")),
+        OptionChoice(value: "v4-only", title: L10n.tr("仅 IPv4")),
+        OptionChoice(value: "v6-only", title: L10n.tr("仅 IPv6")),
+        OptionChoice(value: "prefer-v4", title: L10n.tr("优先 IPv4")),
+        OptionChoice(value: "prefer-v6", title: L10n.tr("优先 IPv6")),
       ]
     }
   }

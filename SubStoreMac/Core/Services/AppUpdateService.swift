@@ -137,8 +137,8 @@ nonisolated enum AppAutoUpdateMode: String, CaseIterable, Identifiable, Sendable
 
   var title: String {
     switch self {
-    case .onLaunch: "启动时自动检查"
-    case .manualOnly: "仅手动检查"
+    case .onLaunch: L10n.tr("启动时自动检查")
+    case .manualOnly: L10n.tr("仅手动检查")
     }
   }
 }
@@ -182,21 +182,21 @@ nonisolated enum AppUpdateError: LocalizedError, Equatable, Sendable {
   var errorDescription: String? {
     switch self {
     case .invalidResponse:
-      "无法解析服务器响应"
+      L10n.tr("无法解析服务器响应")
     case .rateLimited:
-      "GitHub API 访问频率受限，请稍后再试"
+      L10n.tr("GitHub API 访问频率受限，请稍后再试")
     case .httpStatus(let code):
-      "检查更新失败（HTTP \(code)）"
+      L10n.tr("检查更新失败（HTTP %lld）", code)
     case .missingAsset:
-      "当前版本未提供可下载的 macOS 安装包"
+      L10n.tr("当前版本未提供可下载的 macOS 安装包")
     case .sha256Mismatch:
-      "安装包 SHA-256 完整性校验未通过，已自动中止安装"
+      L10n.tr("安装包 SHA-256 完整性校验未通过，已自动中止安装")
     case .invalidAppBundle:
-      "解压后的安装包结构不完整，缺少有效的应用程序包"
+      L10n.tr("解压后的安装包结构不完整，缺少有效的应用程序包")
     case .extractFailed(let message):
-      "解压安装包失败：\(message)"
+      L10n.tr("解压安装包失败：%@", message)
     case .authorizationDenied:
-      "未获得管理员授权，可改用手动打开安装包进行覆盖更新"
+      L10n.tr("未获得管理员授权，可改用手动打开安装包进行覆盖更新")
     }
   }
 }
@@ -331,17 +331,17 @@ final class AppUpdateService {
   var statusHeadline: String {
     switch checkState {
     case .idle:
-      "当前版本 v\(currentVersion)"
+      L10n.tr("当前版本 v%@", currentVersion)
     case .checking:
-      "正在检查更新…"
+      L10n.tr("正在检查更新…")
     case .upToDate:
-      "已是最新版本"
+      L10n.tr("已是最新版本")
     case .updateAvailable(let release):
-      "发现新版本 v\(release.version)"
+      L10n.tr("发现新版本 v%@", release.version)
     case .noReleasePublished:
-      "已是最新版本"
+      L10n.tr("已是最新版本")
     case .failed:
-      "检查更新失败"
+      L10n.tr("检查更新失败")
     }
   }
 
@@ -349,9 +349,9 @@ final class AppUpdateService {
   func statusSubtitle(now: Date = .now) -> String {
     switch checkState {
     case .checking:
-      "正在连接 GitHub Releases 获取版本信息"
+      L10n.tr("正在连接 GitHub Releases 获取版本信息")
     case .noReleasePublished:
-      "仓库暂未发布正式 Release · \(Self.relativeLastCheckedText(for: lastCheckedAt, now: now))"
+      L10n.tr("仓库暂未发布正式 Release · %@", Self.relativeLastCheckedText(for: lastCheckedAt, now: now))
     case .failed(let message):
       message
     case .idle, .upToDate, .updateAvailable:
@@ -421,7 +421,7 @@ final class AppUpdateService {
       checkState = previousState == .checking ? .idle : previousState
     } catch {
       if manual {
-        checkState = .failed("无法连接 GitHub：\(error.localizedDescription)")
+        checkState = .failed(L10n.tr("无法连接 GitHub：%@", error.localizedDescription))
       } else {
         checkState = previousState == .checking ? .idle : previousState
       }
@@ -533,7 +533,7 @@ final class AppUpdateService {
         let manualURL = Self.copyPackageForManualInstall(from: destinationURL) ?? destinationURL
         installState = .readyForManualInstall(
           fileURL: manualURL,
-          message: "当前运行于 Xcode 开发目录，已为您安全下载并校验安装包，可点击下方按钮打开或手动安装。"
+          message: L10n.tr("当前运行于 Xcode 开发目录，已为您安全下载并校验安装包，可点击下方按钮打开或手动安装。")
         )
         return
       }
@@ -549,7 +549,7 @@ final class AppUpdateService {
         let manualURL = Self.copyPackageForManualInstall(from: destinationURL) ?? destinationURL
         installState = .readyForManualInstall(
           fileURL: manualURL,
-          message: "系统安全策略限制了自动挂载安装包，已完成下载与校验，请点击下方「打开安装包」手动拖入应用程序。"
+          message: L10n.tr("系统安全策略限制了自动挂载安装包，已完成下载与校验，请点击下方「打开安装包」手动拖入应用程序。")
         )
         return
       }
@@ -589,7 +589,7 @@ final class AppUpdateService {
         let manualURL = Self.copyPackageForManualInstall(from: destinationURL) ?? destinationURL
         installState = .readyForManualInstall(
           fileURL: manualURL,
-          message: "未能自动替换当前应用程序（可能未授予管理员权限或受沙盒限制），请点击下方按钮打开安装包手动拖入「应用程序」。"
+          message: L10n.tr("未能自动替换当前应用程序（可能未授予管理员权限或受沙盒限制），请点击下方按钮打开安装包手动拖入「应用程序」。")
         )
       }
     } catch is CancellationError {
@@ -600,7 +600,7 @@ final class AppUpdateService {
       installState = .idle
     } catch {
       try? fileManager.removeItem(at: workDir)
-      installState = .failed("更新失败：\(error.localizedDescription)")
+      installState = .failed(L10n.tr("更新失败：%@", error.localizedDescription))
     }
   }
 
@@ -776,20 +776,24 @@ final class AppUpdateService {
 
   /// 格式化「上次检查」相对时间文案。
   nonisolated static func relativeLastCheckedText(for date: Date?, now: Date = .now) -> String {
-    guard let date else { return "尚未检查更新" }
+    guard let date else { return L10n.tr("尚未检查更新") }
     let elapsed = max(0, now.timeIntervalSince(date))
     if elapsed < 60 {
-      return "上次检查：刚刚"
+      return L10n.tr("上次检查：刚刚")
     }
     if elapsed < 3_600 {
       let minutes = max(1, Int(elapsed / 60))
-      return "上次检查：\(minutes) 分钟前"
+      return L10n.tr("上次检查：%lld 分钟前", minutes)
     }
     if elapsed < 86_400 {
       let hours = max(1, Int(elapsed / 3_600))
-      return "上次检查：\(hours) 小时前"
+      return L10n.tr("上次检查：%lld 小时前", hours)
     }
-    return "上次检查：\(date.formatted(date: .abbreviated, time: .shortened))"
+    let formattedDate = date.formatted(
+      Date.FormatStyle(date: .abbreviated, time: .shortened)
+        .locale(AppLocalization.currentLocale)
+    )
+    return L10n.tr("上次检查：%@", formattedDate)
   }
 
   /// 判断当前 `.app` 是否处于 Xcode DerivedData 等开发构建目录（防止误覆盖工程构建产物）。
@@ -882,10 +886,10 @@ final class AppUpdateService {
       )
       guard attach.exitCode == 0 else {
         throw AppUpdateError.extractFailed(
-          attach.stderr.isEmpty ? "hdiutil attach 失败" : attach.stderr)
+          attach.stderr.isEmpty ? L10n.tr("hdiutil attach 失败") : attach.stderr)
       }
       guard let mountPoint = parseMountPoint(fromHdiutilPlistData: attach.stdoutData) else {
-        throw AppUpdateError.extractFailed("未解析到 DMG 挂载点")
+        throw AppUpdateError.extractFailed(L10n.tr("未解析到 DMG 挂载点"))
       }
       defer {
         _ = try? runProcess(
@@ -902,7 +906,8 @@ final class AppUpdateService {
         arguments: [mountedApp.path, copiedApp.path]
       )
       guard ditto.exitCode == 0 else {
-        throw AppUpdateError.extractFailed(ditto.stderr.isEmpty ? "ditto 拷贝失败" : ditto.stderr)
+        throw AppUpdateError.extractFailed(
+          ditto.stderr.isEmpty ? L10n.tr("ditto 拷贝失败") : ditto.stderr)
       }
       return copiedApp
     }
@@ -913,7 +918,8 @@ final class AppUpdateService {
         arguments: ["-xk", packageURL.path, extractedDir.path]
       )
       guard unzip.exitCode == 0 else {
-        throw AppUpdateError.extractFailed(unzip.stderr.isEmpty ? "ditto 解压失败" : unzip.stderr)
+        throw AppUpdateError.extractFailed(
+          unzip.stderr.isEmpty ? L10n.tr("ditto 解压失败") : unzip.stderr)
       }
       guard let foundApp = findFirstAppBundle(in: extractedDir) else {
         throw AppUpdateError.invalidAppBundle
@@ -921,7 +927,7 @@ final class AppUpdateService {
       return foundApp
     }
 
-    throw AppUpdateError.extractFailed("不支持的安装包格式")
+    throw AppUpdateError.extractFailed(L10n.tr("不支持的安装包格式"))
   }
 
   private nonisolated static func parseMountPoint(fromHdiutilPlistData data: Data) -> String? {

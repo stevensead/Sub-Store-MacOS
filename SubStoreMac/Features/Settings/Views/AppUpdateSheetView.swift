@@ -75,9 +75,14 @@ struct AppUpdateSheetView: View {
           }
 
           if let publishedAt = displayRelease?.publishedAt {
-            Text(verbatim: "发布于 \(publishedAt.formatted(date: .abbreviated, time: .omitted))")
-              .font(SubStoreTypography.scaled(11.5, .regular, relativeTo: .caption))
-              .foregroundStyle(SubStorePalette.ink3)
+            Text(
+              verbatim: L10n.tr(
+                "发布于 %@",
+                publishedAt.formatted(date: .abbreviated, time: .omitted)
+              )
+            )
+            .font(SubStoreTypography.scaled(11.5, .regular, relativeTo: .caption))
+            .foregroundStyle(SubStorePalette.ink3)
           }
         }
       }
@@ -86,8 +91,8 @@ struct AppUpdateSheetView: View {
 
       MacChromeIconButton(
         systemImage: "xmark",
-        help: "关闭",
-        accessibilityLabel: "关闭更新弹窗"
+        help: L10n.tr("关闭"),
+        accessibilityLabel: L10n.tr("关闭更新弹窗")
       ) {
         dismiss()
       }
@@ -100,10 +105,10 @@ struct AppUpdateSheetView: View {
 
   private var headerTitle: String {
     if let release = updateService.availableRelease {
-      return "发现新版本 v\(release.version)"
+      return L10n.tr("发现新版本 v%@", release.version)
     }
     if let release = updateService.latestRelease {
-      return "当前已是最新版本 · v\(release.version)"
+      return L10n.tr("当前已是最新版本 · v%@", release.version)
     }
     return "Sub-Store v\(updateService.currentVersion)"
   }
@@ -119,7 +124,7 @@ struct AppUpdateSheetView: View {
     case .downloading(let progress, let received, let total):
       VStack(alignment: .leading, spacing: 8) {
         HStack {
-          Text("正在下载安装包…")
+          Text(L10n.tr("正在下载安装包…"))
             .font(SubStoreTypography.scaled(13, .medium, relativeTo: .subheadline))
             .foregroundStyle(SubStorePalette.ink)
           Spacer()
@@ -141,7 +146,7 @@ struct AppUpdateSheetView: View {
               .truncationMode(.middle)
           }
           Spacer()
-          Button("取消下载") {
+          Button(L10n.tr("取消下载")) {
             updateService.cancelInstall()
           }
           .buttonStyle(.quiet(.small))
@@ -150,13 +155,22 @@ struct AppUpdateSheetView: View {
       .subStoreCard(padding: 14, radius: SubStoreMetrics.Radius.card)
 
     case .verifying:
-      installStepCard(title: "正在校验安装包 SHA-256 签名…", detail: "确保文件完整未被篡改")
+      installStepCard(
+        title: L10n.tr("正在校验安装包 SHA-256 签名…"),
+        detail: L10n.tr("确保文件完整未被篡改")
+      )
 
     case .extracting:
-      installStepCard(title: "正在挂载并提取新版本应用…", detail: "请稍候，马上准备好重启替换")
+      installStepCard(
+        title: L10n.tr("正在挂载并提取新版本应用…"),
+        detail: L10n.tr("请稍候，马上准备好重启替换")
+      )
 
     case .installing:
-      installStepCard(title: "正在准备替换并重启 Sub-Store…", detail: "应用即将自动关闭并启动新版本")
+      installStepCard(
+        title: L10n.tr("正在准备替换并重启 Sub-Store…"),
+        detail: L10n.tr("应用即将自动关闭并启动新版本")
+      )
 
     case .readyForManualInstall(let fileURL, let message):
       VStack(alignment: .leading, spacing: 10) {
@@ -168,14 +182,14 @@ struct AppUpdateSheetView: View {
           Button {
             updateService.openDownloadedFile(fileURL)
           } label: {
-            Label("打开安装包", systemImage: "arrow.up.forward.app")
+            Label(L10n.tr("打开安装包"), systemImage: "arrow.up.forward.app")
           }
           .buttonStyle(.primary(.small))
 
           Button {
             updateService.revealDownloadedFile(fileURL)
           } label: {
-            Label("在 Finder 中显示", systemImage: "folder")
+            Label(L10n.tr("在 Finder 中显示"), systemImage: "folder")
           }
           .buttonStyle(.secondary(.small))
 
@@ -212,7 +226,7 @@ struct AppUpdateSheetView: View {
   private var releaseNotesSection: some View {
     VStack(alignment: .leading, spacing: 10) {
       HStack {
-        Text("更新说明")
+        Text(L10n.tr("更新说明"))
           .font(SubStoreTypography.scaled(12.5, .medium, relativeTo: .footnote))
           .foregroundStyle(SubStorePalette.ink3)
 
@@ -232,9 +246,9 @@ struct AppUpdateSheetView: View {
         if let release = displayRelease, !release.releaseNotes.isEmpty {
           ReleaseNotesMarkdownView(markdown: release.releaseNotes)
         } else if updateService.isChecking {
-          MacCardRowsSkeleton(rowCount: 4, accessibilityLabelText: "正在加载更新日志")
+          MacCardRowsSkeleton(rowCount: 4, accessibilityLabelText: L10n.tr("正在加载更新日志"))
         } else {
-          Text("当前版本暂无附带文字更新说明，可前往 GitHub Releases 查看完整提交记录与校验文件。")
+          Text(L10n.tr("当前版本暂无附带文字更新说明，可前往 GitHub Releases 查看完整提交记录与校验文件。"))
             .font(SubStoreTypography.scaled(13, .regular, relativeTo: .subheadline))
             .foregroundStyle(SubStorePalette.ink2)
             .fixedSize(horizontal: false, vertical: true)
@@ -252,13 +266,13 @@ struct AppUpdateSheetView: View {
       Button {
         openURL(displayRelease?.htmlURL ?? AppUpdateService.releasesPageURL)
       } label: {
-        Label("前往 GitHub 查看", systemImage: "arrow.up.right")
+        Label(L10n.tr("前往 GitHub 查看"), systemImage: "arrow.up.right")
       }
       .buttonStyle(.secondary(.small))
 
       Spacer()
 
-      Button(hasNewVersion ? "稍后" : "关闭") {
+      Button(hasNewVersion ? L10n.tr("稍后") : L10n.tr("关闭")) {
         if updateService.installState.isBusy {
           updateService.cancelInstall()
         }
@@ -272,7 +286,7 @@ struct AppUpdateSheetView: View {
           Button {
             updateService.downloadAndInstall(release)
           } label: {
-            Label("下载并重启安装", systemImage: "arrow.down.circle")
+            Label(L10n.tr("下载并重启安装"), systemImage: "arrow.down.circle")
           }
           .buttonStyle(.primary(.small))
           .disabled(updateService.installState.isBusy)
@@ -281,7 +295,7 @@ struct AppUpdateSheetView: View {
           Button {
             openURL(release.htmlURL)
           } label: {
-            Label("前往下载页", systemImage: "safari")
+            Label(L10n.tr("前往下载页"), systemImage: "safari")
           }
           .buttonStyle(.primary(.small))
         }
@@ -294,10 +308,10 @@ struct AppUpdateSheetView: View {
               ProgressView()
                 .controlSize(.small)
                 .scaleEffect(0.75)
-              Text("检查中…")
+              Text(L10n.tr("检查中…"))
             }
           } else {
-            Label("重新检查", systemImage: "arrow.clockwise")
+            Label(L10n.tr("重新检查"), systemImage: "arrow.clockwise")
           }
         }
         .buttonStyle(.primary(.small))

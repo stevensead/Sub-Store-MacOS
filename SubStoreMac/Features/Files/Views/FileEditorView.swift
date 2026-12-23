@@ -47,9 +47,9 @@ struct FileEditorView: View {
 
   private var headerTitle: String {
     if draft.originalName == nil {
-      return "新建\(draft.kind.title)"
+      return L10n.tr("新建%@", draft.kind.title)
     }
-    return "编辑\(draft.kind.title) · \(previewDisplayTitle)"
+    return L10n.tr("编辑%@ · %@", draft.kind.title, previewDisplayTitle)
   }
 
   private var previewDisplayTitle: String {
@@ -57,7 +57,7 @@ struct FileEditorView: View {
     if !display.isEmpty { return display }
     let name = draft.normalizedName
     if !name.isEmpty { return name }
-    return "未命名\(draft.kind.title)"
+    return L10n.tr("未命名%@", draft.kind.title)
   }
 
   private var effectiveSource: SubscriptionSource {
@@ -80,7 +80,7 @@ struct FileEditorView: View {
     [
       ResourceSourceGroup(
         id: FileSourceType.subscription.rawValue,
-        title: "单条订阅",
+        title: L10n.tr("单条订阅"),
         systemImage: "link",
         items: store.subscriptions.map {
           ResourceSourceItem(
@@ -91,7 +91,7 @@ struct FileEditorView: View {
       ),
       ResourceSourceGroup(
         id: FileSourceType.collection.rawValue,
-        title: "组合订阅",
+        title: L10n.tr("组合订阅"),
         systemImage: "square.stack.3d.up",
         items: store.collections.map {
           ResourceSourceItem(
@@ -115,7 +115,7 @@ struct FileEditorView: View {
           MacFormEditorSkeleton(
             showsSegmented: true,
             showsIconCard: true,
-            accessibilityLabelText: "正在加载完整文件配置"
+            accessibilityLabelText: L10n.tr("正在加载完整文件配置")
           )
           .transition(.opacity)
         } else if let loadError {
@@ -123,10 +123,10 @@ struct FileEditorView: View {
             Spacer()
             EmptyStateCard(
               systemImage: "exclamationmark.triangle",
-              title: "加载失败",
+              title: L10n.tr("加载失败"),
               message: "\(loadError)",
               tone: .bad,
-              actionTitle: "重试",
+              actionTitle: L10n.tr("重试"),
               actionSystemImage: "arrow.clockwise"
             ) {
               Task { await loadDraft() }
@@ -180,7 +180,8 @@ struct FileEditorView: View {
       .environment(notifications)
     }
     .sheet(isPresented: $showsTagPicker) {
-      ResourceTagPickerSheet(tagsText: $draft.tags, suggestions: store.tags, title: "选择文件标签")
+      ResourceTagPickerSheet(
+        tagsText: $draft.tags, suggestions: store.tags, title: L10n.tr("选择文件标签"))
     }
     .sheet(isPresented: $showsIconLibrary) {
       IconLibraryPickerSheet(iconURL: $draft.icon)
@@ -189,7 +190,7 @@ struct FileEditorView: View {
     }
     .sheet(isPresented: $showsSourcePicker) {
       ResourceSourcePickerSheet(
-        title: "选择 Mihomo 来源",
+        title: L10n.tr("选择 Mihomo 来源"),
         groups: mihomoSourceGroups,
         selection: ResourceSourceSelection(
           groupID: draft.sourceType.rawValue,
@@ -203,34 +204,34 @@ struct FileEditorView: View {
       }
     }
     .alert(
-      "预览失败",
+      L10n.tr("预览失败"),
       isPresented: Binding(
         get: { previewError != nil },
         set: { if !$0 { previewError = nil } }
       )
     ) {
-      Button("确定") {}
+      Button(L10n.tr("确定")) {}
     } message: {
       Text(previewError ?? "")
     }
     .alert(
-      "无法保存",
+      L10n.tr("无法保存"),
       isPresented: Binding(
         get: { validationMessage != nil },
         set: { if !$0 { validationMessage = nil } }
       )
     ) {
-      Button("确定") {}
+      Button(L10n.tr("确定")) {}
     } message: {
       Text(validationMessage ?? "")
     }
     .sheet(isPresented: $showsDiscardConfirmation) {
       SubStoreConfirmSheet.destructive(
-        title: "放弃未保存的更改",
+        title: L10n.tr("放弃未保存的更改"),
         headingIcon: "exclamationmark.triangle.fill",
-        reason: "当前文件的修改尚未保存，放弃后无法恢复。",
-        confirmTitle: "放弃更改",
-        cancelTitle: "继续编辑"
+        reason: L10n.tr("当前文件的修改尚未保存，放弃后无法恢复。"),
+        confirmTitle: L10n.tr("放弃更改"),
+        cancelTitle: L10n.tr("继续编辑")
       ) {
         draft = baselineDraft
         onClose()
@@ -256,7 +257,7 @@ struct FileEditorView: View {
         )
       }
       .buttonStyle(.plain)
-      .help("从在线图标库选择图标")
+      .help(L10n.tr("从在线图标库选择图标"))
 
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 8) {
@@ -265,18 +266,22 @@ struct FileEditorView: View {
             .foregroundStyle(SubStorePalette.ink)
             .lineLimit(1)
           if hasUnsavedChanges {
-            StatusPill("未保存修改", tone: .attention)
+            StatusPill(L10n.tr("未保存修改"), tone: .attention)
           }
           if !draft.preservedFields.isEmpty {
             StatusPill(
-              Text(verbatim: "保留 \(draft.preservedFields.count) 项扩展字段"),
+              L10n.tr("保留 %lld 项扩展字段", draft.preservedFields.count),
               tone: .blue
             )
           }
         }
         Text(
-          verbatim:
-            "\(draft.kind.title) · \(draft.editorLanguage.title) · \(draft.processes.count) 步操作"
+          verbatim: L10n.tr(
+            "%@ · %@ · %lld 步操作",
+            draft.kind.title,
+            draft.editorLanguage.title,
+            draft.processes.count
+          )
         )
         .font(SubStoreTypography.facts)
         .monospacedDigit()
@@ -293,9 +298,9 @@ struct FileEditorView: View {
         ) { tab in
           switch tab {
           case .general:
-            Text("基础与来源")
+            Text(L10n.tr("基础与来源"))
           case .pipeline:
-            Text("操作管线 (\(draft.processes.count))")
+            Text(L10n.tr("操作管线 (%lld)", draft.processes.count))
           }
         }
         .frame(width: 280)
@@ -365,8 +370,8 @@ struct FileEditorView: View {
 
   private var identityAndAppearanceSection: some View {
     Section {
-      LabeledContent("唯一名称（必填）") {
-        TextField("例如 mihomo.yaml（不可含 /）", text: $draft.name)
+      LabeledContent(L10n.tr("唯一名称（必填）")) {
+        TextField(L10n.tr("例如 mihomo.yaml（不可含 /）"), text: $draft.name)
           .textFieldStyle(.roundedBorder)
           .autocorrectionDisabled()
           .frame(maxWidth: 420)
@@ -374,23 +379,23 @@ struct FileEditorView: View {
       }
 
       if draft.originalName != nil {
-        Text("提示：修改唯一名称会同步更新 /api/file/:name 外部访问路径。")
+        Text(L10n.tr("提示：修改唯一名称会同步更新 /api/file/:name 外部访问路径。"))
           .font(SubStoreTypography.pill)
           .foregroundStyle(SubStorePalette.ink3)
       }
 
-      LabeledContent("显示名称") {
-        TextField("可选，列表优先展示", text: $draft.displayName)
+      LabeledContent(L10n.tr("显示名称")) {
+        TextField(L10n.tr("可选，列表优先展示"), text: $draft.displayName)
           .textFieldStyle(.roundedBorder)
           .frame(maxWidth: 420)
           .accessibilityIdentifier("显示名称")
       }
 
-      Toggle("作为附件下载 (download)", isOn: $draft.downloadEnabled)
+      Toggle(L10n.tr("作为附件下载 (download)"), isOn: $draft.downloadEnabled)
         .toggleStyle(.soft)
 
-      LabeledContent("备注") {
-        TextField("可选备注说明", text: $draft.remark, axis: .vertical)
+      LabeledContent(L10n.tr("备注")) {
+        TextField(L10n.tr("可选备注说明"), text: $draft.remark, axis: .vertical)
           .textFieldStyle(.roundedBorder)
           .lineLimit(1...4)
           .frame(maxWidth: 420)
@@ -401,11 +406,11 @@ struct FileEditorView: View {
       } label: {
         FormChevronRow {
           HStack(spacing: 10) {
-            Text("标签")
+            Text(L10n.tr("标签"))
               .foregroundStyle(SubStorePalette.ink)
             Spacer()
             if draft.normalizedTags.isEmpty {
-              Text("点击选择或新建标签")
+              Text(L10n.tr("点击选择或新建标签"))
                 .font(SubStoreTypography.formValue)
                 .foregroundStyle(SubStorePalette.ink3)
             } else {
@@ -421,33 +426,33 @@ struct FileEditorView: View {
       .buttonStyle(.plain)
       .accessibilityIdentifier("选择标签")
 
-      LabeledContent("图标 URL") {
+      LabeledContent(L10n.tr("图标 URL")) {
         HStack(spacing: 8) {
-          TextField("https://...（可选）", text: $draft.icon)
+          TextField(L10n.tr("https://...（可选）"), text: $draft.icon)
             .textFieldStyle(.roundedBorder)
             .autocorrectionDisabled()
             .accessibilityIdentifier("图标链接")
           Button {
             showsIconLibrary = true
           } label: {
-            Label("图标库", systemImage: "square.grid.2x2")
+            Label(L10n.tr("图标库"), systemImage: "square.grid.2x2")
           }
           .buttonStyle(.secondary(.small))
           .accessibilityIdentifier("打开图标仓库")
           if !draft.icon.isEmpty {
-            Button("清除") { draft.icon = "" }
+            Button(L10n.tr("清除")) { draft.icon = "" }
               .buttonStyle(.quiet(.small))
           }
         }
         .frame(maxWidth: 460)
       }
 
-      Toggle("原色显示图标", isOn: $draft.isIconColor)
+      Toggle(L10n.tr("原色显示图标"), isOn: $draft.isIconColor)
         .toggleStyle(.soft)
 
       ImageFitPicker(selection: $draft.iconFit)
     } header: {
-      Text("基本信息与外观")
+      Text(L10n.tr("基本信息与外观"))
     }
   }
 
@@ -465,13 +470,13 @@ struct FileEditorView: View {
       .formBareRow()
 
       SubStoreMenuSelectRow(
-        "高亮与编辑语言",
+        L10n.tr("高亮与编辑语言"),
         selection: $draft.editorLanguage,
         options: EditorLanguage.allCases,
         optionLabel: \.title
       )
     } header: {
-      Text("文件模式与语法")
+      Text(L10n.tr("文件模式与语法"))
     }
   }
 
@@ -483,11 +488,11 @@ struct FileEditorView: View {
         selection: $draft.source,
         options: [SubscriptionSource.local, SubscriptionSource.remote]
       ) { source in
-        Text(source == .local ? "本地内容" : "远程 URL")
+        Text(source == .local ? L10n.tr("本地内容") : L10n.tr("远程 URL"))
       }
       .formBareRow()
     } header: {
-      Text("内容来源")
+      Text(L10n.tr("内容来源"))
     }
   }
 
@@ -501,7 +506,7 @@ struct FileEditorView: View {
 
     return Section {
       SubStoreMenuSelectRow(
-        "Mihomo 来源类型",
+        L10n.tr("Mihomo 来源类型"),
         selection: sourceTypeBinding,
         options: FileSourceType.allCases,
         optionLabel: \.title
@@ -514,10 +519,10 @@ struct FileEditorView: View {
         } label: {
           FormChevronRow {
             HStack {
-              Text("关联\(draft.sourceType.title)")
+              Text(L10n.tr("关联%@", draft.sourceType.title))
                 .foregroundStyle(SubStorePalette.ink)
               Spacer()
-              Text(verbatim: draft.sourceName.isEmpty ? "点击选择来源" : draft.sourceName)
+              Text(verbatim: draft.sourceName.isEmpty ? L10n.tr("点击选择来源") : draft.sourceName)
                 .font(SubStoreTypography.formValue)
                 .foregroundStyle(
                   draft.sourceName.isEmpty ? SubStorePalette.ink3 : SubStorePalette.control
@@ -529,39 +534,42 @@ struct FileEditorView: View {
         .accessibilityIdentifier("Mihomo来源选择弹窗")
 
         SubStoreMenuSelectRow(
-          "或快速下拉选择",
+          L10n.tr("或快速下拉选择"),
           selection: $draft.sourceName,
           options: [""] + sourceNames,
-          placeholder: "请选择",
-          optionLabel: { $0.isEmpty ? "请选择" : $0 }
+          placeholder: L10n.tr("请选择"),
+          optionLabel: { $0.isEmpty ? L10n.tr("请选择") : $0 }
         )
         .accessibilityIdentifier("Mihomo来源名称")
       }
 
       if [.local, .remote].contains(draft.sourceType) {
         SubStoreMenuSelectRow(
-          "处理模式",
+          L10n.tr("处理模式"),
           selection: $draft.mode,
           options: ["config", "proxy"],
-          optionLabel: { $0 == "proxy" ? "转为节点（proxy）" : "作为配置（config）" }
+          optionLabel: { $0 == "proxy" ? L10n.tr("转为节点（proxy）") : L10n.tr("作为配置（config）") }
         )
       }
 
       if [.subscription, .collection].contains(draft.sourceType) || draft.mode == "proxy" {
-        Toggle("包含不支持的代理协议 (includeUnsupportedProxy)", isOn: $draft.includeUnsupportedProxy)
-          .toggleStyle(.soft)
+        Toggle(
+          L10n.tr("包含不支持的代理协议 (includeUnsupportedProxy)"),
+          isOn: $draft.includeUnsupportedProxy
+        )
+        .toggleStyle(.soft)
       }
 
-      LabeledContent("生成模式 (produceType)") {
-        TextField("可选", text: $draft.produceType)
+      LabeledContent(L10n.tr("生成模式 (produceType)")) {
+        TextField(L10n.tr("可选"), text: $draft.produceType)
           .textFieldStyle(.roundedBorder)
           .autocorrectionDisabled()
           .frame(maxWidth: 360)
       }
     } header: {
-      Text("Mihomo Profile 来源配置")
+      Text(L10n.tr("Mihomo Profile 来源配置"))
     } footer: {
-      Text("在单条订阅与组合订阅之间切换时会自动记住各自已选名称，来回切换不会丢失。")
+      Text(L10n.tr("在单条订阅与组合订阅之间切换时会自动记住各自已选名称，来回切换不会丢失。"))
     }
   }
 
@@ -571,7 +579,7 @@ struct FileEditorView: View {
     Section {
       if effectiveSource == .remote {
         VStack(alignment: .leading, spacing: 6) {
-          Text("远程文件 URL（支持多行）")
+          Text(L10n.tr("远程文件 URL（支持多行）"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
           TextEditor(text: $draft.url)
@@ -591,8 +599,8 @@ struct FileEditorView: View {
         }
         .padding(.vertical, 2)
 
-        LabeledContent("User-Agent（可选）") {
-          TextField("默认跟随全局设置", text: $draft.userAgent)
+        LabeledContent(L10n.tr("User-Agent（可选）")) {
+          TextField(L10n.tr("默认跟随全局设置"), text: $draft.userAgent)
             .textFieldStyle(.roundedBorder)
             .autocorrectionDisabled()
             .frame(maxWidth: 400)
@@ -600,7 +608,7 @@ struct FileEditorView: View {
       } else {
         VStack(alignment: .leading, spacing: 12) {
           HStack {
-            Text("本地源码")
+            Text(L10n.tr("本地源码"))
               .font(SubStoreTypography.section)
               .foregroundStyle(SubStorePalette.ink2)
             Spacer()
@@ -617,7 +625,7 @@ struct FileEditorView: View {
               content: draft.content,
               filenameHint: draft.name
             ),
-            placeholder: "点击打开宽屏语法高亮代码编辑器（YAML / JSON / Conf / JS / Plain）",
+            placeholder: L10n.tr("点击打开宽屏语法高亮代码编辑器（YAML / JSON / Conf / JS / Plain）"),
             previewLines: 8
           ) {
             showsCodeEditor = true
@@ -629,7 +637,7 @@ struct FileEditorView: View {
             Button {
               showsCodeEditor = true
             } label: {
-              Label("打开宽屏代码编辑器", systemImage: "arrow.up.left.and.arrow.down.right")
+              Label(L10n.tr("打开宽屏代码编辑器"), systemImage: "arrow.up.left.and.arrow.down.right")
             }
             .buttonStyle(.secondary(.small))
             .accessibilityIdentifier("打开全屏代码编辑器")
@@ -637,9 +645,10 @@ struct FileEditorView: View {
             Spacer()
 
             if !draft.content.isEmpty {
-              Button("复制全文") {
+              Button(L10n.tr("复制全文")) {
                 ClipboardService.copy(draft.content)
-                notifications.show(title: "已复制文件源码", kind: .success, channel: "file.editor")
+                notifications.show(
+                  title: L10n.tr("已复制文件源码"), kind: .success, channel: "file.editor")
               }
               .buttonStyle(.quiet(.small))
             }
@@ -650,7 +659,7 @@ struct FileEditorView: View {
         .fixedSize(horizontal: false, vertical: true)
       }
     } header: {
-      Text(effectiveSource == .remote ? "远程文件内容" : "本地文件内容")
+      Text(effectiveSource == .remote ? L10n.tr("远程文件内容") : L10n.tr("本地文件内容"))
     }
   }
 
@@ -659,47 +668,47 @@ struct FileEditorView: View {
   private var advancedSection: some View {
     Section {
       FormDisclosureRow(
-        title: "高级与安全配置（UA / 代理 / 合并 / 加密）",
+        title: L10n.tr("高级与安全配置（UA / 代理 / 合并 / 加密）"),
         isExpanded: $expandsAdvanced
       ) {
         if hasNonDefaultAdvancedValues(draft) {
-          KindTag("已配置")
+          KindTag(L10n.tr("已配置"))
         }
       }
       .accessibilityIdentifier("文件高级配置折叠行")
 
       if expandsAdvanced {
         if showsFileSourceFields {
-          LabeledContent("代理 / 节点 / 策略 (proxy)") {
-            TextField("可选", text: $draft.proxy)
+          LabeledContent(L10n.tr("代理 / 节点 / 策略 (proxy)")) {
+            TextField(L10n.tr("可选"), text: $draft.proxy)
               .textFieldStyle(.roundedBorder)
               .autocorrectionDisabled()
               .frame(maxWidth: 400)
           }
 
           SubStoreMenuSelectRow(
-            "合并来源 (mergeSources)",
+            L10n.tr("合并来源 (mergeSources)"),
             selection: $draft.mergeSources,
             options: ["", "localFirst", "remoteFirst"],
             optionLabel: { value in
               switch value {
-              case "localFirst": "本地优先 (localFirst)"
-              case "remoteFirst": "远程优先 (remoteFirst)"
-              default: "不合并"
+              case "localFirst": L10n.tr("本地优先 (localFirst)")
+              case "remoteFirst": L10n.tr("远程优先 (remoteFirst)")
+              default: L10n.tr("不合并")
               }
             }
           )
         }
 
-        LabeledContent("订阅信息 URL (subInfoUrl)") {
-          TextField("可选", text: $draft.subscriptionInfoURL)
+        LabeledContent(L10n.tr("订阅信息 URL (subInfoUrl)")) {
+          TextField(L10n.tr("可选"), text: $draft.subscriptionInfoURL)
             .textFieldStyle(.roundedBorder)
             .autocorrectionDisabled()
             .frame(maxWidth: 400)
         }
 
-        LabeledContent("订阅信息 User-Agent") {
-          TextField("可选", text: $draft.subscriptionInfoUserAgent)
+        LabeledContent(L10n.tr("订阅信息 User-Agent")) {
+          TextField(L10n.tr("可选"), text: $draft.subscriptionInfoUserAgent)
             .textFieldStyle(.roundedBorder)
             .autocorrectionDisabled()
             .frame(maxWidth: 400)
@@ -707,7 +716,7 @@ struct FileEditorView: View {
 
         VStack(alignment: .leading, spacing: 6) {
           HStack {
-            Text("age 输出加密公钥 (age-public-key)")
+            Text(L10n.tr("age 输出加密公钥 (age-public-key)"))
               .font(SubStoreTypography.facts)
               .foregroundStyle(SubStorePalette.ink2)
             Spacer()
@@ -718,7 +727,7 @@ struct FileEditorView: View {
                 ProgressView()
                   .controlSize(.small)
               } else {
-                Label("后端生成新密钥对", systemImage: "key.horizontal")
+                Label(L10n.tr("后端生成新密钥对"), systemImage: "key.horizontal")
               }
             }
             .buttonStyle(.secondary(.small))
@@ -733,20 +742,20 @@ struct FileEditorView: View {
         .padding(.vertical, 2)
 
         SubStoreMenuSelectRow(
-          "远程失败处理 (ignoreFailedRemoteFile)",
+          L10n.tr("远程失败处理 (ignoreFailedRemoteFile)"),
           selection: $draft.failureMode,
           options: ["disabled", "enabled", "quiet"],
           optionLabel: { value in
             switch value {
-            case "enabled": "忽略并继续"
-            case "quiet": "静默忽略"
-            default: "严格报错"
+            case "enabled": L10n.tr("忽略并继续")
+            case "quiet": L10n.tr("静默忽略")
+            default: L10n.tr("严格报错")
             }
           }
         )
       }
     } header: {
-      Text("高级选项")
+      Text(L10n.tr("高级选项"))
     }
   }
 
@@ -754,7 +763,7 @@ struct FileEditorView: View {
 
   private var bottomActionBar: some View {
     FormBottomActionBar {
-      Button("取消") {
+      Button(L10n.tr("取消")) {
         requestDismiss()
       }
       .buttonStyle(.secondary(.regular))
@@ -775,10 +784,10 @@ struct FileEditorView: View {
           HStack(spacing: 6) {
             ProgressView()
               .controlSize(.small)
-            Text("取消预览")
+            Text(L10n.tr("取消预览"))
           }
         } else {
-          Label("即时预览", systemImage: "eye")
+          Label(L10n.tr("即时预览"), systemImage: "eye")
         }
       }
       .buttonStyle(.secondary(.regular))
@@ -792,7 +801,7 @@ struct FileEditorView: View {
           ProgressView()
             .controlSize(.small)
         } else {
-          Label("保存文件", systemImage: "checkmark")
+          Label(L10n.tr("保存文件"), systemImage: "checkmark")
         }
       }
       .buttonStyle(.primary(.regular))
@@ -805,13 +814,13 @@ struct FileEditorView: View {
   // MARK: - 计算与状态逻辑
 
   private var contentStatsText: String {
-    if draft.content.isEmpty { return "空内容" }
+    if draft.content.isEmpty { return L10n.tr("空内容") }
     let lineCount = draft.content.split(separator: "\n", omittingEmptySubsequences: false).count
     let byteCount = ByteCountFormatter.string(
       fromByteCount: Int64(draft.content.utf8.count),
       countStyle: .file
     )
-    return "\(lineCount) 行 · \(byteCount)"
+    return L10n.tr("%lld 行 · %@", lineCount, byteCount)
   }
 
   private var sourceNames: [String] {
@@ -908,7 +917,7 @@ struct FileEditorView: View {
 
   private func generateAgePublicKey() async {
     guard let baseURL = appState.currentProfile?.baseURL else {
-      notifications.show(title: "尚未连接后端，无法生成密钥", kind: .error, channel: "age.key")
+      notifications.show(title: L10n.tr("尚未连接后端，无法生成密钥"), kind: .error, channel: "age.key")
       return
     }
     isGeneratingAgeKey = true
@@ -922,7 +931,7 @@ struct FileEditorView: View {
       draft.agePublicKey = ageStore.publicKey
       ClipboardService.copy(ageStore.secretKey)
       notifications.show(
-        title: "已填入新 age 公钥，对应私钥已复制到剪贴板，请妥善保存",
+        title: L10n.tr("已填入新 age 公钥，对应私钥已复制到剪贴板，请妥善保存"),
         kind: .success,
         duration: 5,
         channel: "age.key"

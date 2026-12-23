@@ -270,7 +270,10 @@ struct MacUIUnificationStage1Tests {
     // JS 语法异常时返回明确报错提示
     let brokenJS = "function broken() {\n  const list = [1, 2\n}"
     let brokenResult = try SubStoreCodeFormatter.format(brokenJS, language: .javascript)
-    #expect(brokenResult.message.contains("不匹配") || brokenResult.message.contains("未闭合"))
+    #expect(
+      brokenResult.message
+        == L10n.tr("第 %lld 行符号 '%@' 与第 %lld 行的 '%@' 不匹配", 3, "}", 2, "[")
+    )
   }
 
   // MARK: - 辅助工具

@@ -377,8 +377,8 @@ struct MenuCardRowStyle: ButtonStyle {
 struct MenuHead: View {
   let text: Text
 
-  init(_ key: LocalizedStringKey) {
-    self.text = Text(key)
+  init(_ title: String) {
+    self.text = Text(verbatim: title)
   }
 
   init(verbatim title: String) {
@@ -413,8 +413,8 @@ struct MenuRule: View {
 struct MenuFoot: View {
   let text: Text
 
-  init(_ key: LocalizedStringKey) {
-    self.text = Text(key)
+  init(_ title: String) {
+    self.text = Text(verbatim: title)
   }
 
   init(verbatim text: String) {

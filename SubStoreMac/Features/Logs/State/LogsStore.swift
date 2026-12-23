@@ -14,10 +14,10 @@ final class LogsStore {
 
     var title: String {
       switch self {
-      case .off: "关闭"
-      case .tenSeconds: "10 秒"
-      case .thirtySeconds: "30 秒"
-      case .sixtySeconds: "60 秒"
+      case .off: L10n.tr("关闭")
+      case .tenSeconds: L10n.tr("10 秒")
+      case .thirtySeconds: L10n.tr("30 秒")
+      case .sixtySeconds: L10n.tr("60 秒")
       }
     }
   }
@@ -32,7 +32,7 @@ final class LogsStore {
 
     var title: String {
       switch self {
-      case .all: "全部"
+      case .all: L10n.tr("全部")
       case .info: "INFO"
       case .warning: "WARN"
       case .error: "ERROR"
@@ -96,7 +96,7 @@ final class LogsStore {
     }
     writeError = nil
     guard let baseURL, let service else {
-      loadState = .failed("尚未连接后端")
+      loadState = .failed(L10n.tr("尚未连接后端"))
       return
     }
     do {
@@ -121,7 +121,7 @@ final class LogsStore {
   func clear() async -> Bool {
     writeError = nil
     guard let baseURL, let service else {
-      writeError = "尚未连接后端"
+      writeError = L10n.tr("尚未连接后端")
       return false
     }
     do {

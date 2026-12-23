@@ -116,7 +116,7 @@ struct NetworkingTests {
     #expect(!redacted.contains(#""secret""#))
     #expect(!redacted.contains("AGE-SECRET-KEY-1ABC"))
     #expect(!redacted.contains("123456"))
-    #expect(redacted.contains("<已脱敏>"))
+    #expect(redacted.contains(L10n.tr("<已脱敏>")))
   }
 
   @Test(
@@ -129,8 +129,8 @@ struct NetworkingTests {
       ),
     ]
   )
-  func 网络错误具有明确用户状态(error: NetworkError, message: String) {
-    #expect(error.localizedDescription == message)
+  func 网络错误具有明确用户状态(error: NetworkError, messageKey: String) {
+    #expect(error.localizedDescription == L10n.tr(messageKey))
   }
 
   @Test(

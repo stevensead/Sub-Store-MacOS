@@ -70,8 +70,8 @@ enum ShareQRCodeExporter {
     panel.allowedContentTypes = [.png]
     panel.canCreateDirectories = true
     panel.nameFieldStringValue = "\(baseName)-qrcode.png"
-    panel.title = "保存分享二维码"
-    panel.message = "将高清二维码保存为 PNG 图片文件"
+    panel.title = L10n.tr("保存分享二维码")
+    panel.message = L10n.tr("将高清二维码保存为 PNG 图片文件")
     guard panel.runModal() == .OK, let destination = panel.url else { return nil }
     do {
       try data.write(to: destination, options: .atomic)
@@ -100,12 +100,12 @@ struct ShareQRCodeSheet: View {
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
             .lineLimit(1)
-          Text("扫码或在代理客户端粘贴公开分享链接")
+          Text(L10n.tr("扫码或在代理客户端粘贴公开分享链接"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
         }
         Spacer()
-        Button("完成") {
+        Button(L10n.tr("完成")) {
           dismiss()
         }
         .buttonStyle(.secondary(.small))
@@ -126,7 +126,7 @@ struct ShareQRCodeSheet: View {
             QRCodeImage(
               value: url.absoluteString,
               maximumDimension: 230,
-              accessibilityLabel: "分享二维码"
+              accessibilityLabel: L10n.tr("分享二维码")
             )
 
             VStack(spacing: 8) {
@@ -143,7 +143,7 @@ struct ShareQRCodeSheet: View {
                 }
               } label: {
                 Label(
-                  revealsFullURL ? "隐藏 Token 脱敏显示" : "显示完整分享链接",
+                  revealsFullURL ? L10n.tr("隐藏 Token 脱敏显示") : L10n.tr("显示完整分享链接"),
                   systemImage: revealsFullURL ? "eye.slash" : "eye"
                 )
               }
@@ -162,31 +162,31 @@ struct ShareQRCodeSheet: View {
         Button {
           ClipboardService.copy(url.absoluteString)
           notifications.show(
-            title: "分享链接已复制",
+            title: L10n.tr("分享链接已复制"),
             kind: .success,
             channel: "shares.qrcode.copy"
           )
         } label: {
-          Label("复制链接", systemImage: "doc.on.doc")
+          Label(L10n.tr("复制链接"), systemImage: "doc.on.doc")
         }
         .buttonStyle(.secondary(.regular))
 
         Button {
           if ShareQRCodeExporter.copyImageToPasteboard(for: url.absoluteString) {
             notifications.show(
-              title: "二维码图片已复制到剪贴板",
+              title: L10n.tr("二维码图片已复制到剪贴板"),
               kind: .success,
               channel: "shares.qrcode.image"
             )
           } else {
             notifications.show(
-              title: "二维码图片复制失败",
+              title: L10n.tr("二维码图片复制失败"),
               kind: .error,
               channel: "shares.qrcode.image"
             )
           }
         } label: {
-          Label("复制图片", systemImage: "photo.on.rectangle")
+          Label(L10n.tr("复制图片"), systemImage: "photo.on.rectangle")
         }
         .buttonStyle(.secondary(.regular))
 
@@ -198,13 +198,13 @@ struct ShareQRCodeSheet: View {
             suggestedName: title
           ) {
             notifications.show(
-              title: "已保存二维码至 \(savedURL.lastPathComponent)",
+              title: L10n.tr("已保存二维码至 %@", savedURL.lastPathComponent),
               kind: .success,
               channel: "shares.qrcode.save"
             )
           }
         } label: {
-          Label("保存 PNG…", systemImage: "square.and.arrow.down")
+          Label(L10n.tr("保存 PNG…"), systemImage: "square.and.arrow.down")
         }
         .buttonStyle(.primary(.regular))
         .accessibilityIdentifier("保存分享二维码PNG")

@@ -982,13 +982,13 @@ struct NativeGridPixelRenderingTests {
       let buttons = firstItem.footerButtonLayoutSnapshots
       let firstBtn = try #require(buttons.first)
       #expect(firstBtn.id == "edit", "[\(label)] 底槽第 1 槽位必须为 edit，实测 \(firstBtn.id)")
-      #expect(firstBtn.title == "编辑", "[\(label)] 底槽第 1 槽位标题必须为「编辑」")
+      #expect(firstBtn.title == L10n.tr("编辑"), "[\(label)] 底槽第 1 槽位标题必须为「编辑」")
       #expect(firstBtn.isPrimary == true, "[\(label)] 底槽第 1 槽位必须为蓝色主按钮 isPrimary=true")
       #expect(firstBtn.isEnabled == true, "[\(label)] 首位编辑按钮应处于可点击状态")
 
       let trailingBtn = try #require(buttons.last)
       #expect(trailingBtn.alignsTrailing == true, "[\(label)] 最右下角按钮必须右对齐")
-      #expect(trailingBtn.title == "复制", "[\(label)] 最右下角按钮标题必须固定为「复制」")
+      #expect(trailingBtn.title == L10n.tr("复制"), "[\(label)] 最右下角按钮标题必须固定为「复制」")
       #expect(
         abs(trailingBtn.frame.maxX - (cardView.bounds.width - 8)) < 0.5,
         "[\(label)] 最右复制按钮应贴合卡片右内边距"
@@ -1044,7 +1044,10 @@ struct NativeGridPixelRenderingTests {
       let subItem = try #require(items.first(where: { $0.currentItemID == "sub:remote-sub-0" }))
       let btns = subItem.footerButtonLayoutSnapshots
       #expect(btns.map(\.id) == ["edit", "export", "preview", "share", "copy"])
-      #expect(btns.map { $0.title ?? "" } == ["编辑", "导出", "预览", "分享", "复制"])
+      #expect(
+        btns.map { $0.title ?? "" }
+          == [L10n.tr("编辑"), L10n.tr("导出"), L10n.tr("预览"), L10n.tr("分享"), L10n.tr("复制")]
+      )
     }
     moduleAudits.append(subAudit)
 
@@ -1058,7 +1061,10 @@ struct NativeGridPixelRenderingTests {
       let subItem = try #require(items.first(where: { $0.currentItemID == "sub:remote-sub-0" }))
       let btns = subItem.footerButtonLayoutSnapshots
       #expect(btns.map(\.id) == ["edit", "export", "preview", "copy"])
-      #expect(btns.map { $0.title ?? "" } == ["编辑", "导出", "预览", "复制"])
+      #expect(
+        btns.map { $0.title ?? "" }
+          == [L10n.tr("编辑"), L10n.tr("导出"), L10n.tr("预览"), L10n.tr("复制")]
+      )
     }
 
     // 2) 文件页（本地文件 vs 远程文件：位 1「编辑」/ 位 2「预览」/ 最右「复制」坐标完全一致）
@@ -1100,9 +1106,15 @@ struct NativeGridPixelRenderingTests {
       let urlBtns = urlItem.footerButtonLayoutSnapshots
       let noURLBtns = noURLItem.footerButtonLayoutSnapshots
       #expect(urlBtns.map(\.id) == ["edit", "sync", "directLink", "copyConfig"])
-      #expect(urlBtns.map { $0.title ?? "" } == ["编辑", "立即同步", "直链", "复制"])
+      #expect(
+        urlBtns.map { $0.title ?? "" }
+          == [L10n.tr("编辑"), L10n.tr("立即同步"), L10n.tr("直链"), L10n.tr("复制")]
+      )
       #expect(noURLBtns.map(\.id) == ["edit", "sync", "copyConfig"])
-      #expect(noURLBtns.map { $0.title ?? "" } == ["编辑", "立即同步", "复制"])
+      #expect(
+        noURLBtns.map { $0.title ?? "" }
+          == [L10n.tr("编辑"), L10n.tr("立即同步"), L10n.tr("复制")]
+      )
       #expect(abs(urlBtns[0].frame.minX - noURLBtns[0].frame.minX) < 0.5)
       #expect(abs(urlBtns[1].frame.minX - noURLBtns[1].frame.minX) < 0.5)
     }
@@ -1119,8 +1131,20 @@ struct NativeGridPixelRenderingTests {
         items.first(where: { $0.currentItemID == "artifact:artifact-with-url" })
       )
       let btns = urlItem.footerButtonLayoutSnapshots
-      #expect(btns.map(\.id) == ["edit", "sync", "directLink", "copyConfig"])
-      #expect(btns.map { $0.title ?? "" } == ["编辑", "立即同步", "直链", "复制"])
+      if AppLocalization.isEnglish {
+        // 英文按钮文案更宽，960x640 窄卡宽度下按防溢出策略保留首位编辑、立即同步与最右复制
+        #expect(btns.map(\.id) == ["edit", "sync", "copyConfig"])
+        #expect(
+          btns.map { $0.title ?? "" }
+            == [L10n.tr("编辑"), L10n.tr("立即同步"), L10n.tr("复制")]
+        )
+      } else {
+        #expect(btns.map(\.id) == ["edit", "sync", "directLink", "copyConfig"])
+        #expect(
+          btns.map { $0.title ?? "" }
+            == [L10n.tr("编辑"), L10n.tr("立即同步"), L10n.tr("直链"), L10n.tr("复制")]
+        )
+      }
     }
 
     // 4) 公开分享页（有 token vs 无 token：首位「编辑」与第 2 位「导出」坐标完全稳定，且无 token 禁用不可点）
@@ -1135,10 +1159,13 @@ struct NativeGridPixelRenderingTests {
       let validBtns = validItem.footerButtonLayoutSnapshots
       let noTokenBtns = noTokenItem.footerButtonLayoutSnapshots
       #expect(validBtns.map(\.id) == ["edit", "export", "qr", "copy"])
-      #expect(validBtns.map { $0.title ?? "" } == ["编辑", "导出", "二维码", "复制"])
+      #expect(
+        validBtns.map { $0.title ?? "" }
+          == [L10n.tr("编辑"), L10n.tr("导出"), L10n.tr("二维码"), L10n.tr("复制")]
+      )
       #expect(validBtns[0].isEnabled == true)
       #expect(noTokenBtns.map(\.id) == ["edit", "export"])
-      #expect(noTokenBtns.map { $0.title ?? "" } == ["编辑", "导出"])
+      #expect(noTokenBtns.map { $0.title ?? "" } == [L10n.tr("编辑"), L10n.tr("导出")])
       #expect(noTokenBtns[0].isPrimary == true)
       #expect(noTokenBtns[0].isEnabled == false)
       // 关键契约：无 token 占位后，位 1「编辑」和位 2「导出」坐标不发生挤压偏移

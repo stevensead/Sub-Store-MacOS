@@ -48,7 +48,7 @@ nonisolated struct FlagOperatorDraft: Equatable, Sendable {
     case remove
 
     var id: Self { self }
-    var title: String { self == .add ? "添加旗帜" : "移除旗帜" }
+    var title: String { self == .add ? L10n.tr("添加旗帜") : L10n.tr("移除旗帜") }
   }
 
   enum TaiwanFlag: String, CaseIterable, Identifiable, Hashable, Sendable {
@@ -101,17 +101,17 @@ nonisolated struct SortOperatorDraft: Equatable, Sendable {
 
     var title: String {
       switch self {
-      case .asc: "正序排序"
-      case .desc: "逆序排序"
-      case .random: "随机排序"
+      case .asc: L10n.tr("正序排序")
+      case .desc: L10n.tr("逆序排序")
+      case .random: L10n.tr("随机排序")
       }
     }
 
     var subtitle: String {
       switch self {
-      case .asc: "按节点名称 A → Z 升序排列"
-      case .desc: "按节点名称 Z → A 降序排列"
-      case .random: "每次拉取随机打乱节点顺序"
+      case .asc: L10n.tr("按节点名称 A → Z 升序排列")
+      case .desc: L10n.tr("按节点名称 Z → A 降序排列")
+      case .random: L10n.tr("每次拉取随机打乱节点顺序")
       }
     }
   }
@@ -146,9 +146,9 @@ nonisolated struct ResolveDomainOperatorDraft: Equatable, Sendable {
       case .google: "Google"
       case .ipAPI: "IP-API"
       case .cloudflare: "Cloudflare"
-      case .ali: "阿里 DNS"
-      case .tencent: "腾讯 DNS"
-      case .custom: "自定义 DNS"
+      case .ali: L10n.tr("阿里 DNS")
+      case .tencent: L10n.tr("腾讯 DNS")
+      case .custom: L10n.tr("自定义 DNS")
       }
     }
   }
@@ -172,11 +172,11 @@ nonisolated struct ResolveDomainOperatorDraft: Equatable, Sendable {
 
     var title: String {
       switch self {
-      case .disabled: "不过滤"
-      case .removeFailed: "移除失败"
-      case .ipOnly: "仅保留 IP"
-      case .ipv4Only: "仅保留 IPv4"
-      case .ipv6Only: "仅保留 IPv6"
+      case .disabled: L10n.tr("不过滤")
+      case .removeFailed: L10n.tr("移除失败")
+      case .ipOnly: L10n.tr("仅保留 IP")
+      case .ipv4Only: L10n.tr("仅保留 IPv4")
+      case .ipv6Only: L10n.tr("仅保留 IPv6")
       }
     }
   }
@@ -187,7 +187,7 @@ nonisolated struct ResolveDomainOperatorDraft: Equatable, Sendable {
 
     var id: Self { self }
     var isEnabled: Bool { self == .enabled }
-    var title: String { self == .enabled ? "开启" : "关闭" }
+    var title: String { self == .enabled ? L10n.tr("开启") : L10n.tr("关闭") }
   }
 
   var provider: Provider = .custom
@@ -305,16 +305,18 @@ nonisolated struct RegionFilterOption: Identifiable, Equatable, Hashable, Sendab
 
   var id: String { code }
 
-  static let presets: [RegionFilterOption] = [
-    RegionFilterOption(code: "HK", flag: "🇭🇰", name: "香港"),
-    RegionFilterOption(code: "TW", flag: "🇹🇼", name: "台湾"),
-    RegionFilterOption(code: "SG", flag: "🇸🇬", name: "新加坡"),
-    RegionFilterOption(code: "JP", flag: "🇯🇵", name: "日本"),
-    RegionFilterOption(code: "UK", flag: "🇬🇧", name: "英国"),
-    RegionFilterOption(code: "US", flag: "🇺🇸", name: "美国"),
-    RegionFilterOption(code: "DE", flag: "🇩🇪", name: "德国"),
-    RegionFilterOption(code: "KR", flag: "🇰🇷", name: "韩国"),
-  ]
+  static var presets: [RegionFilterOption] {
+    [
+      RegionFilterOption(code: "HK", flag: "🇭🇰", name: L10n.tr("香港")),
+      RegionFilterOption(code: "TW", flag: "🇹🇼", name: L10n.tr("台湾")),
+      RegionFilterOption(code: "SG", flag: "🇸🇬", name: L10n.tr("新加坡")),
+      RegionFilterOption(code: "JP", flag: "🇯🇵", name: L10n.tr("日本")),
+      RegionFilterOption(code: "UK", flag: "🇬🇧", name: L10n.tr("英国")),
+      RegionFilterOption(code: "US", flag: "🇺🇸", name: L10n.tr("美国")),
+      RegionFilterOption(code: "DE", flag: "🇩🇪", name: L10n.tr("德国")),
+      RegionFilterOption(code: "KR", flag: "🇰🇷", name: L10n.tr("韩国")),
+    ]
+  }
 }
 
 nonisolated struct RegionFilterDraft: Equatable, Sendable {
@@ -572,9 +574,9 @@ nonisolated struct RegexSortOperatorDraft: Equatable, Sendable {
 
     var title: String {
       switch self {
-      case .asc: "正序 (asc)"
-      case .desc: "逆序 (desc)"
-      case .original: "原序 (original)"
+      case .asc: L10n.tr("正序 (asc)")
+      case .desc: L10n.tr("逆序 (desc)")
+      case .original: L10n.tr("原序 (original)")
       }
     }
   }
@@ -659,7 +661,7 @@ nonisolated struct HandleDuplicateOperatorDraft: Equatable, Sendable {
     case delete
 
     var id: Self { self }
-    var title: String { self == .rename ? "重命名加序号" : "删除重复" }
+    var title: String { self == .rename ? L10n.tr("重命名加序号") : L10n.tr("删除重复") }
   }
 
   enum Position: String, CaseIterable, Identifiable, Hashable, Sendable {
@@ -667,8 +669,8 @@ nonisolated struct HandleDuplicateOperatorDraft: Equatable, Sendable {
     case back
 
     var id: Self { self }
-    var title: String { self == .front ? "前缀 (front)" : "后缀 (back)" }
-    var shortTitle: String { self == .front ? "前缀" : "后缀" }
+    var title: String { self == .front ? L10n.tr("前缀 (front)") : L10n.tr("后缀 (back)") }
+    var shortTitle: String { self == .front ? L10n.tr("前缀") : L10n.tr("后缀") }
   }
 
   struct TemplatePreset: Identifiable, Equatable, Sendable {
@@ -677,13 +679,15 @@ nonisolated struct HandleDuplicateOperatorDraft: Equatable, Sendable {
 
     var id: String { value }
 
-    static let all: [TemplatePreset] = [
-      .init(title: "数字 0-9", value: "0 1 2 3 4 5 6 7 8 9"),
-      .init(title: "两位 01-09", value: "00 01 02 03 04 05 06 07 08 09"),
-      .init(title: "圆圈 ①-⑨", value: "⓪ ① ② ③ ④ ⑤ ⑥ ⑦ ⑧ ⑨"),
-      .init(title: "罗马 Ⅰ-Ⅸ", value: "〇 Ⅰ Ⅱ Ⅲ Ⅳ Ⅴ Ⅵ Ⅶ Ⅷ Ⅸ"),
-      .init(title: "中文 一-九", value: "零 一 二 三 四 五 六 七 八 九"),
-    ]
+    static var all: [TemplatePreset] {
+      [
+        .init(title: L10n.tr("数字 0-9"), value: "0 1 2 3 4 5 6 7 8 9"),
+        .init(title: L10n.tr("两位 01-09"), value: "00 01 02 03 04 05 06 07 08 09"),
+        .init(title: L10n.tr("圆圈 ①-⑨"), value: "⓪ ① ② ③ ④ ⑤ ⑥ ⑦ ⑧ ⑨"),
+        .init(title: L10n.tr("罗马 Ⅰ-Ⅸ"), value: "〇 Ⅰ Ⅱ Ⅲ Ⅳ Ⅴ Ⅵ Ⅶ Ⅷ Ⅸ"),
+        .init(title: L10n.tr("中文 一-九"), value: "零 一 二 三 四 五 六 七 八 九"),
+      ]
+    }
   }
 
   static let presetFields: [String] = ["name", "server", "port", "type"]
@@ -730,7 +734,7 @@ nonisolated struct HandleDuplicateOperatorDraft: Equatable, Sendable {
   }
 
   /// 根据当前 `position` + `link` + `template` 生成实时命名预览（默认示例：`香港-1 · 香港-2 · 香港-3`）。
-  func previewRenamedSamples(baseName: String = "香港", count: Int = 3) -> [String] {
+  func previewRenamedSamples(baseName: String = L10n.tr("香港"), count: Int = 3) -> [String] {
     let tokens =
       template
       .split(whereSeparator: \.isWhitespace)
@@ -774,8 +778,8 @@ nonisolated struct AddProxiesFromSubscriptionDraft: Equatable, Sendable {
     case collection
 
     var id: Self { self }
-    var title: String { self == .subscription ? "单条订阅" : "组合订阅" }
-    var shortTitle: String { self == .subscription ? "订阅" : "组合" }
+    var title: String { self == .subscription ? L10n.tr("单条订阅") : L10n.tr("组合订阅") }
+    var shortTitle: String { self == .subscription ? L10n.tr("订阅") : L10n.tr("组合") }
   }
 
   enum Position: String, CaseIterable, Identifiable, Hashable, Sendable {
@@ -787,17 +791,17 @@ nonisolated struct AddProxiesFromSubscriptionDraft: Equatable, Sendable {
 
     var title: String {
       switch self {
-      case .replace: "替换原有"
-      case .front: "插入顶部"
-      case .back: "追加底部"
+      case .replace: L10n.tr("替换原有")
+      case .front: L10n.tr("插入顶部")
+      case .back: L10n.tr("追加底部")
       }
     }
 
     var summaryTitle: String {
       switch self {
-      case .replace: "替换 proxies"
-      case .front: "插入顶部"
-      case .back: "追加底部"
+      case .replace: L10n.tr("替换 proxies")
+      case .front: L10n.tr("插入顶部")
+      case .back: L10n.tr("追加底部")
       }
     }
   }
@@ -965,9 +969,9 @@ nonisolated enum ProcessSummaryFormatter {
     case "Flag Operator":
       let draft = FlagOperatorDraft.parse(from: process.args)
       if draft.mode == .add {
-        return "添加旗帜 · TW→\(draft.tw.shortCode)"
+        return L10n.tr("添加旗帜 · TW→%@", draft.tw.shortCode)
       }
-      return "移除旗帜"
+      return L10n.tr("移除旗帜")
 
     case "Sort Operator":
       return SortOperatorDraft.parse(from: process.args).order.title
@@ -982,67 +986,72 @@ nonisolated enum ProcessSummaryFormatter {
 
     case "Region Filter":
       let draft = RegionFilterDraft.parse(from: process.args)
-      let verb = draft.keep ? "保留" : "移除"
-      guard !draft.values.isEmpty else { return "\(verb) · 未选择地区" }
-      return "\(verb) · \(compactList(draft.values, maxVisible: 4, unit: "项"))"
+      let verb = draft.keep ? L10n.tr("保留") : L10n.tr("移除")
+      guard !draft.values.isEmpty else { return L10n.tr("%@ · 未选择地区", verb) }
+      return L10n.tr("%@ · %@", verb, compactList(draft.values, maxVisible: 4, unit: L10n.tr("项")))
 
     case "Type Filter":
       let draft = TypeFilterDraft.parse(from: process.args)
-      let verb = draft.keep ? "保留" : "移除"
-      guard !draft.values.isEmpty else { return "\(verb) · 未选择协议" }
+      let verb = draft.keep ? L10n.tr("保留") : L10n.tr("移除")
+      guard !draft.values.isEmpty else { return L10n.tr("%@ · 未选择协议", verb) }
       let titles = draft.values.map(ProxyProtocolOption.displayTitle(for:))
-      return "\(verb) · \(compactList(titles, maxVisible: 3, unit: "种协议"))"
+      return L10n.tr("%@ · %@", verb, compactList(titles, maxVisible: 3, unit: L10n.tr("种协议")))
 
     case "Regex Filter":
       let draft = RegexFilterDraft.parse(from: process.args)
-      let verb = draft.keep ? "保留" : "移除"
-      return "\(verb) · \(draft.rules.count) 条正则"
+      let verb = draft.keep ? L10n.tr("保留") : L10n.tr("移除")
+      return L10n.tr("%@ · %lld 条正则", verb, draft.rules.count)
 
     case "Regex Sort Operator":
       let draft = RegexSortOperatorDraft.parse(from: process.args)
-      return "正则排序 (\(draft.order.rawValue)) · \(draft.expressions.count) 条"
+      return L10n.tr("正则排序 (%@) · %lld 条", draft.order.rawValue, draft.expressions.count)
 
     case "Regex Delete Operator":
       let draft = RegexDeleteOperatorDraft.parse(from: process.args)
-      return "删除匹配 · \(draft.expressions.count) 条正则"
+      return L10n.tr("删除匹配 · %lld 条正则", draft.expressions.count)
 
     case "Regex Rename Operator":
       let draft = RegexRenameOperatorDraft.parse(from: process.args)
-      return "重命名 · \(draft.rules.count) 组规则"
+      return L10n.tr("重命名 · %lld 组规则", draft.rules.count)
 
     case "Handle Duplicate Operator":
       let draft = HandleDuplicateOperatorDraft.parse(from: process.args)
       let fieldSummary = draft.fields.joined(separator: ", ")
       if draft.action == .delete {
-        return "删除重复 · 按 \(fieldSummary)"
+        return L10n.tr("删除重复 · 按 %@", fieldSummary)
       }
-      return "重命名 · \(draft.position.shortTitle) \"\(draft.link)\" · 按 \(fieldSummary)"
+      return L10n.tr(
+        "重命名 · %@ \"%@\" · 按 %@",
+        draft.position.shortTitle,
+        draft.link,
+        fieldSummary
+      )
 
     case "Add Proxies From Subscription Operator":
       let draft = AddProxiesFromSubscriptionDraft.parse(from: process.args)
       let name = draft.sourceName.trimmingCharacters(in: .whitespacesAndNewlines)
       if name.isEmpty {
-        return "未选择\(draft.sourceType.shortTitle) · \(draft.position.summaryTitle)"
+        return L10n.tr("未选择%@ · %@", draft.sourceType.shortTitle, draft.position.summaryTitle)
       }
-      return "\(draft.sourceType.shortTitle)「\(name)」· \(draft.position.summaryTitle)"
+      return L10n.tr("%@「%@」· %@", draft.sourceType.shortTitle, name, draft.position.summaryTitle)
 
     case "Script Filter", "Script Operator", "Response Transformer":
       let draft = ScriptProcessContract.draft(from: process)
       if draft.mode == .link {
         let host = URL(string: draft.linkURL)?.host ?? ""
         if !host.isEmpty {
-          return "远程脚本 · \(host)"
+          return L10n.tr("远程脚本 · %@", host)
         }
-        return draft.linkURL.isEmpty ? "远程脚本 · 未填写链接" : "远程脚本"
+        return draft.linkURL.isEmpty ? L10n.tr("远程脚本 · 未填写链接") : L10n.tr("远程脚本")
       }
       let lines =
         draft.scriptContent.isEmpty
         ? 0
         : draft.scriptContent.components(separatedBy: .newlines).count
-      return lines == 0 ? "本地脚本 · 未编写" : "本地脚本 · \(lines) 行"
+      return lines == 0 ? L10n.tr("本地脚本 · 未编写") : L10n.tr("本地脚本 · %lld 行", lines)
 
     default:
-      return ProcessDefinition.definition(for: process.type)?.summary ?? "后端扩展处理器"
+      return ProcessDefinition.definition(for: process.type)?.summary ?? L10n.tr("后端扩展处理器")
     }
   }
 
@@ -1051,6 +1060,6 @@ nonisolated enum ProcessSummaryFormatter {
       return items.joined(separator: ", ")
     }
     let head = items.prefix(maxVisible).joined(separator: ", ")
-    return "\(head) 等 \(items.count) \(unit)"
+    return L10n.tr("%@ 等 %lld %@", head, items.count, unit)
   }
 }

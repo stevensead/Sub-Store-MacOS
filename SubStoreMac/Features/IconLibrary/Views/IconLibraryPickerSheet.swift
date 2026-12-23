@@ -17,10 +17,10 @@ struct IconLibraryPickerSheet: View {
     VStack(spacing: 0) {
       HStack(spacing: 12) {
         VStack(alignment: .leading, spacing: 2) {
-          Text("从图标库选择")
+          Text(L10n.tr("从图标库选择"))
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
-          Text("单击任意图标立即回填图标链接，支持切换内置或自定义图标集")
+          Text(L10n.tr("单击任意图标立即回填图标链接，支持切换内置或自定义图标集"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
         }
@@ -32,19 +32,19 @@ struct IconLibraryPickerSheet: View {
             showsCustomCollectionBar.toggle()
           }
         } label: {
-          Label("自定义源", systemImage: "link.badge.plus")
+          Label(L10n.tr("自定义源"), systemImage: "link.badge.plus")
         }
         .buttonStyle(.secondary(.small))
 
         if !iconURL.isEmpty {
-          Button("清除已选图标") {
+          Button(L10n.tr("清除已选图标")) {
             iconURL = ""
             dismiss()
           }
           .buttonStyle(.quiet(.small))
         }
 
-        Button("关闭") {
+        Button(L10n.tr("关闭")) {
           dismiss()
         }
         .buttonStyle(.secondary(.small))
@@ -60,7 +60,7 @@ struct IconLibraryPickerSheet: View {
       }
 
       HStack(spacing: 10) {
-        SubStoreSearchField("搜索图标名称", text: $bindableStore.searchText, raised: true)
+        SubStoreSearchField(L10n.tr("搜索图标名称"), text: $bindableStore.searchText, raised: true)
           .accessibilityIdentifier("搜索图标")
       }
       .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
@@ -79,7 +79,7 @@ struct IconLibraryPickerSheet: View {
       IconLibraryGridContent(store: store, isPickerMode: true) { item in
         iconURL = item.url
         notifications.show(
-          title: "已选用「\(item.name)」图标",
+          title: L10n.tr("已选用「%@」图标", item.name),
           kind: .success,
           channel: "iconlibrary.pick"
         )

@@ -424,22 +424,22 @@ struct FormRow<Lead: View, Trail: View>: View {
 
 extension FormRow where Lead == EmptyView {
   init(
-    _ key: LocalizedStringKey,
+    _ title: String,
     note: Text? = nil,
     @ViewBuilder trail: () -> Trail
   ) {
-    self.init(title: Text(key), note: note, lead: { EmptyView() }, trail: trail)
+    self.init(title: Text(verbatim: title), note: note, lead: { EmptyView() }, trail: trail)
   }
 }
 
 extension FormRow where Lead == Image, Trail == EmptyView {
   init(
-    _ key: LocalizedStringKey,
+    _ title: String,
     systemImage: String,
     note: Text? = nil
   ) {
     self.init(
-      title: Text(key),
+      title: Text(verbatim: title),
       note: note,
       lead: { Image(systemName: systemImage) },
       trail: { EmptyView() }
@@ -449,13 +449,13 @@ extension FormRow where Lead == Image, Trail == EmptyView {
 
 extension FormRow where Lead == Image {
   init(
-    _ key: LocalizedStringKey,
+    _ title: String,
     systemImage: String,
     note: Text? = nil,
     @ViewBuilder trail: () -> Trail
   ) {
     self.init(
-      title: Text(key),
+      title: Text(verbatim: title),
       note: note,
       lead: { Image(systemName: systemImage) },
       trail: trail
@@ -702,7 +702,7 @@ struct FormDisclosureRow<Trailing: View>: View {
       isHovered = hovering
     }
     .accessibilityAddTraits(.isButton)
-    .accessibilityValue(isExpanded ? "已展开" : "已折叠")
+    .accessibilityValue(isExpanded ? L10n.tr("已展开") : L10n.tr("已折叠"))
   }
 }
 

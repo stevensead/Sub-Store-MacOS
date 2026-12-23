@@ -53,7 +53,7 @@ final class BackendScopeMenuState {
       appState.switchBackend(to: profile, notifications: notifications)
     case .refreshCache:
       notifications.show(
-        title: "正在刷新后端缓存…",
+        title: L10n.tr("正在刷新后端缓存…"),
         kind: .progress,
         channel: "backend.cache"
       )
@@ -62,13 +62,13 @@ final class BackendScopeMenuState {
           try await appState.refreshBackendCache()
           syncBus.notifyAllChanged()
           notifications.show(
-            title: "后端缓存已刷新",
+            title: L10n.tr("后端缓存已刷新"),
             kind: .success,
             channel: "backend.cache"
           )
         } catch {
           notifications.show(
-            title: "刷新缓存失败：\(error.localizedDescription)",
+            title: L10n.tr("刷新缓存失败：%@", error.localizedDescription),
             kind: .error,
             channel: "backend.cache"
           )

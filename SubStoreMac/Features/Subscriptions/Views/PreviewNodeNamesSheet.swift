@@ -16,16 +16,16 @@ struct PreviewNodeNamesSheet: View {
     VStack(spacing: 0) {
       HStack {
         VStack(alignment: .leading, spacing: 1) {
-          Text(verbatim: "\(mode.title)全部节点名")
+          Text(L10n.tr("%@全部节点名", mode.title))
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
-          Text(verbatim: "共提取 \(infos.count) 条节点名称")
+          Text(L10n.tr("共提取 %lld 条节点名称", infos.count))
             .font(SubStoreTypography.facts)
             .monospacedDigit()
             .foregroundStyle(SubStorePalette.ink3)
         }
         Spacer()
-        Button("关闭") { dismiss() }
+        Button(L10n.tr("关闭")) { dismiss() }
           .buttonStyle(.secondary(.small))
           .keyboardShortcut(.cancelAction)
       }
@@ -40,15 +40,17 @@ struct PreviewNodeNamesSheet: View {
         VStack(alignment: .leading, spacing: 14) {
           SubStoreBanner(tone: .neutral, systemImage: "sparkles") {
             Text(
-              "可复制全部节点名，也可复制 AI 提示词生成通用 JavaScript 重命名脚本，再粘贴到脚本操作中自动批量格式化节点。"
+              L10n.tr(
+                "可复制全部节点名，也可复制 AI 提示词生成通用 JavaScript 重命名脚本，再粘贴到脚本操作中自动批量格式化节点。"
+              )
             )
           }
 
           if infos.isEmpty {
             EmptyStateCard(
               systemImage: "list.bullet",
-              title: "没有节点名称",
-              message: "当前预览侧没有可提取的节点名称。"
+              title: L10n.tr("没有节点名称"),
+              message: L10n.tr("当前预览侧没有可提取的节点名称。")
             )
           } else {
             Text(verbatim: PreviewNodeNamesContract.formattedNames(infos))
@@ -80,10 +82,10 @@ struct PreviewNodeNamesSheet: View {
         Button {
           copy(
             PreviewNodeNamesContract.formattedNames(infos),
-            message: "已复制全部 \(infos.count) 条节点名"
+            message: L10n.tr("已复制全部 %lld 条节点名", infos.count)
           )
         } label: {
-          Label("复制全部节点名", systemImage: "doc.on.doc")
+          Label(L10n.tr("复制全部节点名"), systemImage: "doc.on.doc")
         }
         .buttonStyle(.secondary(.regular, fill: true))
         .disabled(infos.isEmpty)
@@ -91,10 +93,10 @@ struct PreviewNodeNamesSheet: View {
         Button {
           copy(
             PreviewNodeNamesContract.prompt(for: infos),
-            message: "已复制 AI 重命名提示词"
+            message: L10n.tr("已复制 AI 重命名提示词")
           )
         } label: {
-          Label("复制 AI 提示词", systemImage: "sparkles")
+          Label(L10n.tr("复制 AI 提示词"), systemImage: "sparkles")
         }
         .buttonStyle(.primary(.regular, fill: true))
         .disabled(infos.isEmpty)

@@ -15,7 +15,7 @@ struct ResourceTagPickerSheet: View {
   init(
     tagsText: Binding<String>,
     suggestions: [String],
-    title: String = "选择标签"
+    title: String = L10n.tr("选择标签")
   ) {
     _tagsText = tagsText
     self.suggestions = suggestions
@@ -32,10 +32,10 @@ struct ResourceTagPickerSheet: View {
 
       VStack(spacing: 12) {
         HStack(spacing: 10) {
-          SubStoreSearchField("搜索已有标签", text: $searchText, desk: true)
+          SubStoreSearchField(L10n.tr("搜索已有标签"), text: $searchText, desk: true)
 
           HStack(spacing: 6) {
-            TextField("新建标签（回车添加）", text: $newTag)
+            TextField(L10n.tr("新建标签（回车添加）"), text: $newTag)
               .textFieldStyle(.plain)
               .font(SubStoreTypography.body)
               .padding(.horizontal, 10)
@@ -54,7 +54,7 @@ struct ResourceTagPickerSheet: View {
               .onSubmit(addNewTag)
               .accessibilityIdentifier("新建标签")
 
-            Button("添加", action: addNewTag)
+            Button(L10n.tr("添加"), action: addNewTag)
               .buttonStyle(.secondary(.regular))
               .disabled(normalizedNewTag == nil)
               .accessibilityIdentifier("添加新建标签")
@@ -72,17 +72,17 @@ struct ResourceTagPickerSheet: View {
       }
 
       FormBottomActionBar {
-        Text("标签最多 30 个字符，不能包含逗号；已选标签支持拖拽调整顺序。")
+        Text(L10n.tr("标签最多 30 个字符，不能包含逗号；已选标签支持拖拽调整顺序。"))
           .font(SubStoreTypography.tag)
           .foregroundStyle(SubStorePalette.ink3)
         Spacer()
-        Button("取消") { dismiss() }
+        Button(L10n.tr("取消")) { dismiss() }
           .buttonStyle(.secondary(.regular))
           .keyboardShortcut(.cancelAction)
         Button {
           applySelection()
         } label: {
-          Label("应用 \(selectedTags.count) 个标签", systemImage: "checkmark")
+          Label(L10n.tr("应用 %lld 个标签", selectedTags.count), systemImage: "checkmark")
         }
         .buttonStyle(.primary(.regular))
         .keyboardShortcut(.defaultAction)
@@ -101,14 +101,16 @@ struct ResourceTagPickerSheet: View {
         Text(verbatim: title)
           .font(SubStoreTypography.navTitle)
           .foregroundStyle(SubStorePalette.ink)
-        Text(verbatim: "已选 \(selectedTags.count) 个 · 可选 \(filteredAvailableTags.count) 个")
-          .font(SubStoreTypography.facts)
-          .monospacedDigit()
-          .foregroundStyle(SubStorePalette.ink3)
+        Text(
+          L10n.tr("已选 %lld 个 · 可选 %lld 个", selectedTags.count, filteredAvailableTags.count)
+        )
+        .font(SubStoreTypography.facts)
+        .monospacedDigit()
+        .foregroundStyle(SubStorePalette.ink3)
       }
       Spacer()
       if !selectedTags.isEmpty {
-        Button("清空已选") {
+        Button(L10n.tr("清空已选")) {
           withAnimation(.snappy(duration: 0.2)) {
             selectedTags.removeAll()
           }
@@ -124,7 +126,7 @@ struct ResourceTagPickerSheet: View {
   private var selectedColumn: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack {
-        Text("已选择（支持拖拽排序）")
+        Text(L10n.tr("已选择（支持拖拽排序）"))
           .font(SubStoreTypography.section)
           .foregroundStyle(SubStorePalette.ink3)
         Spacer()
@@ -140,7 +142,7 @@ struct ResourceTagPickerSheet: View {
           Image(systemName: "tag.slash")
             .font(.title3)
             .foregroundStyle(SubStorePalette.faint)
-          Text("尚未选择标签")
+          Text(L10n.tr("尚未选择标签"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
           Spacer()
@@ -190,7 +192,7 @@ struct ResourceTagPickerSheet: View {
                   .foregroundStyle(SubStorePalette.ink3)
               }
               .buttonStyle(.plain)
-              .accessibilityLabel("移除 \(tag)")
+              .accessibilityLabel(L10n.tr("移除 %@", tag))
             }
             .padding(.vertical, 3)
           }
@@ -212,7 +214,7 @@ struct ResourceTagPickerSheet: View {
   private var availableColumn: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack {
-        Text("可用标签（点击添加）")
+        Text(L10n.tr("可用标签（点击添加）"))
           .font(SubStoreTypography.section)
           .foregroundStyle(SubStorePalette.ink3)
         Spacer()
@@ -228,7 +230,7 @@ struct ResourceTagPickerSheet: View {
           Image(systemName: "sparkles")
             .font(.title3)
             .foregroundStyle(SubStorePalette.faint)
-          Text(searchText.isEmpty ? "没有其他可用标签" : "没有匹配的标签")
+          Text(searchText.isEmpty ? L10n.tr("没有其他可用标签") : L10n.tr("没有匹配的标签"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
           Spacer()

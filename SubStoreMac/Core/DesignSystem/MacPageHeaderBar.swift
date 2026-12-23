@@ -16,19 +16,19 @@ extension EnvironmentValues {
 /// - 空白区域绑定 `MacWindowDragRegion`，支持顺滑拖拽窗口与双击缩放；
 /// - 右侧支持内嵌紧凑搜索框与轻盈图标/文字操作按钮组，下方以 `0.5pt lineSubtle` 发丝线分隔。
 struct MacPageHeaderBar<Actions: View>: View {
-  let title: LocalizedStringKey
+  let title: String
   let subtitle: String
   var searchText: Binding<String>?
-  var searchPrompt: String = "搜索"
+  var searchPrompt: String = L10n.tr("搜索")
   @ViewBuilder var actions: Actions
 
   @Environment(\.macShellChrome) private var shellChrome
 
   init(
-    _ title: LocalizedStringKey,
+    _ title: String,
     subtitle: String,
     searchText: Binding<String>? = nil,
-    searchPrompt: String = "搜索",
+    searchPrompt: String = L10n.tr("搜索"),
     @ViewBuilder actions: () -> Actions
   ) {
     self.title = title
@@ -50,8 +50,8 @@ struct MacPageHeaderBar<Actions: View>: View {
 
           MacChromeIconButton(
             systemImage: "sidebar.left",
-            help: "展开侧边栏 (⌥⌘S)",
-            accessibilityLabel: "展开侧边栏"
+            help: L10n.tr("展开侧边栏 (⌥⌘S)"),
+            accessibilityLabel: L10n.tr("展开侧边栏")
           ) {
             shellChrome.onToggleSidebar()
           }
@@ -100,10 +100,10 @@ struct MacPageHeaderBar<Actions: View>: View {
 
 extension MacPageHeaderBar where Actions == EmptyView {
   init(
-    _ title: LocalizedStringKey,
+    _ title: String,
     subtitle: String,
     searchText: Binding<String>? = nil,
-    searchPrompt: String = "搜索"
+    searchPrompt: String = L10n.tr("搜索")
   ) {
     self.init(
       title,
@@ -159,7 +159,7 @@ struct MacHeaderSearchField: View {
             .foregroundStyle(SubStorePalette.faint)
         }
         .buttonStyle(.plain)
-        .help("清除搜索")
+        .help(L10n.tr("清除搜索"))
       }
     }
     .padding(.horizontal, 9)

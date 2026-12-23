@@ -11,7 +11,7 @@ struct InlineProcessCard: View {
     case json
 
     var id: Self { self }
-    var title: String { self == .form ? "表单" : "JSON" }
+    var title: String { self == .form ? L10n.tr("表单") : "JSON" }
   }
 
   @Binding var process: SubscriptionProcess
@@ -187,37 +187,38 @@ struct InlineProcessCard: View {
     }
     .contextMenu {
       Button(
-        isCollapsed ? "展开此步骤" : "收起此步骤", systemImage: isCollapsed ? "chevron.down" : "chevron.up"
+        isCollapsed ? L10n.tr("展开此步骤") : L10n.tr("收起此步骤"),
+        systemImage: isCollapsed ? "chevron.down" : "chevron.up"
       ) {
         onToggleCollapse()
       }
       if hasPreviewAction, canPreview {
-        Button("预览至此步骤 (1...\(index + 1))", systemImage: "play.circle") {
+        Button(L10n.tr("预览至此步骤 (1...%lld)", index + 1), systemImage: "play.circle") {
           onPreviewThroughStep()
         }
       }
-      Button("复制此步骤", systemImage: "plus.square.on.square") {
+      Button(L10n.tr("复制此步骤"), systemImage: "plus.square.on.square") {
         onDuplicate()
       }
-      Button("复制单步 JSON", systemImage: "doc.on.doc") {
+      Button(L10n.tr("复制单步 JSON"), systemImage: "doc.on.doc") {
         onCopyJSON()
       }
       Button(
-        isDisabled ? "启用处理器" : "停用处理器",
+        isDisabled ? L10n.tr("启用处理器") : L10n.tr("停用处理器"),
         systemImage: isDisabled ? "power.circle" : "pause.circle"
       ) {
         enabledBinding.wrappedValue.toggle()
       }
       if canPreview {
         Button(
-          participatesInPreview ? "从即时预览中排除" : "参与即时预览",
+          participatesInPreview ? L10n.tr("从即时预览中排除") : L10n.tr("参与即时预览"),
           systemImage: participatesInPreview ? "eye.slash" : "eye"
         ) {
           onTogglePreviewParticipation()
         }
       }
       Divider()
-      Button("删除操作", systemImage: "trash", role: .destructive) {
+      Button(L10n.tr("删除操作"), systemImage: "trash", role: .destructive) {
         onRequestDelete()
       }
     }
@@ -232,7 +233,7 @@ struct InlineProcessCard: View {
       Image(systemName: "line.3.horizontal")
         .font(SubStoreTypography.icon(11, .medium))
         .foregroundStyle(SubStorePalette.faint)
-        .help("拖拽调整处理器顺序")
+        .help(L10n.tr("拖拽调整处理器顺序"))
 
       Text(verbatim: "#\(index + 1)")
         .font(SubStoreTypography.tag.weight(.semibold))
@@ -263,7 +264,7 @@ struct InlineProcessCard: View {
         .font(SubStoreTypography.rowTitle)
         .foregroundStyle(isDisabled ? SubStorePalette.disabled : SubStorePalette.ink)
         .frame(minWidth: 90, idealWidth: 160, maxWidth: 220)
-        .help("点击直接修改此步骤自定义名称（留空显示默认处理器名称）")
+        .help(L10n.tr("点击直接修改此步骤自定义名称（留空显示默认处理器名称）"))
         .accessibilityIdentifier("处理器自定义名称-\(process.type)")
 
         if hasCustomName {
@@ -271,7 +272,7 @@ struct InlineProcessCard: View {
         }
 
         if isDisabled {
-          StatusPill("已停用", tone: .neutral)
+          StatusPill(L10n.tr("已停用"), tone: .neutral)
         }
       }
 
@@ -306,8 +307,9 @@ struct InlineProcessCard: View {
         iconActionButton(
           systemImage: participatesInPreview ? "eye" : "eye.slash",
           tint: participatesInPreview ? SubStorePalette.control : SubStorePalette.faint,
-          help: participatesInPreview ? "当前参与即时预览，点击排除" : "已从即时预览排除，点击恢复",
-          accessibilityLabel: participatesInPreview ? "排除即时预览" : "参与即时预览",
+          help: participatesInPreview ? L10n.tr("当前参与即时预览，点击排除") : L10n.tr("已从即时预览排除，点击恢复"),
+          accessibilityLabel: participatesInPreview ? L10n.tr("排除即时预览") : L10n.tr("参与即时预览"),
+          accessibilityIdentifier: participatesInPreview ? "排除即时预览" : "参与即时预览",
           action: onTogglePreviewParticipation
         )
       } else {
@@ -315,15 +317,16 @@ struct InlineProcessCard: View {
           .font(SubStoreTypography.icon(12.5, .medium))
           .foregroundStyle(SubStorePalette.disabled)
           .frame(width: 24, height: 24)
-          .help("此处理器仅在下载响应阶段生效，不参与即时预览")
+          .help(L10n.tr("此处理器仅在下载响应阶段生效，不参与即时预览"))
       }
 
       if hasPreviewAction, canPreview {
         iconActionButton(
           systemImage: "play.circle",
           tint: SubStorePalette.ink2,
-          help: "单步预览：运行至第 \(index + 1) 步的效果",
-          accessibilityLabel: "预览至此步骤",
+          help: L10n.tr("单步预览：运行至第 %lld 步的效果", index + 1),
+          accessibilityLabel: L10n.tr("预览至此步骤"),
+          accessibilityIdentifier: "预览至此步骤",
           action: onPreviewThroughStep
         )
       }
@@ -332,8 +335,9 @@ struct InlineProcessCard: View {
         iconActionButton(
           systemImage: "arrow.up",
           tint: index == 0 ? SubStorePalette.disabled : SubStorePalette.ink3,
-          help: "上移",
-          accessibilityLabel: "上移此步骤",
+          help: L10n.tr("上移"),
+          accessibilityLabel: L10n.tr("上移此步骤"),
+          accessibilityIdentifier: "上移此步骤",
           disabled: index == 0,
           action: onMoveUp
         )
@@ -341,8 +345,9 @@ struct InlineProcessCard: View {
         iconActionButton(
           systemImage: "arrow.down",
           tint: index == totalCount - 1 ? SubStorePalette.disabled : SubStorePalette.ink3,
-          help: "下移",
-          accessibilityLabel: "下移此步骤",
+          help: L10n.tr("下移"),
+          accessibilityLabel: L10n.tr("下移此步骤"),
+          accessibilityIdentifier: "下移此步骤",
           disabled: index == totalCount - 1,
           action: onMoveDown
         )
@@ -351,8 +356,9 @@ struct InlineProcessCard: View {
       iconActionButton(
         systemImage: "plus.square.on.square",
         tint: SubStorePalette.ink3,
-        help: "复制此操作步骤",
-        accessibilityLabel: "复制此步骤",
+        help: L10n.tr("复制此操作步骤"),
+        accessibilityLabel: L10n.tr("复制此步骤"),
+        accessibilityIdentifier: "复制此步骤",
         action: onDuplicate
       )
 
@@ -366,8 +372,8 @@ struct InlineProcessCard: View {
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .help("查看此处理器说明")
-      .accessibilityLabel("处理器说明")
+      .help(L10n.tr("查看此处理器说明"))
+      .accessibilityLabel(L10n.tr("处理器说明"))
       .popover(isPresented: $showsHelpPopover, arrowEdge: .bottom) {
         helpPopoverContent
       }
@@ -375,8 +381,8 @@ struct InlineProcessCard: View {
       iconActionButton(
         systemImage: "trash",
         tint: SubStorePalette.danger,
-        help: "删除此操作",
-        accessibilityLabel: "删除此操作",
+        help: L10n.tr("删除此操作"),
+        accessibilityLabel: L10n.tr("删除此操作"),
         accessibilityIdentifier: "删除处理器-\(process.type)",
         action: onRequestDelete
       )
@@ -384,7 +390,7 @@ struct InlineProcessCard: View {
       SoftSwitch(on: enabledBinding)
         .controlSize(.small)
         .padding(.leading, 2)
-        .accessibilityLabel("启用 \(nativeTitle)")
+        .accessibilityLabel(L10n.tr("启用 %@", nativeTitle))
         .accessibilityIdentifier("启用处理器-\(process.type)")
 
       Button {
@@ -399,8 +405,10 @@ struct InlineProcessCard: View {
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .help(isCollapsed ? "展开此步骤配置" : "收起此步骤配置")
-      .accessibilityLabel(isCollapsed ? "展开 \(nativeTitle)" : "收起 \(nativeTitle)")
+      .help(isCollapsed ? L10n.tr("展开此步骤配置") : L10n.tr("收起此步骤配置"))
+      .accessibilityLabel(
+        isCollapsed ? L10n.tr("展开 %@", nativeTitle) : L10n.tr("收起 %@", nativeTitle)
+      )
       .accessibilityIdentifier("折叠处理器-\(process.type)-\(index)")
     }
   }
@@ -453,18 +461,18 @@ struct InlineProcessCard: View {
 
       Text(
         verbatim: definition?.summary
-          ?? "后端扩展处理器，参数以原始 JSON 格式完整保留并无损提交。"
+          ?? L10n.tr("后端扩展处理器，参数以原始 JSON 格式完整保留并无损提交。")
       )
       .font(SubStoreTypography.facts)
       .foregroundStyle(SubStorePalette.ink2)
       .fixedSize(horizontal: false, vertical: true)
 
       HStack(spacing: 6) {
-        Text("即时预览")
+        Text(L10n.tr("即时预览"))
           .font(SubStoreTypography.tag)
           .foregroundStyle(SubStorePalette.ink3)
         StatusPill(
-          canPreview ? "支持" : "仅下载阶段生效",
+          canPreview ? L10n.tr("支持") : L10n.tr("仅下载阶段生效"),
           tone: canPreview ? .ok : .warn
         )
       }
@@ -485,7 +493,7 @@ struct InlineProcessCard: View {
           .foregroundStyle(isDisabled ? SubStorePalette.faint : SubStorePalette.ink3)
           .lineLimit(1)
         Spacer(minLength: 8)
-        Text("点击展开配置")
+        Text(L10n.tr("点击展开配置"))
           .font(SubStoreTypography.tag)
           .foregroundStyle(SubStorePalette.faint)
       }
@@ -527,12 +535,12 @@ struct InlineProcessCard: View {
     VStack(alignment: .leading, spacing: 8) {
       if !supportsInlineForm {
         SubStoreBanner(tone: .blue, systemImage: "puzzlepiece.extension") {
-          Text("检测到后端扩展处理器「\(process.type)」，已切换至单步 JSON 原文编辑并完整保留所有字段。")
+          Text(L10n.tr("检测到后端扩展处理器「%@」，已切换至单步 JSON 原文编辑并完整保留所有字段。", process.type))
         }
       }
 
       SubStoreCodeEditorView(
-        title: "单步参数 JSON",
+        title: L10n.tr("单步参数 JSON"),
         text: Binding(
           get: { stepJSONText },
           set: { handleStepJSONChange($0) }
@@ -554,14 +562,14 @@ struct InlineProcessCard: View {
       }
 
       HStack(spacing: 8) {
-        Text("编辑有效 JSON 会实时写回当前步骤参数；未知扩展字段自动保留。")
+        Text(L10n.tr("编辑有效 JSON 会实时写回当前步骤参数；未知扩展字段自动保留。"))
           .font(SubStoreTypography.tag)
           .foregroundStyle(SubStorePalette.ink3)
         Spacer(minLength: 8)
         Button {
           syncAndFormatStepJSON()
         } label: {
-          Label("校验并格式化", systemImage: "checkmark.circle")
+          Label(L10n.tr("校验并格式化"), systemImage: "checkmark.circle")
         }
         .buttonStyle(.secondary(.small))
       }
@@ -586,7 +594,7 @@ struct InlineProcessCard: View {
         stepJSONText = synced.formattedJSON
         stepMode = .form
       } catch {
-        stepJSONError = "JSON 格式无效，无法切回表单模式，请先修正语法错误。"
+        stepJSONError = L10n.tr("JSON 格式无效，无法切回表单模式，请先修正语法错误。")
       }
     }
   }
@@ -599,7 +607,7 @@ struct InlineProcessCard: View {
       process = updated
       stepJSONError = nil
     } catch {
-      stepJSONError = "JSON 语法尚未闭合或格式无效（修正后自动同步）。"
+      stepJSONError = L10n.tr("JSON 语法尚未闭合或格式无效（修正后自动同步）。")
     }
   }
 
@@ -611,7 +619,7 @@ struct InlineProcessCard: View {
       stepJSONText = synced.formattedJSON
       stepJSONError = nil
     } catch {
-      stepJSONError = "JSON 格式无效，请检查引号、逗号或括号匹配。"
+      stepJSONError = L10n.tr("JSON 格式无效，请检查引号、逗号或括号匹配。")
     }
   }
 }

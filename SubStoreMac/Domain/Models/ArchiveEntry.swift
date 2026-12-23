@@ -25,12 +25,12 @@ enum ArchiveItemType: Hashable, Sendable {
 
   var title: String {
     switch self {
-    case .subscription: "单条订阅"
-    case .collection: "组合订阅"
-    case .file: "文件"
+    case .subscription: L10n.tr("单条订阅")
+    case .collection: L10n.tr("组合订阅")
+    case .file: L10n.tr("文件")
     case .artifact: "Artifact"
-    case .share: "分享"
-    case .unknown(let value): value.isEmpty ? "未知类型" : "未知（\(value)）"
+    case .share: L10n.tr("分享")
+    case .unknown(let value): value.isEmpty ? L10n.tr("未知类型") : L10n.tr("未知（%@）", value)
     }
   }
 
@@ -79,7 +79,7 @@ struct ArchiveEntry: Codable, Equatable, Sendable, Identifiable {
   var displayTitle: String {
     displayName.flatMap { $0.isEmpty ? nil : $0 }
       ?? name.flatMap { $0.isEmpty ? nil : $0 }
-      ?? "未命名归档"
+      ?? L10n.tr("未命名归档")
   }
 
   var archivedDate: Date? {
@@ -88,7 +88,7 @@ struct ArchiveEntry: Codable, Equatable, Sendable, Identifiable {
 
   var sourceDescription: String {
     if itemType == .share, let shareType {
-      return "分享 · \(shareType.title)"
+      return L10n.tr("分享 · %@", shareType.title)
     }
     return itemType.title
   }

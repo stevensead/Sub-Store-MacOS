@@ -130,7 +130,13 @@ struct SyntaxHighlighterTests {
     let badJSON = "{\n  \"a\": 1,\n  \"b\": \n}"
     let validation = SubStoreCodeFormatter.validate(badJSON, language: .json)
     #expect(validation.isValid == false)
-    #expect(validation.message.contains("JSON 语法错误"))
+    let expectedPrefix =
+      if let line = validation.line {
+        L10n.tr("JSON 语法错误（第 %lld 行）：%@", line, "")
+      } else {
+        L10n.tr("JSON 语法错误：%@", "")
+      }
+    #expect(validation.message.hasPrefix(expectedPrefix))
 
     #expect(throws: CodeFormatError.self) {
       _ = try SubStoreCodeFormatter.format(badJSON, language: .json)

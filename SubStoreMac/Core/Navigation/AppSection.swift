@@ -7,10 +7,10 @@ enum AppSidebarGroup: String, CaseIterable, Hashable, Identifiable, Sendable {
 
   var id: Self { self }
 
-  var title: LocalizedStringKey {
+  var title: String {
     switch self {
-    case .resources: "资源管理"
-    case .maintenance: "维护与工具"
+    case .resources: L10n.tr("资源管理")
+    case .maintenance: L10n.tr("维护与工具")
     }
   }
 
@@ -37,29 +37,20 @@ enum AppSection: String, CaseIterable, Hashable, Identifiable, Sendable {
 
   var id: Self { self }
 
-  var title: LocalizedStringKey {
-    switch self {
-    case .subscriptions: "订阅"
-    case .files: "文件"
-    case .artifacts: "同步产物"
-    case .shares: "分享"
-    case .archives: "归档"
-    case .logs: "日志"
-    case .ageKeys: "Age 密钥"
-    case .iconLibrary: "图标库"
-    }
+  var title: String {
+    displayName
   }
 
   var displayName: String {
     switch self {
-    case .subscriptions: "订阅"
-    case .files: "文件"
-    case .artifacts: "同步产物"
-    case .shares: "分享"
-    case .archives: "归档"
-    case .logs: "日志"
-    case .ageKeys: "Age 密钥"
-    case .iconLibrary: "图标库"
+    case .subscriptions: L10n.tr("订阅")
+    case .files: L10n.tr("文件")
+    case .artifacts: L10n.tr("同步产物")
+    case .shares: L10n.tr("分享")
+    case .archives: L10n.tr("归档")
+    case .logs: L10n.tr("日志")
+    case .ageKeys: L10n.tr("Age 密钥")
+    case .iconLibrary: L10n.tr("图标库")
     }
   }
 

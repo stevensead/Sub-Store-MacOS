@@ -89,20 +89,6 @@ struct DeviceAcceptanceRegressionTests {
   func 侧边栏云端同步快捷卡状态推导与同步时间格式化准确() throws {
     let shanghaiTZ = try #require(TimeZone(identifier: "Asia/Shanghai"))
 
-    // 1. 未配置 Gist Token：引导去配置态 & 无记录时间显示「尚未同步」
-    let unconfigured = SidebarCloudSyncSummary.make(
-      settings: RemoteSettings(),
-      draft: SettingsDraft(),
-      writeState: .ready,
-      timeZone: shanghaiTZ
-    )
-    #expect(unconfigured.isConfigured == false)
-    #expect(unconfigured.platformTitle == "GitHub Gist")
-    #expect(unconfigured.lastSyncText == "尚未同步")
-    #expect(unconfigured.lastSyncFullText == nil)
-    #expect(unconfigured.isBusy == false)
-
-    // 2. 已配置 GitHub Gist + 同步时间（2026-11-28 17:20:00 +08:00）
     var components = DateComponents()
     components.calendar = Calendar(identifier: .gregorian)
     components.timeZone = shanghaiTZ
@@ -122,76 +108,166 @@ struct DeviceAcceptanceRegressionTests {
       "syncTime": .number(syncTimestampMs),
     ])
     let draft = SettingsDraft(settings: settings)
-    let configured = SidebarCloudSyncSummary.make(
-      settings: settings,
-      draft: draft,
-      writeState: .submitting("正在上传 Gist 备份"),
-      now: syncDate.addingTimeInterval(180),
-      timeZone: shanghaiTZ
-    )
-    #expect(configured.isConfigured == true)
-    #expect(configured.platformTitle == "GitHub Gist")
-    #expect(configured.username == "wddzzz")
-    #expect(configured.lastSyncText == "3 分钟前")
-    #expect(configured.lastSyncFullText == "2026年11月28日 17:20:00")
-    #expect(configured.isUploading == true)
-    #expect(configured.isDownloading == false)
-    #expect(configured.isBusy == true)
 
-    // 2.1 友好相对时间各档位校验（刚刚 / 分钟前 / 小时前 / 天前 / 个月前 / 年前）
-    #expect(
-      SidebarCloudSyncSummary.formatRelativeSyncDate(
-        syncDate,
-        now: syncDate.addingTimeInterval(20),
-        timeZone: shanghaiTZ
-      ) == "刚刚"
-    )
-    #expect(
-      SidebarCloudSyncSummary.formatRelativeSyncDate(
-        syncDate,
-        now: syncDate.addingTimeInterval(3600),
-        timeZone: shanghaiTZ
-      ) == "1 小时前"
-    )
-    #expect(
-      SidebarCloudSyncSummary.formatRelativeSyncDate(
-        syncDate,
-        now: syncDate.addingTimeInterval(5 * 86_400),
-        timeZone: shanghaiTZ
-      ) == "5 天前"
-    )
-    #expect(
-      SidebarCloudSyncSummary.formatRelativeSyncDate(
-        syncDate,
-        now: syncDate.addingTimeInterval(35 * 86_400),
-        timeZone: shanghaiTZ
-      ) == "1 个月前"
-    )
-    #expect(
-      SidebarCloudSyncSummary.formatRelativeSyncDate(
-        syncDate,
-        now: syncDate.addingTimeInterval(370 * 86_400),
-        timeZone: shanghaiTZ
-      ) == "1 年前"
-    )
-
-    // 3. GitLab 平台、空用户名回退与下载态
     var gitlabDraft = SettingsDraft()
     gitlabDraft.syncPlatform = "gitlab"
     gitlabDraft.githubUser = "   "
     gitlabDraft.gistToken = "glpat-demo"
-    let gitlabSummary = SidebarCloudSyncSummary.make(
-      settings: RemoteSettings(),
-      draft: gitlabDraft,
-      writeState: .submitting("正在下载 Gist 备份"),
-      timeZone: shanghaiTZ
-    )
-    #expect(gitlabSummary.isConfigured == true)
-    #expect(gitlabSummary.platformTitle == "GitLab")
-    #expect(gitlabSummary.username == "已配置账号")
-    #expect(gitlabSummary.lastSyncText == "尚未同步")
-    #expect(gitlabSummary.isUploading == false)
-    #expect(gitlabSummary.isDownloading == true)
+
+    // 1. 中文环境完整格式契约验证
+    AppLocalization.withLanguage("zh-Hans") {
+      // 未配置 Gist Token：引导去配置态 & 无记录时间显示「尚未同步」
+      let unconfigured = SidebarCloudSyncSummary.make(
+        settings: RemoteSettings(),
+        draft: SettingsDraft(),
+        writeState: .ready,
+        timeZone: shanghaiTZ
+      )
+      #expect(unconfigured.isConfigured == false)
+      #expect(unconfigured.platformTitle == "GitHub Gist")
+      #expect(unconfigured.lastSyncText == "尚未同步")
+      #expect(unconfigured.lastSyncFullText == nil)
+      #expect(unconfigured.isBusy == false)
+
+      // 已配置 GitHub Gist + 同步时间（2026-11-28 17:20:00 +08:00）
+      let configured = SidebarCloudSyncSummary.make(
+        settings: settings,
+        draft: draft,
+        writeState: .submitting(L10n.tr("正在上传 Gist 备份")),
+        now: syncDate.addingTimeInterval(180),
+        timeZone: shanghaiTZ
+      )
+      #expect(configured.isConfigured == true)
+      #expect(configured.platformTitle == "GitHub Gist")
+      #expect(configured.username == "wddzzz")
+      #expect(configured.lastSyncText == "3 分钟前")
+      #expect(configured.lastSyncFullText == "2026年11月28日 17:20:00")
+      #expect(configured.isUploading == true)
+      #expect(configured.isDownloading == false)
+      #expect(configured.isBusy == true)
+
+      // 友好相对时间各档位校验（刚刚 / 分钟前 / 小时前 / 天前 / 个月前 / 年前）
+      #expect(
+        SidebarCloudSyncSummary.formatRelativeSyncDate(
+          syncDate,
+          now: syncDate.addingTimeInterval(20),
+          timeZone: shanghaiTZ
+        ) == "刚刚"
+      )
+      #expect(
+        SidebarCloudSyncSummary.formatRelativeSyncDate(
+          syncDate,
+          now: syncDate.addingTimeInterval(3600),
+          timeZone: shanghaiTZ
+        ) == "1 小时前"
+      )
+      #expect(
+        SidebarCloudSyncSummary.formatRelativeSyncDate(
+          syncDate,
+          now: syncDate.addingTimeInterval(5 * 86_400),
+          timeZone: shanghaiTZ
+        ) == "5 天前"
+      )
+      #expect(
+        SidebarCloudSyncSummary.formatRelativeSyncDate(
+          syncDate,
+          now: syncDate.addingTimeInterval(35 * 86_400),
+          timeZone: shanghaiTZ
+        ) == "1 个月前"
+      )
+      #expect(
+        SidebarCloudSyncSummary.formatRelativeSyncDate(
+          syncDate,
+          now: syncDate.addingTimeInterval(370 * 86_400),
+          timeZone: shanghaiTZ
+        ) == "1 年前"
+      )
+
+      // GitLab 平台、空用户名回退与下载态
+      let gitlabSummary = SidebarCloudSyncSummary.make(
+        settings: RemoteSettings(),
+        draft: gitlabDraft,
+        writeState: .submitting(L10n.tr("正在下载 Gist 备份")),
+        timeZone: shanghaiTZ
+      )
+      #expect(gitlabSummary.isConfigured == true)
+      #expect(gitlabSummary.platformTitle == "GitLab")
+      #expect(gitlabSummary.username == "已配置账号")
+      #expect(gitlabSummary.lastSyncText == "尚未同步")
+      #expect(gitlabSummary.isUploading == false)
+      #expect(gitlabSummary.isDownloading == true)
+    }
+
+    // 2. 英文环境完整格式契约验证
+    AppLocalization.withLanguage("en") {
+      let unconfigured = SidebarCloudSyncSummary.make(
+        settings: RemoteSettings(),
+        draft: SettingsDraft(),
+        writeState: .ready,
+        timeZone: shanghaiTZ
+      )
+      #expect(unconfigured.lastSyncText == "Not synced yet")
+      #expect(unconfigured.lastSyncFullText == nil)
+
+      let configured = SidebarCloudSyncSummary.make(
+        settings: settings,
+        draft: draft,
+        writeState: .submitting(L10n.tr("正在上传 Gist 备份")),
+        now: syncDate.addingTimeInterval(180),
+        timeZone: shanghaiTZ
+      )
+      #expect(configured.lastSyncText == "3 minutes ago")
+      #expect(configured.lastSyncFullText == "Nov 28, 2026 17:20:00")
+      #expect(configured.isUploading == true)
+      #expect(configured.isDownloading == false)
+
+      #expect(
+        SidebarCloudSyncSummary.formatRelativeSyncDate(
+          syncDate,
+          now: syncDate.addingTimeInterval(20),
+          timeZone: shanghaiTZ
+        ) == "Just now"
+      )
+      #expect(
+        SidebarCloudSyncSummary.formatRelativeSyncDate(
+          syncDate,
+          now: syncDate.addingTimeInterval(3600),
+          timeZone: shanghaiTZ
+        ) == "1 hours ago"
+      )
+      #expect(
+        SidebarCloudSyncSummary.formatRelativeSyncDate(
+          syncDate,
+          now: syncDate.addingTimeInterval(5 * 86_400),
+          timeZone: shanghaiTZ
+        ) == "5 days ago"
+      )
+      #expect(
+        SidebarCloudSyncSummary.formatRelativeSyncDate(
+          syncDate,
+          now: syncDate.addingTimeInterval(35 * 86_400),
+          timeZone: shanghaiTZ
+        ) == "1 months ago"
+      )
+      #expect(
+        SidebarCloudSyncSummary.formatRelativeSyncDate(
+          syncDate,
+          now: syncDate.addingTimeInterval(370 * 86_400),
+          timeZone: shanghaiTZ
+        ) == "1 years ago"
+      )
+
+      let gitlabSummary = SidebarCloudSyncSummary.make(
+        settings: RemoteSettings(),
+        draft: gitlabDraft,
+        writeState: .submitting(L10n.tr("正在下载 Gist 备份")),
+        timeZone: shanghaiTZ
+      )
+      #expect(gitlabSummary.username == "Account Configured")
+      #expect(gitlabSummary.lastSyncText == "Not synced yet")
+      #expect(gitlabSummary.isUploading == false)
+      #expect(gitlabSummary.isDownloading == true)
+    }
   }
 
   // MARK: - 根治 2：73 条订阅（60 单条 + 13 组合）100 次切换筛选项性能基准 & Equatable 隔离

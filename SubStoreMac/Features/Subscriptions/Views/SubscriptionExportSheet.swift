@@ -108,9 +108,9 @@ struct SubscriptionExportSheet: View {
 
       Spacer(minLength: 8)
 
-      KindTag(verbatim: "14 客户端目标")
+      KindTag(L10n.tr("14 客户端目标"))
 
-      Button("完成") {
+      Button(L10n.tr("完成")) {
         dismiss()
       }
       .buttonStyle(.secondary(.small))
@@ -123,12 +123,12 @@ struct SubscriptionExportSheet: View {
 
   private var optionBar: some View {
     HStack(spacing: 8) {
-      Text("导出参数")
+      Text(L10n.tr("导出参数"))
         .font(SubStoreTypography.section)
         .foregroundStyle(SubStorePalette.ink3)
 
       SubStoreFilterChip(
-        "关闭缓存 (noCache)",
+        L10n.tr("关闭缓存 (noCache)"),
         selected: preferences.exportNoCache,
         desk: true
       ) {
@@ -137,7 +137,7 @@ struct SubscriptionExportSheet: View {
       .accessibilityIdentifier("导出参数-关闭缓存")
 
       SubStoreFilterChip(
-        "含不支持协议",
+        L10n.tr("含不支持协议"),
         selected: preferences.exportIncludeUnsupportedProxy,
         desk: true
       ) {
@@ -146,7 +146,7 @@ struct SubscriptionExportSheet: View {
       .accessibilityIdentifier("导出参数-含不支持协议")
 
       SubStoreFilterChip(
-        "格式化 YAML",
+        L10n.tr("格式化 YAML"),
         selected: preferences.exportPrettyYaml,
         desk: true
       ) {
@@ -155,7 +155,7 @@ struct SubscriptionExportSheet: View {
       .accessibilityIdentifier("导出参数-格式化YAML")
 
       SubStoreFilterChip(
-        "隐藏流量",
+        L10n.tr("隐藏流量"),
         selected: preferences.exportNoFlow,
         desk: true
       ) {
@@ -223,7 +223,7 @@ struct SubscriptionExportSheet: View {
           .background(SubStorePalette.subtle, in: Circle())
       }
       .buttonStyle(.plain)
-      .help("复制 \(target.displayName) 订阅链接")
+      .help(L10n.tr("复制 %@ 订阅链接", target.displayName))
       .accessibilityIdentifier("复制链接-\(target.displayName)")
     }
     .padding(.horizontal, 9)
@@ -263,7 +263,7 @@ struct SubscriptionExportSheet: View {
           if let queryValue = selectedTarget.targetQueryValue {
             KindTag(verbatim: "target=\(queryValue)")
           } else {
-            KindTag(verbatim: "自动 UA 匹配")
+            KindTag(L10n.tr("自动 UA 匹配"))
           }
         }
 
@@ -273,8 +273,8 @@ struct SubscriptionExportSheet: View {
         } else {
           EmptyStateCard(
             systemImage: "exclamationmark.triangle",
-            title: "无法生成订阅链接",
-            message: "尚未连接到可用的后端地址。"
+            title: L10n.tr("无法生成订阅链接"),
+            message: L10n.tr("尚未连接到可用的后端地址。")
           )
         }
       }
@@ -285,7 +285,7 @@ struct SubscriptionExportSheet: View {
 
   private func urlActionCard(_ url: URL) -> some View {
     VStack(alignment: .leading, spacing: 10) {
-      Text("订阅导出链接")
+      Text(L10n.tr("订阅导出链接"))
         .font(SubStoreTypography.section)
         .foregroundStyle(SubStorePalette.ink3)
 
@@ -309,7 +309,7 @@ struct SubscriptionExportSheet: View {
         Button {
           copyTargetURL(selectedTarget)
         } label: {
-          Label("复制链接", systemImage: "doc.on.doc")
+          Label(L10n.tr("复制链接"), systemImage: "doc.on.doc")
         }
         .buttonStyle(.primary(.regular, fill: true))
 
@@ -320,10 +320,10 @@ struct SubscriptionExportSheet: View {
             HStack(spacing: 6) {
               ProgressView()
                 .controlSize(.small)
-              Text("拉取中…")
+              Text(L10n.tr("拉取中…"))
             }
           } else {
-            Label("查看导出原文", systemImage: "doc.text.magnifyingglass")
+            Label(L10n.tr("查看导出原文"), systemImage: "doc.text.magnifyingglass")
           }
         }
         .buttonStyle(.secondary(.regular, fill: true))
@@ -334,7 +334,7 @@ struct SubscriptionExportSheet: View {
           Button {
             openInClientApp(selectedTarget)
           } label: {
-            Label("客户端导入", systemImage: "arrow.up.forward.app")
+            Label(L10n.tr("客户端导入"), systemImage: "arrow.up.forward.app")
           }
           .buttonStyle(.quiet(.regular))
           .accessibilityIdentifier("一键导入客户端")
@@ -347,7 +347,7 @@ struct SubscriptionExportSheet: View {
   private func qrCodeCard(_ url: URL) -> some View {
     VStack(spacing: 12) {
       HStack {
-        Text("扫码导入二维码")
+        Text(L10n.tr("扫码导入二维码"))
           .font(SubStoreTypography.section)
           .foregroundStyle(SubStorePalette.ink3)
         Spacer()
@@ -359,7 +359,7 @@ struct SubscriptionExportSheet: View {
       QRCodeImage(
         value: url.absoluteString,
         maximumDimension: 188,
-        accessibilityLabel: "\(item.displayTitle) \(selectedTarget.displayName) 订阅二维码"
+        accessibilityLabel: L10n.tr("%@ %@ 订阅二维码", item.displayTitle, selectedTarget.displayName)
       )
       .accessibilityIdentifier("导出二维码图片")
 
@@ -367,14 +367,14 @@ struct SubscriptionExportSheet: View {
         Button {
           copyQRCodeImage(for: url)
         } label: {
-          Label("复制二维码图片", systemImage: "photo.on.rectangle")
+          Label(L10n.tr("复制二维码图片"), systemImage: "photo.on.rectangle")
         }
         .buttonStyle(.secondary(.small, fill: true))
 
         Button {
           saveQRCodePNG(for: url)
         } label: {
-          Label("保存为 PNG…", systemImage: "square.and.arrow.down")
+          Label(L10n.tr("保存为 PNG…"), systemImage: "square.and.arrow.down")
         }
         .buttonStyle(.quiet(.small, fill: true))
       }
@@ -395,12 +395,13 @@ struct SubscriptionExportSheet: View {
         silentError: true
       )
     else {
-      notifications.show(title: "尚未连接后端，无法生成链接", kind: .error, channel: "subscriptions.export")
+      notifications.show(
+        title: L10n.tr("尚未连接后端，无法生成链接"), kind: .error, channel: "subscriptions.export")
       return
     }
     ClipboardService.copy(url.absoluteString)
     notifications.show(
-      title: "已复制 \(target.displayName) 订阅链接",
+      title: L10n.tr("已复制 %@ 订阅链接", target.displayName),
       kind: .success,
       channel: "subscriptions.export"
     )
@@ -421,7 +422,8 @@ struct SubscriptionExportSheet: View {
         displayName: item.displayTitle
       )
     else {
-      notifications.show(title: "无法生成客户端导入链接", kind: .error, channel: "subscriptions.export")
+      notifications.show(
+        title: L10n.tr("无法生成客户端导入链接"), kind: .error, channel: "subscriptions.export")
       return
     }
 
@@ -429,7 +431,7 @@ struct SubscriptionExportSheet: View {
       if !accepted {
         ClipboardService.copy(downloadURL.absoluteString)
         notifications.show(
-          title: "未检测到 \(target.displayName)，已自动复制订阅链接",
+          title: L10n.tr("未检测到 %@，已自动复制订阅链接", target.displayName),
           kind: .warning,
           channel: "subscriptions.export"
         )
@@ -455,7 +457,7 @@ struct SubscriptionExportSheet: View {
       return
     } catch {
       notifications.show(
-        title: "拉取原文失败：\(error.localizedDescription)",
+        title: L10n.tr("拉取原文失败：%@", error.localizedDescription),
         kind: .error,
         channel: "subscriptions.export"
       )
@@ -464,7 +466,7 @@ struct SubscriptionExportSheet: View {
 
   private func copyQRCodeImage(for url: URL) {
     guard let cgImage = QRCodeImage.makeCGImage(for: url.absoluteString) else {
-      notifications.show(title: "二维码生成失败", kind: .error, channel: "subscriptions.export")
+      notifications.show(title: L10n.tr("二维码生成失败"), kind: .error, channel: "subscriptions.export")
       return
     }
     let nsImage = NSImage(
@@ -472,7 +474,8 @@ struct SubscriptionExportSheet: View {
     let pasteboard = NSPasteboard.general
     pasteboard.clearContents()
     pasteboard.writeObjects([nsImage])
-    notifications.show(title: "已复制二维码图片到剪贴板", kind: .success, channel: "subscriptions.export")
+    notifications.show(
+      title: L10n.tr("已复制二维码图片到剪贴板"), kind: .success, channel: "subscriptions.export")
   }
 
   private func saveQRCodePNG(for url: URL) {
@@ -480,7 +483,8 @@ struct SubscriptionExportSheet: View {
       let cgImage = QRCodeImage.makeCGImage(for: url.absoluteString),
       let pngData = NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:])
     else {
-      notifications.show(title: "生成二维码 PNG 失败", kind: .error, channel: "subscriptions.export")
+      notifications.show(
+        title: L10n.tr("生成二维码 PNG 失败"), kind: .error, channel: "subscriptions.export")
       return
     }
     let panel = NSSavePanel()
@@ -491,13 +495,13 @@ struct SubscriptionExportSheet: View {
     do {
       try pngData.write(to: destination, options: .atomic)
       notifications.show(
-        title: "二维码已保存至 \(destination.lastPathComponent)",
+        title: L10n.tr("二维码已保存至 %@", destination.lastPathComponent),
         kind: .success,
         channel: "subscriptions.export"
       )
     } catch {
       notifications.show(
-        title: "保存二维码失败：\(error.localizedDescription)",
+        title: L10n.tr("保存二维码失败：%@", error.localizedDescription),
         kind: .error,
         channel: "subscriptions.export"
       )
@@ -534,14 +538,14 @@ private struct ExportRawOutputSheet: View {
             .foregroundStyle(SubStorePalette.ink)
             .lineLimit(1)
           let metrics = SubStoreSyntaxHighlighter.metrics(for: preview.content)
-          Text(verbatim: "\(detectedLanguage.shortTitle) · \(metrics.lines) 行")
+          Text(L10n.tr("%@ · %lld 行", detectedLanguage.shortTitle, metrics.lines))
             .font(SubStoreTypography.tag)
             .foregroundStyle(SubStorePalette.ink3)
         }
 
         Spacer()
 
-        SubStoreSearchField("搜索导出原文", text: $searchText, desk: true)
+        SubStoreSearchField(L10n.tr("搜索导出原文"), text: $searchText, desk: true)
           .frame(width: 220)
 
         Button {
@@ -551,17 +555,18 @@ private struct ExportRawOutputSheet: View {
             .font(SubStoreTypography.icon(13.5, .medium))
         }
         .buttonStyle(.quiet(.small))
-        .help(wrapsLines ? "切换为横向滚动" : "切换为自动换行")
+        .help(wrapsLines ? L10n.tr("切换为横向滚动") : L10n.tr("切换为自动换行"))
 
         Button {
           ClipboardService.copy(preview.content)
-          notifications.show(title: "已复制导出原文", kind: .success, channel: "subscriptions.export")
+          notifications.show(
+            title: L10n.tr("已复制导出原文"), kind: .success, channel: "subscriptions.export")
         } label: {
-          Label("复制全文", systemImage: "doc.on.doc")
+          Label(L10n.tr("复制全文"), systemImage: "doc.on.doc")
         }
         .buttonStyle(.primary(.small))
 
-        Button("关闭") {
+        Button(L10n.tr("关闭")) {
           dismiss()
         }
         .buttonStyle(.secondary(.small))

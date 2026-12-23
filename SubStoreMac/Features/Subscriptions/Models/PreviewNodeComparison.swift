@@ -72,11 +72,11 @@ struct PreviewNodeComparison: Equatable, Sendable {
   private var totalCount: Int { processedCount + filteredOriginal.count }
 
   static func name(of node: JSONValue) -> String {
-    stringValue(for: "name", in: node) ?? "未命名节点"
+    stringValue(for: "name", in: node) ?? L10n.tr("未命名节点")
   }
 
   static func type(of node: JSONValue) -> String {
-    stringValue(for: "type", in: node) ?? "未知协议"
+    stringValue(for: "type", in: node) ?? L10n.tr("未知协议")
   }
 
   static func endpoint(of node: JSONValue) -> String {

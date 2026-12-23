@@ -14,8 +14,8 @@ enum SubscriptionSource: String, Codable, CaseIterable, Sendable {
 
   var title: String {
     switch self {
-    case .remote: "远程订阅"
-    case .local: "本地订阅"
+    case .remote: L10n.tr("远程订阅")
+    case .local: L10n.tr("本地订阅")
     }
   }
 }
@@ -34,12 +34,12 @@ enum ImageFitMode: String, Codable, CaseIterable, Sendable {
 
   var title: String {
     switch self {
-    case .contain: "完整显示"
-    case .cover: "裁剪填充"
-    case .fill: "拉伸填充"
-    case .none: "原始尺寸"
-    case .scaleDown: "自动缩小"
-    case .inherit: "跟随全局设置"
+    case .contain: L10n.tr("完整显示")
+    case .cover: L10n.tr("裁剪填充")
+    case .fill: L10n.tr("拉伸填充")
+    case .none: L10n.tr("原始尺寸")
+    case .scaleDown: L10n.tr("自动缩小")
+    case .inherit: L10n.tr("跟随全局设置")
     }
   }
 
@@ -368,7 +368,11 @@ struct SubscriptionFlow: Codable, Hashable, Sendable {
     let used = SubStoreByteFormatter.string(fromByteCount: usage.upload + usage.download)
     let totalText = SubStoreByteFormatter.string(fromByteCount: total)
     guard let date = expiresDate else { return "\(used) / \(totalText)" }
-    return "\(used) / \(totalText) · \(date.formatted(date: .numeric, time: .omitted))"
+    let formattedDate = date.formatted(
+      Date.FormatStyle(date: .numeric, time: .omitted)
+        .locale(AppLocalization.currentLocale)
+    )
+    return "\(used) / \(totalText) · \(formattedDate)"
   }
 }
 

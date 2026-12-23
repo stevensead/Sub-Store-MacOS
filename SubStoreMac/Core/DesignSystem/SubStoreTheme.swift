@@ -33,41 +33,41 @@ nonisolated enum SubStoreThemePalette: String, CaseIterable, Identifiable, Senda
 
   var title: String {
     switch self {
-    case .system: "默认外观"
-    case .blue: "主题蓝"
-    case .klein: "克莱因蓝"
-    case .indigoNight: "靛紫夜"
-    case .periwinkle: "长春花蓝"
-    case .lake: "湖水青"
-    case .emerald: "祖母绿"
-    case .matcha: "抹茶绿"
-    case .sakura: "樱花粉"
-    case .vivaMagenta: "非凡洋红"
-    case .livingCoral: "活珊瑚橘"
-    case .sunset: "落日橙"
-    case .mocha: "摩卡慕斯"
-    case .morandi: "莫兰迪灰蓝"
-    case .graphite: "石墨灰"
+    case .system: L10n.tr("默认外观")
+    case .blue: L10n.tr("主题蓝")
+    case .klein: L10n.tr("克莱因蓝")
+    case .indigoNight: L10n.tr("靛紫夜")
+    case .periwinkle: L10n.tr("长春花蓝")
+    case .lake: L10n.tr("湖水青")
+    case .emerald: L10n.tr("祖母绿")
+    case .matcha: L10n.tr("抹茶绿")
+    case .sakura: L10n.tr("樱花粉")
+    case .vivaMagenta: L10n.tr("非凡洋红")
+    case .livingCoral: L10n.tr("活珊瑚橘")
+    case .sunset: L10n.tr("落日橙")
+    case .mocha: L10n.tr("摩卡慕斯")
+    case .morandi: L10n.tr("莫兰迪灰蓝")
+    case .graphite: L10n.tr("石墨灰")
     }
   }
 
   var subtitle: String {
     switch self {
-    case .system: "极简黑白，原生克制"
-    case .blue: "系统蓝调，清晰克制"
-    case .klein: "国际克莱因蓝"
-    case .indigoNight: "系统靛蓝与烟熏紫"
-    case .periwinkle: "Pantone 2022 年度色"
-    case .lake: "热带泻湖的青绿"
-    case .emerald: "Pantone 2013 年度色"
-    case .matcha: "日式抹茶与草灰绿"
-    case .sakura: "春日烟熏樱花粉"
-    case .vivaMagenta: "Pantone 2023 年度色"
-    case .livingCoral: "Pantone 2019 年度色"
-    case .sunset: "黄金时刻的暖橙"
-    case .mocha: "Pantone 2025 年度色"
-    case .morandi: "莫兰迪低饱和灰蓝"
-    case .graphite: "经典石墨灰"
+    case .system: L10n.tr("极简黑白，原生克制")
+    case .blue: L10n.tr("系统蓝调，清晰克制")
+    case .klein: L10n.tr("国际克莱因蓝")
+    case .indigoNight: L10n.tr("系统靛蓝与烟熏紫")
+    case .periwinkle: L10n.tr("Pantone 2022 年度色")
+    case .lake: L10n.tr("热带泻湖的青绿")
+    case .emerald: L10n.tr("Pantone 2013 年度色")
+    case .matcha: L10n.tr("日式抹茶与草灰绿")
+    case .sakura: L10n.tr("春日烟熏樱花粉")
+    case .vivaMagenta: L10n.tr("Pantone 2023 年度色")
+    case .livingCoral: L10n.tr("Pantone 2019 年度色")
+    case .sunset: L10n.tr("黄金时刻的暖橙")
+    case .mocha: L10n.tr("Pantone 2025 年度色")
+    case .morandi: L10n.tr("莫兰迪低饱和灰蓝")
+    case .graphite: L10n.tr("经典石墨灰")
     }
   }
 
@@ -241,17 +241,17 @@ nonisolated enum SubStoreBackdropMode: String, CaseIterable, Identifiable, Senda
 
   var title: String {
     switch self {
-    case .standard: "纯色默认"
-    case .immersive: "静谧渐变"
-    case .flowing: "缓流渐变"
+    case .standard: L10n.tr("纯色默认")
+    case .immersive: L10n.tr("静谧渐变")
+    case .flowing: L10n.tr("缓流渐变")
     }
   }
 
   var subtitle: String {
     switch self {
-    case .standard: "干净中性底板"
-    case .immersive: "静止曲面柔光"
-    case .flowing: "丝绸缓缓流转"
+    case .standard: L10n.tr("干净中性底板")
+    case .immersive: L10n.tr("静止曲面柔光")
+    case .flowing: L10n.tr("丝绸缓缓流转")
     }
   }
 }
@@ -268,19 +268,19 @@ nonisolated enum SubStoreCardMaterial: String, CaseIterable, Identifiable, Senda
 
   var title: String {
     switch self {
-    case .solid: "纯色"
-    case .gradient: "渐变"
-    case .acrylic: "亚克力"
-    case .liquidGlass: "液态玻璃"
+    case .solid: L10n.tr("纯色")
+    case .gradient: L10n.tr("渐变")
+    case .acrylic: L10n.tr("亚克力")
+    case .liquidGlass: L10n.tr("液态玻璃")
     }
   }
 
   var subtitle: String {
     switch self {
-    case .solid: "干净实底"
-    case .gradient: "柔和过渡"
-    case .acrylic: "轻度磨砂"
-    case .liquidGlass: "高光折射"
+    case .solid: L10n.tr("干净实底")
+    case .gradient: L10n.tr("柔和过渡")
+    case .acrylic: L10n.tr("轻度磨砂")
+    case .liquidGlass: L10n.tr("高光折射")
     }
   }
 }
@@ -305,35 +305,35 @@ nonisolated enum SubStoreAppIcon: String, CaseIterable, Identifiable, Sendable {
 
   var title: String {
     switch self {
-    case .original: "默认 · 暗夜流光"
-    case .minimalLight: "米白 · 极简"
-    case .glassSunset: "磨砂玻璃"
-    case .liquidChrome: "液态全息"
-    case .blueprint: "极客蓝图"
-    case .fluted: "棱纹玻璃"
-    case .neon: "霓虹灯管"
-    case .terminal: "终端荧光"
-    case .pixel: "像素点阵"
-    case .seal: "火漆封印"
-    case .constellation: "星云节点"
-    case .sunsetGradient: "流霞渐变"
+    case .original: L10n.tr("默认 · 暗夜流光")
+    case .minimalLight: L10n.tr("米白 · 极简")
+    case .glassSunset: L10n.tr("磨砂玻璃")
+    case .liquidChrome: L10n.tr("液态全息")
+    case .blueprint: L10n.tr("极客蓝图")
+    case .fluted: L10n.tr("棱纹玻璃")
+    case .neon: L10n.tr("霓虹灯管")
+    case .terminal: L10n.tr("终端荧光")
+    case .pixel: L10n.tr("像素点阵")
+    case .seal: L10n.tr("火漆封印")
+    case .constellation: L10n.tr("星云节点")
+    case .sunsetGradient: L10n.tr("流霞渐变")
     }
   }
 
   var subtitle: String {
     switch self {
-    case .original: "深墨底上的青绿正对称四叶结，Sub-Store 的起点。"
-    case .minimalLight: "暖米白底上的炭黑四叶结，干净克制的日间质感。"
-    case .glassSunset: "晚霞柔光底板上，半透明磨砂白结折射微光。"
-    case .liquidChrome: "黑曜石深底上，流动珠光铬银折射全息彩虹。"
-    case .blueprint: "钴蓝工程网格纸与白色制图轮廓，标注几何坐标。"
-    case .fluted: "青绿渐变底板上，竖向棱纹玻璃切出通透折射层次。"
-    case .neon: "深夜暗砖墙上，青蓝与品红双色霓虹灯管勾勒轮廓。"
-    case .terminal: "CRT 绿色荧光屏与扫描线，极客专属命令行风格。"
-    case .pixel: "暖灰点阵底纸与严格正对称像素四叶结硬边投影。"
-    case .seal: "复古牛皮纸与麻绳之上，盖一枚深红立体火漆印章。"
-    case .constellation: "午夜星海连线织成的全球节点几何星轨。"
-    case .sunsetGradient: "珊瑚橘到紫罗兰对角流霞，纯白标志轻盈悬浮。"
+    case .original: L10n.tr("深墨底上的青绿正对称四叶结，Sub-Store 的起点。")
+    case .minimalLight: L10n.tr("暖米白底上的炭黑四叶结，干净克制的日间质感。")
+    case .glassSunset: L10n.tr("晚霞柔光底板上，半透明磨砂白结折射微光。")
+    case .liquidChrome: L10n.tr("黑曜石深底上，流动珠光铬银折射全息彩虹。")
+    case .blueprint: L10n.tr("钴蓝工程网格纸与白色制图轮廓，标注几何坐标。")
+    case .fluted: L10n.tr("青绿渐变底板上，竖向棱纹玻璃切出通透折射层次。")
+    case .neon: L10n.tr("深夜暗砖墙上，青蓝与品红双色霓虹灯管勾勒轮廓。")
+    case .terminal: L10n.tr("CRT 绿色荧光屏与扫描线，极客专属命令行风格。")
+    case .pixel: L10n.tr("暖灰点阵底纸与严格正对称像素四叶结硬边投影。")
+    case .seal: L10n.tr("复古牛皮纸与麻绳之上，盖一枚深红立体火漆印章。")
+    case .constellation: L10n.tr("午夜星海连线织成的全球节点几何星轨。")
+    case .sunsetGradient: L10n.tr("珊瑚橘到紫罗兰对角流霞，纯白标志轻盈悬浮。")
     }
   }
 

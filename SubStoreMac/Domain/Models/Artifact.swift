@@ -28,10 +28,10 @@ enum ArtifactSourceType: Hashable, Sendable {
 
   var title: String {
     switch self {
-    case .subscription: "单条订阅"
-    case .collection: "组合订阅"
-    case .file: "文件"
-    case .unknown(let value): value.isEmpty ? "未知来源" : "未知类型（\(value)）"
+    case .subscription: L10n.tr("单条订阅")
+    case .collection: L10n.tr("组合订阅")
+    case .file: L10n.tr("文件")
+    case .unknown(let value): value.isEmpty ? L10n.tr("未知来源") : L10n.tr("未知类型（%@）", value)
     }
   }
 
@@ -116,7 +116,7 @@ enum ArtifactPlatform: Hashable, Sendable {
     case .surgeMac: "Surge Mac"
     case .quantumultX: "Quantumult X"
     case .loon: "Loon"
-    case .clash: "Clash（已弃用）"
+    case .clash: L10n.tr("Clash（已弃用）")
     case .surfboard: "Surfboard"
     case .stash: "Stash"
     case .shadowRocket: "Shadowrocket"
@@ -126,7 +126,7 @@ enum ArtifactPlatform: Hashable, Sendable {
     case .v2Ray: "V2Ray"
     case .uri: "URI"
     case .json: "JSON"
-    case .unknown(let value): value.isEmpty ? "未知平台" : "未知平台（\(value)）"
+    case .unknown(let value): value.isEmpty ? L10n.tr("未知平台") : L10n.tr("未知平台（%@）", value)
     }
   }
 }
@@ -272,7 +272,7 @@ struct ArtifactSyncSummary: Equatable, Sendable {
       total: total,
       succeeded: total,
       failed: 0,
-      message: total == 0 ? "没有启用同步的 Artifact" : "已同步 \(total) 项"
+      message: total == 0 ? L10n.tr("没有启用同步的 Artifact") : L10n.tr("已同步 %lld 项", total)
     )
   }
 
@@ -283,7 +283,7 @@ struct ArtifactSyncSummary: Equatable, Sendable {
         total: total,
         succeeded: 0,
         failed: 0,
-        message: "同步已取消"
+        message: L10n.tr("同步已取消")
       )
     }
 
@@ -300,7 +300,7 @@ struct ArtifactSyncSummary: Equatable, Sendable {
         total: max(total, counts.succeeded + counts.failed),
         succeeded: counts.succeeded,
         failed: counts.failed,
-        message: "同步完成：成功 \(counts.succeeded) 项，失败 \(counts.failed) 项"
+        message: L10n.tr("同步完成：成功 %lld 项，失败 %lld 项", counts.succeeded, counts.failed)
       )
     }
 

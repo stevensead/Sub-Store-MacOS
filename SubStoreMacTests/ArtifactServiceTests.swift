@@ -201,7 +201,7 @@ struct ArtifactServiceTests {
       return
     }
     #expect(summary.outcome == .canceled)
-    #expect(summary.message == "同步已取消")
+    #expect(summary.message == L10n.tr("同步已取消"))
   }
 }
 

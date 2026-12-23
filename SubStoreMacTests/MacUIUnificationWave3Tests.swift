@@ -229,28 +229,36 @@ struct MacUIUnificationWave3Tests {
       MacSettingsRow(id: "sync.credentials", title: "同步平台") {
         Text(verbatim: "GitHub Gist")
           .onAppear { probe.renderedRowTags.append("sync.credentials") }
-          .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { _, y in
+          .onGeometryChange(for: CGFloat.self) {
+            $0.frame(in: .global).minY
+          } action: { _, y in
             probe.rowMinY["sync.credentials"] = y
           }
       }
       MacSettingsRow(title: "GitHub / GitLab 用户名") {
         Text(verbatim: "user-field")
           .onAppear { probe.renderedRowTags.append("row-2-user") }
-          .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { _, y in
+          .onGeometryChange(for: CGFloat.self) {
+            $0.frame(in: .global).minY
+          } action: { _, y in
             probe.rowMinY["row-2-user"] = y
           }
       }
       MacSettingsRow(title: "Gist / Snippet Token") {
         Text(verbatim: "token-field")
           .onAppear { probe.renderedRowTags.append("row-3-token") }
-          .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { _, y in
+          .onGeometryChange(for: CGFloat.self) {
+            $0.frame(in: .global).minY
+          } action: { _, y in
             probe.rowMinY["row-3-token"] = y
           }
       }
       MacSettingsRow(title: "上传编码方式") {
         Text(verbatim: "encode-field")
           .onAppear { probe.renderedRowTags.append("row-4-encode") }
-          .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { _, y in
+          .onGeometryChange(for: CGFloat.self) {
+            $0.frame(in: .global).minY
+          } action: { _, y in
             probe.rowMinY["row-4-encode"] = y
           }
       }
@@ -258,7 +266,9 @@ struct MacUIUnificationWave3Tests {
         MacSettingsRow(title: "age 解密私钥") {
           Text(verbatim: "age-field")
             .onAppear { probe.renderedRowTags.append("row-5-age") }
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { _, y in
+            .onGeometryChange(for: CGFloat.self) {
+              $0.frame(in: .global).minY
+            } action: { _, y in
               probe.rowMinY["row-5-age"] = y
             }
         }
@@ -336,37 +346,57 @@ struct MacUIUnificationWave3Tests {
   }
 
   @Test
-  func 过渡期有效Locale解析历史英文词条均输出纯净简体中文() throws {
+  func 双语有效Locale按所选语言解析词条并严格区分中英文() throws {
     let suiteName = "MacUIUnificationWave3Tests.Locale.\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: suiteName))
     defer { defaults.removePersistentDomain(forName: suiteName) }
 
-    defaults.set(AppPreferences.Language.english.rawValue, forKey: "app.language")
-    let preferences = AppPreferences(defaults: defaults)
-    let effectiveLocale = preferences.effectiveLocale
-    #expect(effectiveLocale.identifier == "zh-Hans")
-
     let keys = ["设置", "关闭", "取消", "简洁模式", "右滑呼出操作"]
+
+    // 1. 英文偏好：有效 Locale 为 en，词条全部解析为纯英文（零汉字残留）
+    defaults.set(AppPreferences.Language.english.rawValue, forKey: "app.language")
+    let enPreferences = AppPreferences(defaults: defaults, syncsGlobalLocalization: false)
+    let enLocale = enPreferences.effectiveLocale
+    #expect(enLocale.identifier == "en")
+
     for key in keys {
       let resource = LocalizedStringResource(
         String.LocalizationValue(key),
-        locale: effectiveLocale,
+        locale: enLocale,
         bundle: .main
       )
       let resolved = String(localized: resource)
-      #expect(resolved == key, "词条「\(key)」在过渡期有效 Locale 下错误解析为「\(resolved)」")
+      let expected = L10n.tr(key, languageCode: "en")
+      #expect(resolved == expected, "词条「\(key)」在英文 Locale 下解析为「\(resolved)」，预期「\(expected)」")
+      #expect(
+        resolved.range(of: "\\p{Han}", options: .regularExpression) == nil,
+        "词条「\(key)」在英文 Locale 下残留中文：「\(resolved)」"
+      )
+    }
+
+    // 2. 简体中文偏好：有效 Locale 为 zh-Hans，词条全部解析为纯净简体中文
+    enPreferences.language = .simplifiedChinese
+    let zhLocale = enPreferences.effectiveLocale
+    #expect(zhLocale.identifier == "zh-Hans")
+
+    for key in keys {
+      let resource = LocalizedStringResource(
+        String.LocalizationValue(key),
+        locale: zhLocale,
+        bundle: .main
+      )
+      let resolved = String(localized: resource)
+      #expect(resolved == key, "词条「\(key)」在简体中文 Locale 下错误解析为「\(resolved)」")
     }
   }
 
   @Test
-  func 英文环境下渲染设置弹窗与Web端同步偏好视图均收到简体中文Locale() throws {
-    let suiteName = "MacUIUnificationWave3Tests.EnglishHost.\(UUID().uuidString)"
+  func 双语环境下渲染设置弹窗与Web端同步偏好视图均收到对应Locale() throws {
+    let suiteName = "MacUIUnificationWave3Tests.BilingualHost.\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: suiteName))
     defer { defaults.removePersistentDomain(forName: suiteName) }
 
-    // 模拟老用户此前写入了英文偏好，且外层环境为英文系统 Locale
-    defaults.set(AppPreferences.Language.english.rawValue, forKey: "app.language")
-    let preferences = AppPreferences(defaults: defaults)
+    let preferences = AppPreferences(defaults: defaults, syncsGlobalLocalization: false)
     let appState = AppState(
       profileStore: BackendProfileStore(
         defaults: defaults,
@@ -378,43 +408,102 @@ struct MacUIUnificationWave3Tests {
     let syncBus = ResourceSyncBus()
     let tabStores = AppTabStores()
     let updateService = AppUpdateService(defaults: defaults)
-
-    // 1. 挂载独立 Settings 窗口视图（外层强制注入 en，验证内部仍覆盖为 zh-Hans 且可正常渲染）
-    let settingsWindowRoot = MacSettingsWindowView()
-      .environment(appState)
-      .environment(preferences)
-      .environment(coordinator)
-      .environment(notifications)
-      .environment(syncBus)
-      .environment(tabStores)
-      .environment(updateService)
-      .environment(\.locale, Locale(identifier: "en"))
-      .frame(width: 920, height: 660)
-
-    #expect(Self.rendersNonEmptyBitmap(rootView: settingsWindowRoot, size: CGSize(width: 920, height: 660)))
-
-    // 2. 挂载 Web 端同步偏好弹窗（外层强制注入 en，验证内部仍覆盖为 zh-Hans 且可正常渲染）
     let settingsStore = SettingsStore()
-    let webPrefsRoot = WebPreferencesSettingsView(
-      store: settingsStore,
-      draft: .constant(SettingsDraft())
-    )
-    .environment(preferences)
-    .environment(\.locale, Locale(identifier: "en"))
-    .frame(width: 620, height: 620)
 
-    #expect(Self.rendersNonEmptyBitmap(rootView: webPrefsRoot, size: CGSize(width: 620, height: 620)))
+    let checkedKeys = ["设置", "关闭", "取消", "简洁模式", "右滑呼出操作"]
 
-    // 3. 验证实际生效的 Locale 对所有高危中英混排词条全部解析为纯净简体中文
-    let effectiveLocale = preferences.effectiveLocale
-    #expect(effectiveLocale.identifier == "zh-Hans")
-    for expectedChinese in ["设置", "关闭", "取消", "简洁模式", "右滑呼出操作"] {
-      let resource = LocalizedStringResource(
-        String.LocalizationValue(expectedChinese),
-        locale: effectiveLocale,
-        bundle: .main
+    // 1. 英文偏好（即使外层注入 zh-Hans Locale，内部也按 AppPreferences.english 收到 en Locale 并输出纯英文）
+    preferences.language = .english
+    AppLocalization.withLanguage("en") {
+      let effectiveLocale = preferences.effectiveLocale
+      #expect(effectiveLocale.identifier == "en")
+
+      let settingsWindowRoot = MacSettingsWindowView()
+        .environment(appState)
+        .environment(preferences)
+        .environment(coordinator)
+        .environment(notifications)
+        .environment(syncBus)
+        .environment(tabStores)
+        .environment(updateService)
+        .environment(\.locale, Locale(identifier: "zh-Hans"))
+        .frame(width: 920, height: 660)
+
+      #expect(
+        Self.rendersNonEmptyBitmap(
+          rootView: settingsWindowRoot, size: CGSize(width: 920, height: 660)
+        )
       )
-      #expect(String(localized: resource) == expectedChinese)
+
+      let webPrefsRoot = WebPreferencesSettingsView(
+        store: settingsStore,
+        draft: .constant(SettingsDraft())
+      )
+      .environment(preferences)
+      .environment(\.locale, Locale(identifier: "zh-Hans"))
+      .frame(width: 620, height: 620)
+
+      #expect(
+        Self.rendersNonEmptyBitmap(rootView: webPrefsRoot, size: CGSize(width: 620, height: 620))
+      )
+
+      for key in checkedKeys {
+        let resource = LocalizedStringResource(
+          String.LocalizationValue(key),
+          locale: effectiveLocale,
+          bundle: .main
+        )
+        let localized = String(localized: resource)
+        let runtimeText = L10n.tr(key)
+        #expect(localized == runtimeText)
+        #expect(localized.range(of: "\\p{Han}", options: .regularExpression) == nil)
+      }
+    }
+
+    // 2. 简体中文偏好（即使外层注入 en Locale，内部也按 AppPreferences.simplifiedChinese 收到 zh-Hans Locale 并输出纯中文）
+    preferences.language = .simplifiedChinese
+    AppLocalization.withLanguage("zh-Hans") {
+      let effectiveLocale = preferences.effectiveLocale
+      #expect(effectiveLocale.identifier == "zh-Hans")
+
+      let settingsWindowRoot = MacSettingsWindowView()
+        .environment(appState)
+        .environment(preferences)
+        .environment(coordinator)
+        .environment(notifications)
+        .environment(syncBus)
+        .environment(tabStores)
+        .environment(updateService)
+        .environment(\.locale, Locale(identifier: "en"))
+        .frame(width: 920, height: 660)
+
+      #expect(
+        Self.rendersNonEmptyBitmap(
+          rootView: settingsWindowRoot, size: CGSize(width: 920, height: 660)
+        )
+      )
+
+      let webPrefsRoot = WebPreferencesSettingsView(
+        store: settingsStore,
+        draft: .constant(SettingsDraft())
+      )
+      .environment(preferences)
+      .environment(\.locale, Locale(identifier: "en"))
+      .frame(width: 620, height: 620)
+
+      #expect(
+        Self.rendersNonEmptyBitmap(rootView: webPrefsRoot, size: CGSize(width: 620, height: 620))
+      )
+
+      for expectedChinese in checkedKeys {
+        let resource = LocalizedStringResource(
+          String.LocalizationValue(expectedChinese),
+          locale: effectiveLocale,
+          bundle: .main
+        )
+        #expect(String(localized: resource) == expectedChinese)
+        #expect(L10n.tr(expectedChinese) == expectedChinese)
+      }
     }
   }
 

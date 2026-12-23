@@ -5,12 +5,12 @@ enum FilePreviewSide: String, CaseIterable, Identifiable, Sendable {
   case processed
 
   var id: Self { self }
-  var title: String { self == .original ? "原始内容" : "处理后内容" }
+  var title: String { self == .original ? L10n.tr("原始内容") : L10n.tr("处理后内容") }
 }
 
 enum FilePreviewContract {
   static func content(_ result: FilePreviewResult, side: FilePreviewSide) -> String {
-    side == .original ? result.original ?? "无原始内容" : result.processed
+    side == .original ? result.original ?? L10n.tr("无原始内容") : result.processed
   }
 
   static func filteredContent(_ content: String, query: String) -> String {

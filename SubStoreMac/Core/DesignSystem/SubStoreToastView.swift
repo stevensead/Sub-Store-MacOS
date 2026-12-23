@@ -87,7 +87,7 @@ struct SubStoreToastView: View {
     if let title = toast.actionTitle {
       return Text(verbatim: title)
     }
-    return toast.action != nil ? Text("撤销") : nil
+    return toast.action != nil ? Text(L10n.tr("撤销")) : nil
   }
 
   var body: some View {

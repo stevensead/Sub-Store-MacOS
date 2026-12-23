@@ -247,16 +247,16 @@ final class SubscriptionsStore {
     existingNames: Set<String>
   ) -> String {
     let trimmed = baseName.trimmingCharacters(in: .whitespacesAndNewlines)
-    let stem = trimmed.isEmpty ? "订阅" : trimmed
-    let firstCandidate = "\(stem) 副本"
+    let stem = trimmed.isEmpty ? L10n.tr("订阅") : trimmed
+    let firstCandidate = L10n.tr("%@ 副本", stem)
     if !existingNames.contains(firstCandidate) {
       return firstCandidate
     }
     var index = 2
-    while existingNames.contains("\(stem) 副本 \(index)") {
+    while existingNames.contains(L10n.tr("%@ 副本 %lld", stem, index)) {
       index += 1
     }
-    return "\(stem) 副本 \(index)"
+    return L10n.tr("%@ 副本 %lld", stem, index)
   }
 
   func configure(client: any APIClient, baseURL: URL?) {
@@ -322,7 +322,7 @@ final class SubscriptionsStore {
     guard force || loadState == .idle || isFailure else { return }
     let hadLoadedBefore = loadState == .loaded || loadState == .empty || loadState == .refreshing
     guard let baseURL, let subscriptionService, let collectionService else {
-      loadState = .failed("尚未连接后端")
+      loadState = .failed(L10n.tr("尚未连接后端"))
       return
     }
 
@@ -427,9 +427,9 @@ final class SubscriptionsStore {
     if let display = subscription.displayName?.trimmingCharacters(in: .whitespacesAndNewlines),
       !display.isEmpty
     {
-      draft.displayName = "\(display) 副本"
+      draft.displayName = L10n.tr("%@ 副本", display)
     }
-    guard await persist(draft, successMessage: "已克隆订阅「\(cloneName)」") else {
+    guard await persist(draft, successMessage: L10n.tr("已克隆订阅「%@」", cloneName)) else {
       return nil
     }
     return subscriptions.first { $0.name == cloneName }
@@ -446,9 +446,9 @@ final class SubscriptionsStore {
     if let display = collection.displayName?.trimmingCharacters(in: .whitespacesAndNewlines),
       !display.isEmpty
     {
-      draft.displayName = "\(display) 副本"
+      draft.displayName = L10n.tr("%@ 副本", display)
     }
-    guard await persist(draft, successMessage: "已克隆组合「\(cloneName)」") else {
+    guard await persist(draft, successMessage: L10n.tr("已克隆组合「%@」", cloneName)) else {
       return nil
     }
     return collections.first { $0.name == cloneName }
@@ -463,7 +463,7 @@ final class SubscriptionsStore {
     writeState = .submitting
 
     guard let baseURL, let subscriptionService, let collectionService else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return nil
     }
     do {
@@ -483,7 +483,7 @@ final class SubscriptionsStore {
         }
       }
       updateEmptyState()
-      writeState = .succeeded(mode == .archive ? "已移到归档" : "已永久删除")
+      writeState = .succeeded(mode == .archive ? L10n.tr("已移到归档") : L10n.tr("已永久删除"))
       guard mode == .archive else { return nil }
       return ArchivedUndoToken(kind: kind, name: name)
     } catch {
@@ -496,7 +496,7 @@ final class SubscriptionsStore {
   @discardableResult
   func restoreArchived(_ token: ArchivedUndoToken) async -> Bool {
     guard let baseURL, let archiveService else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return false
     }
     do {
@@ -509,15 +509,15 @@ final class SubscriptionsStore {
           .sorted(by: { ($0.archivedAt ?? 0) > ($1.archivedAt ?? 0) })
           .first
       else {
-        writeState = .failed("未在归档中找到可恢复的条目")
+        writeState = .failed(L10n.tr("未在归档中找到可恢复的条目"))
         return false
       }
       _ = try await archiveService.restore(id: matched.id, baseURL: baseURL)
       await load(force: true)
-      writeState = .succeeded("已恢复「\(token.name)」")
+      writeState = .succeeded(L10n.tr("已恢复「%@」", token.name))
       return true
     } catch {
-      writeState = .failed("恢复失败：\(error.localizedDescription)")
+      writeState = .failed(L10n.tr("恢复失败：%@", error.localizedDescription))
       return false
     }
   }
@@ -532,7 +532,7 @@ final class SubscriptionsStore {
         baseURL: baseURL
       )
     } catch {
-      writeState = .failed("订阅排序失败：\(error.localizedDescription)")
+      writeState = .failed(L10n.tr("订阅排序失败：%@", error.localizedDescription))
       await load(force: true)
     }
   }
@@ -547,7 +547,7 @@ final class SubscriptionsStore {
         baseURL: baseURL
       )
     } catch {
-      writeState = .failed("组合订阅排序失败：\(error.localizedDescription)")
+      writeState = .failed(L10n.tr("组合订阅排序失败：%@", error.localizedDescription))
       await load(force: true)
     }
   }
@@ -560,7 +560,7 @@ final class SubscriptionsStore {
     options: SubscriptionDownloadOptions = .init()
   ) async -> URL? {
     guard let baseURL, let subscriptionService, let collectionService else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return nil
     }
     do {
@@ -645,7 +645,7 @@ final class SubscriptionsStore {
     } else if let value = try? decoder.decode(Collection.self, from: data) {
       drafts.append(SubscriptionDraft(collection: value))
     } else {
-      writeState = .failed("无法识别导入文件，请选择 Sub-Store JSON 定义")
+      writeState = .failed(L10n.tr("无法识别导入文件，请选择 Sub-Store JSON 定义"))
       return 0
     }
 
@@ -658,8 +658,8 @@ final class SubscriptionsStore {
     }
     writeState =
       count == drafts.count
-      ? .succeeded("已导入 \(count) 项")
-      : .failed("已导入 \(count)/\(drafts.count) 项")
+      ? .succeeded(L10n.tr("已导入 %lld 项", count))
+      : .failed(L10n.tr("已导入 %lld/%lld 项", count, drafts.count))
     return count
   }
 
@@ -681,7 +681,7 @@ final class SubscriptionsStore {
   ) -> URL? {
     guard let baseURL else {
       if !silentError {
-        writeState = .failed("尚未连接后端")
+        writeState = .failed(L10n.tr("尚未连接后端"))
       }
       return nil
     }
@@ -703,7 +703,7 @@ final class SubscriptionsStore {
     if case .available = state {
       flowFetchedAt[name] = nowProvider()
     }
-    writeState = .succeeded("流量信息已刷新")
+    writeState = .succeeded(L10n.tr("流量信息已刷新"))
   }
 
   func refreshAllFlows() {
@@ -711,7 +711,7 @@ final class SubscriptionsStore {
       subscriptions.filter { $0.source == .remote }.map(\.name),
       force: true
     )
-    writeState = .succeeded("正在刷新全部流量信息")
+    writeState = .succeeded(L10n.tr("正在刷新全部流量信息"))
   }
 
   /// 检查某条订阅的流量缓存是否在 TTL 内依然有效。
@@ -788,16 +788,16 @@ final class SubscriptionsStore {
 
   private func persist(
     _ draft: SubscriptionDraft,
-    successMessage: String = "保存成功"
+    successMessage: String = L10n.tr("保存成功")
   ) async -> Bool {
     guard validationIssue(for: draft) == nil else {
-      writeState = .failed("订阅数据校验失败")
+      writeState = .failed(L10n.tr("订阅数据校验失败"))
       return false
     }
     writeState = .submitting
 
     guard let baseURL, let subscriptionService, let collectionService else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return false
     }
 
@@ -973,6 +973,6 @@ enum SubscriptionStoreError: LocalizedError {
   case missingConnection
 
   var errorDescription: String? {
-    "尚未连接后端"
+    L10n.tr("尚未连接后端")
   }
 }

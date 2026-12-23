@@ -43,7 +43,7 @@ struct ScriptProcessEditor: View {
   }
 
   private var titleText: String {
-    ProcessDefinition.definition(for: process.type)?.title ?? "脚本编辑器"
+    ProcessDefinition.definition(for: process.type)?.title ?? L10n.tr("脚本编辑器")
   }
 
   private var documentationURL: URL? {
@@ -73,15 +73,15 @@ struct ScriptProcessEditor: View {
       FormBottomActionBar {
         Text(
           draft.mode == .link
-            ? "链接参数会写入 URL Fragment，不会发送至脚本托管服务器。"
-            : "本地模式直接集成原生行号代码编辑器（支持 ⌘F 查找替换、格式化与语法校验）。"
+            ? L10n.tr("链接参数会写入 URL Fragment，不会发送至脚本托管服务器。")
+            : L10n.tr("本地模式直接集成原生行号代码编辑器（支持 ⌘F 查找替换、格式化与语法校验）。")
         )
         .font(SubStoreTypography.tag)
         .foregroundStyle(SubStorePalette.ink3)
 
         Spacer()
 
-        Button("取消") {
+        Button(L10n.tr("取消")) {
           requestDismiss()
         }
         .buttonStyle(.secondary(.regular))
@@ -91,7 +91,7 @@ struct ScriptProcessEditor: View {
         Button {
           save()
         } label: {
-          Label("保存脚本", systemImage: "checkmark")
+          Label(L10n.tr("保存脚本"), systemImage: "checkmark")
         }
         .buttonStyle(.primary(.regular))
         .keyboardShortcut("s", modifiers: .command)
@@ -115,11 +115,11 @@ struct ScriptProcessEditor: View {
     }
     .sheet(isPresented: $showsDiscardConfirmation) {
       SubStoreConfirmSheet.destructive(
-        title: "放弃未保存的脚本修改",
+        title: L10n.tr("放弃未保存的脚本修改"),
         headingIcon: "exclamationmark.triangle.fill",
-        reason: "当前脚本处理器存在未保存改动，放弃后无法恢复。",
-        confirmTitle: "放弃更改",
-        cancelTitle: "继续编辑"
+        reason: L10n.tr("当前脚本处理器存在未保存改动，放弃后无法恢复。"),
+        confirmTitle: L10n.tr("放弃更改"),
+        cancelTitle: L10n.tr("继续编辑")
       ) {
         dismiss()
       }
@@ -142,7 +142,7 @@ struct ScriptProcessEditor: View {
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
           if isDirty {
-            StatusPill("未保存", tone: .attention)
+            StatusPill(L10n.tr("未保存"), tone: .attention)
           }
         }
         Text(verbatim: process.type)
@@ -164,7 +164,7 @@ struct ScriptProcessEditor: View {
 
       if let documentationURL {
         Link(destination: documentationURL) {
-          Label("脚本说明", systemImage: "book")
+          Label(L10n.tr("脚本说明"), systemImage: "book")
         }
         .buttonStyle(.quiet(.small))
       }
@@ -192,7 +192,7 @@ struct ScriptProcessEditor: View {
         ScrollView {
           VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
-              Text("远程脚本链接 URL")
+              Text(L10n.tr("远程脚本链接 URL"))
                 .font(SubStoreTypography.section)
                 .foregroundStyle(SubStorePalette.ink3)
               TextField("https://example.com/script.js", text: $draft.linkURL, axis: .vertical)
@@ -214,17 +214,17 @@ struct ScriptProcessEditor: View {
             .subStoreCard(padding: 16)
 
             VStack(alignment: .leading, spacing: 12) {
-              Text("远程拉取选项")
+              Text(L10n.tr("远程拉取选项"))
                 .font(SubStoreTypography.section)
                 .foregroundStyle(SubStorePalette.ink3)
 
-              Toggle("不使用缓存 (noCache)", isOn: $draft.noCache)
+              Toggle(L10n.tr("不使用缓存 (noCache)"), isOn: $draft.noCache)
                 .toggleStyle(.soft)
                 .accessibilityIdentifier("脚本不使用缓存")
 
               Divider()
 
-              Toggle("允许不安全证书 (insecure)", isOn: $draft.insecure)
+              Toggle(L10n.tr("允许不安全证书 (insecure)"), isOn: $draft.insecure)
                 .toggleStyle(.soft)
                 .accessibilityIdentifier("脚本允许不安全证书")
             }
@@ -239,11 +239,11 @@ struct ScriptProcessEditor: View {
             if !previewLink.isEmpty {
               VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                  Text("最终写入链接预览")
+                  Text(L10n.tr("最终写入链接预览"))
                     .font(SubStoreTypography.section)
                     .foregroundStyle(SubStorePalette.ink3)
                   Spacer()
-                  Button("复制链接") {
+                  Button(L10n.tr("复制链接")) {
                     ClipboardService.copy(previewLink)
                   }
                   .buttonStyle(.quiet(.small))
@@ -267,10 +267,10 @@ struct ScriptProcessEditor: View {
       } else {
         VStack(spacing: 10) {
           HStack(spacing: 10) {
-            Picker("脚本语言", selection: $draft.editorLanguage) {
+            Picker(L10n.tr("脚本语言"), selection: $draft.editorLanguage) {
               Text("JavaScript").tag("javascript")
               Text("TypeScript").tag("typescript")
-              Text("纯文本").tag("text")
+              Text(L10n.tr("纯文本")).tag("text")
             }
             .pickerStyle(.segmented)
             .frame(maxWidth: 260)
@@ -283,7 +283,7 @@ struct ScriptProcessEditor: View {
                 context: context
               )
             } label: {
-              Label("填入参考模板", systemImage: "text.badge.plus")
+              Label(L10n.tr("填入参考模板"), systemImage: "text.badge.plus")
             }
             .buttonStyle(.secondary(.small))
             .accessibilityIdentifier("填入参考脚本模板")
@@ -317,12 +317,12 @@ struct ScriptProcessEditor: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 14) {
         VStack(alignment: .leading, spacing: 8) {
-          Text("显示名称")
+          Text(L10n.tr("显示名称"))
             .font(SubStoreTypography.section)
             .foregroundStyle(SubStorePalette.ink3)
 
           TextField(
-            "自定义名称（可选）",
+            L10n.tr("自定义名称（可选）"),
             text: Binding(
               get: { process.customName ?? "" },
               set: { process.customName = $0.isEmpty ? nil : $0 }
@@ -335,23 +335,25 @@ struct ScriptProcessEditor: View {
 
         VStack(alignment: .leading, spacing: 10) {
           HStack {
-            FormCountedHeader(title: Text("附加参数 (arguments)"), count: draft.parameters.count)
-              .font(SubStoreTypography.section)
-              .foregroundStyle(SubStorePalette.ink3)
+            FormCountedHeader(
+              title: Text(L10n.tr("附加参数 (arguments)")), count: draft.parameters.count
+            )
+            .font(SubStoreTypography.section)
+            .foregroundStyle(SubStorePalette.ink3)
             Spacer()
             Button {
               draft.parameters.append(
                 ScriptProcessParameter(key: "", value: "", isFlag: false)
               )
             } label: {
-              Label("新增", systemImage: "plus")
+              Label(L10n.tr("新增"), systemImage: "plus")
             }
             .buttonStyle(.secondary(.small))
             .accessibilityIdentifier("添加脚本参数")
           }
 
           if draft.parameters.isEmpty {
-            Text("暂无附加参数。可在脚本中通过 $arguments[key] 读取，裸标记将传为 true。")
+            Text(L10n.tr("暂无附加参数。可在脚本中通过 $arguments[key] 读取，裸标记将传为 true。"))
               .font(SubStoreTypography.facts)
               .foregroundStyle(SubStorePalette.ink3)
               .padding(.vertical, 8)
@@ -363,7 +365,7 @@ struct ScriptProcessEditor: View {
             }
           }
 
-          Text("裸标记仅写入 Key；普通参数写入 Key=Value。Key 必须唯一且不能为空。")
+          Text(L10n.tr("裸标记仅写入 Key；普通参数写入 Key=Value。Key 必须唯一且不能为空。"))
             .font(SubStoreTypography.tag)
             .foregroundStyle(SubStorePalette.ink3)
         }
@@ -403,11 +405,11 @@ struct ScriptProcessEditor: View {
             .foregroundStyle(SubStorePalette.danger)
         }
         .buttonStyle(.plain)
-        .help("删除参数")
+        .help(L10n.tr("删除参数"))
       }
 
       HStack {
-        Toggle("裸标记（仅传 Key）", isOn: parameter.isFlag)
+        Toggle(L10n.tr("裸标记（仅传 Key）"), isOn: parameter.isFlag)
           .toggleStyle(.soft)
           .controlSize(.small)
           .font(SubStoreTypography.tag)
@@ -415,7 +417,7 @@ struct ScriptProcessEditor: View {
       }
 
       if isDuplicate {
-        Label("Key 与其他参数重复", systemImage: "exclamationmark.triangle.fill")
+        Label(L10n.tr("Key 与其他参数重复"), systemImage: "exclamationmark.triangle.fill")
           .font(SubStoreTypography.pill)
           .foregroundStyle(SubStorePalette.danger)
       }
@@ -440,11 +442,11 @@ struct ScriptProcessEditor: View {
   private func save() {
     let duplicateKeys = ScriptProcessContract.duplicateKeys(in: draft.parameters)
     guard duplicateKeys.isEmpty else {
-      validationError = "参数 Key 不能重复：\(duplicateKeys.sorted().joined(separator: "、"))"
+      validationError = L10n.tr("参数 Key 不能重复：%@", duplicateKeys.sorted().joined(separator: "、"))
       return
     }
     guard !ScriptProcessContract.hasEmptyKeys(in: draft.parameters) else {
-      validationError = "参数 Key 不能为空"
+      validationError = L10n.tr("参数 Key 不能为空")
       return
     }
     onSave(ScriptProcessContract.applying(draft, to: process))

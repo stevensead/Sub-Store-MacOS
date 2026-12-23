@@ -8,8 +8,8 @@ enum SubscriptionResourceKind: String, CaseIterable, Identifiable, Sendable {
 
   var title: String {
     switch self {
-    case .subscription: "单条订阅"
-    case .collection: "组合订阅"
+    case .subscription: L10n.tr("单条订阅")
+    case .collection: L10n.tr("组合订阅")
     }
   }
 
@@ -31,15 +31,15 @@ enum SubscriptionDraftValidationIssue: Equatable, Sendable {
   var message: String {
     switch self {
     case .emptyName:
-      "请输入订阅名称"
+      L10n.tr("请输入订阅名称")
     case .invalidName:
-      "名称不能为 UNTITLED，也不能包含斜杠"
+      L10n.tr("名称不能为 UNTITLED，也不能包含斜杠")
     case .duplicateName:
-      "名称已被其他订阅或组合订阅使用"
+      L10n.tr("名称已被其他订阅或组合订阅使用")
     case .emptyRemoteURL:
-      "请输入远程订阅链接"
+      L10n.tr("请输入远程订阅链接")
     case .invalidRemoteURL:
-      "远程订阅链接必须是 HTTP／HTTPS 地址或以斜杠开头的后端路径；多条链接请每行填写一条"
+      L10n.tr("远程订阅链接必须是 HTTP／HTTPS 地址或以斜杠开头的后端路径；多条链接请每行填写一条")
     }
   }
 

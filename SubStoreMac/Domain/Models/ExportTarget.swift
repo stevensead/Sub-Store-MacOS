@@ -22,7 +22,7 @@ nonisolated enum ExportTarget: String, CaseIterable, Identifiable, Hashable, Sen
   /// 面向用户的客户端显示名。
   var displayName: String {
     switch self {
-    case .universal: "通用"
+    case .universal: L10n.tr("通用")
     case .stash: "Stash"
     case .clashMeta: "mihomo"
     case .egern: "Egern"
@@ -42,20 +42,20 @@ nonisolated enum ExportTarget: String, CaseIterable, Identifiable, Hashable, Sen
   /// 辅助说明，便于快速辨别客户端输出格式。
   var subtitle: String {
     switch self {
-    case .universal: "自动按请求 UA 匹配目标格式"
+    case .universal: L10n.tr("自动按请求 UA 匹配目标格式")
     case .stash: "Stash / Clash YAML"
     case .clashMeta: "Mihomo / Clash Meta YAML"
-    case .egern: "Egern YAML 配置"
-    case .surfboard: "Surfboard 配置"
-    case .surge: "Surge iOS 节点列表"
-    case .surgeMac: "Surge Mac 节点列表"
-    case .loon: "Loon 节点订阅"
-    case .shadowrocket: "小火箭 Base64 / URI"
-    case .qx: "Quantumult X 节点格式"
-    case .singBox: "sing-box JSON 出站配置"
-    case .v2ray: "标准 Base64 节点列表"
-    case .uri: "逐行明文节点 URI"
-    case .json: "结构化内部节点 JSON"
+    case .egern: L10n.tr("Egern YAML 配置")
+    case .surfboard: L10n.tr("Surfboard 配置")
+    case .surge: L10n.tr("Surge iOS 节点列表")
+    case .surgeMac: L10n.tr("Surge Mac 节点列表")
+    case .loon: L10n.tr("Loon 节点订阅")
+    case .shadowrocket: L10n.tr("小火箭 Base64 / URI")
+    case .qx: L10n.tr("Quantumult X 节点格式")
+    case .singBox: L10n.tr("sing-box JSON 出站配置")
+    case .v2ray: L10n.tr("标准 Base64 节点列表")
+    case .uri: L10n.tr("逐行明文节点 URI")
+    case .json: L10n.tr("结构化内部节点 JSON")
     }
   }
 

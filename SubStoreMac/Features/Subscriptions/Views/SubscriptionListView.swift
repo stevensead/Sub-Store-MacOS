@@ -17,9 +17,9 @@ struct SubscriptionListView: View {
 
     var title: String {
       switch self {
-      case .all: "全部"
-      case .subscriptions: "单条订阅"
-      case .collections: "组合订阅"
+      case .all: L10n.tr("全部")
+      case .subscriptions: L10n.tr("单条订阅")
+      case .collections: L10n.tr("组合订阅")
       }
     }
   }
@@ -74,10 +74,11 @@ struct SubscriptionListView: View {
 
     VStack(spacing: 0) {
       MacPageHeaderBar(
-        "订阅",
-        subtitle: "\(store.subscriptions.count) 条单条 · \(store.collections.count) 个组合",
+        L10n.tr("订阅"),
+        subtitle: L10n.tr(
+          "%lld 条单条 · %lld 个组合", store.subscriptions.count, store.collections.count),
         searchText: $bindableStore.searchText,
-        searchPrompt: "搜索订阅名称、备注或标签"
+        searchPrompt: L10n.tr("搜索订阅名称、备注或标签")
       ) {
         headerActions
       }
@@ -90,7 +91,7 @@ struct SubscriptionListView: View {
             cardCount: 9,
             showsFilterBar: true,
             showsMetricBand: true,
-            accessibilityLabelText: "正在加载订阅与组合"
+            accessibilityLabelText: L10n.tr("正在加载订阅与组合")
           )
           .transition(.opacity)
 
@@ -99,10 +100,10 @@ struct SubscriptionListView: View {
             VStack(spacing: 16) {
               EmptyStateCard(
                 systemImage: "exclamationmark.triangle",
-                title: "订阅加载失败",
+                title: L10n.tr("订阅加载失败"),
                 message: "\(message)",
                 tone: .bad,
-                actionTitle: "重试",
+                actionTitle: L10n.tr("重试"),
                 actionSystemImage: "arrow.clockwise"
               ) {
                 Task { await store.load(force: true) }
@@ -142,13 +143,13 @@ struct SubscriptionListView: View {
     }
     .sheet(item: $pendingDeletion) { item in
       SubStoreConfirmSheet.resourceDelete(
-        title: item.kind == .collection ? "删除组合订阅" : "删除单条订阅",
+        title: item.kind == .collection ? L10n.tr("删除组合订阅") : L10n.tr("删除单条订阅"),
         subject: SubStoreConfirmSheet.Subject(
           icon: item.systemImage,
           name: item.displayTitle,
           meta: item.meta
         ),
-        reason: "移到归档后可随时一键撤销或在归档回收站中恢复；永久删除无法撤销。",
+        reason: L10n.tr("移到归档后可随时一键撤销或在归档回收站中恢复；永久删除无法撤销。"),
         onArchive: {
           delete(item, mode: .archive)
         },
@@ -202,13 +203,13 @@ struct SubscriptionListView: View {
       Task { await importFile(result) }
     }
     .alert(
-      "预览失败",
+      L10n.tr("预览失败"),
       isPresented: Binding(
         get: { previewError != nil },
         set: { if !$0 { previewError = nil } }
       )
     ) {
-      Button("好") { previewError = nil }
+      Button(L10n.tr("好")) { previewError = nil }
     } message: {
       Text(previewError ?? "")
     }
@@ -219,7 +220,7 @@ struct SubscriptionListView: View {
         .environment(syncBus)
     }
     .onChange(of: store.writeState) { _, state in
-      if case .succeeded(let message) = state, message == "已移到归档" {
+      if case .succeeded(let message) = state, message == L10n.tr("已移到归档") {
         return
       }
       notifications.update(state, channel: "subscriptions.write")
@@ -257,19 +258,19 @@ struct SubscriptionListView: View {
     let isProgressBg = preferences.quotaDisplayMode == .progressBackground
 
     MacHeaderActionButton(
-      title: isProgressBg ? "进度底色" : "进度细条",
+      title: isProgressBg ? L10n.tr("进度底色") : L10n.tr("进度细条"),
       systemImage: isProgressBg ? "rectangle.split.1x2" : "chart.bar.xaxis",
       isActive: isProgressBg,
-      help: isProgressBg ? "切换为内嵌进度细条卡片样式" : "切换为流量进度底色卡片样式",
+      help: isProgressBg ? L10n.tr("切换为内嵌进度细条卡片样式") : L10n.tr("切换为流量进度底色卡片样式"),
       accessibilityIdentifierValue: "切换流量进度样式"
     ) {
       toggleQuotaBackgroundMode()
     }
 
     MacHeaderActionButton(
-      title: "刷新流量",
+      title: L10n.tr("刷新流量"),
       systemImage: "gauge.with.dots.needle.33percent",
-      help: "批量刷新全部远程订阅流量",
+      help: L10n.tr("批量刷新全部远程订阅流量"),
       accessibilityIdentifierValue: "批量刷新流量"
     ) {
       store.refreshAllFlows()
@@ -277,40 +278,40 @@ struct SubscriptionListView: View {
     .disabled(store.subscriptions.isEmpty)
 
     MacHeaderActionButton(
-      title: "刷新",
+      title: L10n.tr("刷新"),
       systemImage: "arrow.clockwise",
       isLoading: store.loadState == .refreshing,
-      help: "重新加载订阅与组合列表 (⌘R)",
+      help: L10n.tr("重新加载订阅与组合列表 (⌘R)"),
       accessibilityIdentifierValue: "刷新订阅列表"
     ) {
       Task { await store.load(force: true) }
     }
 
     MacHeaderActionMenu(
-      title: "新建",
+      title: L10n.tr("新建"),
       systemImage: "plus",
       style: .primary,
-      help: "新建或导入订阅 (⌘N)",
+      help: L10n.tr("新建或导入订阅 (⌘N)"),
       accessibilityIdentifierValue: "新建订阅菜单"
     ) {
-      Button("新建单条远程订阅…", systemImage: "link") {
+      Button(L10n.tr("新建单条远程订阅…"), systemImage: "link") {
         activeEditorSheet = .editor(route: .create(.subscription), initialSource: .remote)
       }
-      Button("新建单条本地订阅…", systemImage: "doc.plaintext") {
+      Button(L10n.tr("新建单条本地订阅…"), systemImage: "doc.plaintext") {
         activeEditorSheet = .editor(route: .create(.subscription), initialSource: .local)
       }
-      Button("新建组合订阅…", systemImage: "square.stack.3d.up") {
+      Button(L10n.tr("新建组合订阅…"), systemImage: "square.stack.3d.up") {
         activeEditorSheet = .editor(route: .create(.collection), initialSource: .remote)
       }
       Divider()
-      Button("导入 Sub-Store JSON 定义…", systemImage: "square.and.arrow.down") {
+      Button(L10n.tr("导入 Sub-Store JSON 定义…"), systemImage: "square.and.arrow.down") {
         showsImporter = true
       }
-      Button("打开新建向导…", systemImage: "plus.rectangle.on.rectangle") {
+      Button(L10n.tr("打开新建向导…"), systemImage: "plus.rectangle.on.rectangle") {
         activeEditorSheet = .newTypeWizard
       }
       Divider()
-      Button("清理后端缓存", systemImage: "sparkles") {
+      Button(L10n.tr("清理后端缓存"), systemImage: "sparkles") {
         refreshBackendCache()
       }
     }
@@ -333,10 +334,10 @@ struct SubscriptionListView: View {
         ScrollView {
           EmptyStateCard(
             systemImage: "rectangle.stack.badge.plus",
-            title: "还没有订阅",
-            message: "点击新建单条远程/本地订阅、组合订阅，或直接导入 Sub-Store JSON 定义。",
+            title: L10n.tr("还没有订阅"),
+            message: L10n.tr("点击新建单条远程/本地订阅、组合订阅，或直接导入 Sub-Store JSON 定义。"),
             tone: .blue,
-            actionTitle: "新建订阅",
+            actionTitle: L10n.tr("新建订阅"),
             actionSystemImage: "plus"
           ) {
             activeEditorSheet = .newTypeWizard
@@ -351,10 +352,10 @@ struct SubscriptionListView: View {
         ScrollView {
           EmptyStateCard(
             systemImage: "magnifyingglass",
-            title: "没有匹配的订阅",
-            message: "尝试更改搜索词、切换分类视角或清除标签筛选。",
+            title: L10n.tr("没有匹配的订阅"),
+            message: L10n.tr("尝试更改搜索词、切换分类视角或清除标签筛选。"),
             tone: .neutral,
-            actionTitle: "重置筛选",
+            actionTitle: L10n.tr("重置筛选"),
             actionSystemImage: "xmark.circle"
           ) {
             categoryScope = .all
@@ -391,11 +392,11 @@ struct SubscriptionListView: View {
         ) { scope in
           switch scope {
           case .all:
-            Text("全部 (\(store.subscriptions.count + store.collections.count))")
+            Text(L10n.tr("全部 (%lld)", store.subscriptions.count + store.collections.count))
           case .subscriptions:
-            Text("单条订阅 (\(store.subscriptions.count))")
+            Text(L10n.tr("单条订阅 (%lld)", store.subscriptions.count))
           case .collections:
-            Text("组合订阅 (\(store.collections.count))")
+            Text(L10n.tr("组合订阅 (%lld)", store.collections.count))
           }
         }
         .frame(maxWidth: 360)
@@ -404,7 +405,7 @@ struct SubscriptionListView: View {
         Spacer(minLength: 8)
 
         if store.isFiltering {
-          Button("清除筛选") {
+          Button(L10n.tr("清除筛选")) {
             store.clearFilters()
           }
           .buttonStyle(.quiet(.small))
@@ -416,7 +417,7 @@ struct SubscriptionListView: View {
       ScrollViewReader { scrollProxy in
         ScrollView(.horizontal) {
           HStack(spacing: 7) {
-            SubStoreFilterChip("全部标签", selected: store.listFilter == .all) {
+            SubStoreFilterChip(L10n.tr("全部标签"), selected: store.listFilter == .all) {
               selectFilter(.all, scrollProxy: scrollProxy)
             }
             .id(SubscriptionsStore.ListFilter.all)
@@ -432,19 +433,19 @@ struct SubscriptionListView: View {
               .id(filter)
             }
             if store.hasRemoteSubscriptions && categoryScope != .collections {
-              SubStoreFilterChip("远程订阅", selected: store.listFilter == .remote) {
+              SubStoreFilterChip(L10n.tr("远程订阅"), selected: store.listFilter == .remote) {
                 selectFilter(.remote, scrollProxy: scrollProxy)
               }
               .id(SubscriptionsStore.ListFilter.remote)
             }
             if store.hasLocalSubscriptions && categoryScope != .collections {
-              SubStoreFilterChip("本地订阅", selected: store.listFilter == .local) {
+              SubStoreFilterChip(L10n.tr("本地订阅"), selected: store.listFilter == .local) {
                 selectFilter(.local, scrollProxy: scrollProxy)
               }
               .id(SubscriptionsStore.ListFilter.local)
             }
             if !store.tags.isEmpty && store.hasUntaggedItems {
-              SubStoreFilterChip("未分组", selected: store.listFilter == .untagged) {
+              SubStoreFilterChip(L10n.tr("未分组"), selected: store.listFilter == .untagged) {
                 selectFilter(.untagged, scrollProxy: scrollProxy)
               }
               .id(SubscriptionsStore.ListFilter.untagged)
@@ -502,7 +503,7 @@ struct SubscriptionListView: View {
       sections.append(
         MacNativeGridSectionModel(
           id: "subscriptions",
-          title: "单条订阅",
+          title: L10n.tr("单条订阅"),
           count: subs.count,
           isCollapsed: collapsed,
           showsCollapseToggle: categoryScope == .all,
@@ -528,7 +529,7 @@ struct SubscriptionListView: View {
       sections.append(
         MacNativeGridSectionModel(
           id: "collections",
-          title: "组合订阅",
+          title: L10n.tr("组合订阅"),
           count: cols.count,
           isCollapsed: collapsed,
           showsCollapseToggle: categoryScope == .all,
@@ -556,11 +557,11 @@ struct SubscriptionListView: View {
     if let trimmedRemark, !trimmedRemark.isEmpty {
       subtitle = trimmedRemark
     } else if subscription.source == .local {
-      subtitle = "本地订阅"
+      subtitle = L10n.tr("本地订阅")
     } else if title != subscription.name {
       subtitle = subscription.name
     } else {
-      subtitle = "远程订阅"
+      subtitle = L10n.tr("远程订阅")
     }
     let flowKey = subscription.source == .remote ? subscription.name : nil
     let flowState = flowKey.flatMap { store.flowStates[$0] }
@@ -575,7 +576,7 @@ struct SubscriptionListView: View {
       isIconColor: subscription.isIconColor ?? preferences.defaultResourceIconColor,
       iconFit: subscription.iconFit ?? preferences.defaultResourceIconFit,
       fallbackSystemImage: subscription.source == .remote ? "link" : "doc.plaintext",
-      trailingBadgeText: subscription.source == .remote ? "远程" : "本地",
+      trailingBadgeText: subscription.source == .remote ? L10n.tr("远程") : L10n.tr("本地"),
       trailingBadgeStyle: .tag,
       metricBand: makeFlowMetricBand(
         flowKey: flowKey,
@@ -608,7 +609,7 @@ struct SubscriptionListView: View {
     let trimmedRemark = collection.remark?.trimmingCharacters(in: .whitespacesAndNewlines)
     let subtitle =
       (trimmedRemark?.isEmpty == false ? trimmedRemark : nil)
-      ?? "\(collection.subscriptions.count) 条关联订阅"
+      ?? L10n.tr("%lld 条关联订阅", collection.subscriptions.count)
     let flowKey = collection.firstSubFlow != false ? collection.subscriptions.first : nil
     let flowState = flowKey.flatMap { store.flowStates[$0] }
 
@@ -622,7 +623,7 @@ struct SubscriptionListView: View {
       isIconColor: collection.isIconColor ?? preferences.defaultResourceIconColor,
       iconFit: collection.iconFit ?? preferences.defaultResourceIconFit,
       fallbackSystemImage: "square.stack.3d.up",
-      trailingBadgeText: "组合·\(collection.subscriptions.count)",
+      trailingBadgeText: L10n.tr("组合·%lld", collection.subscriptions.count),
       trailingBadgeStyle: .tag,
       metricBand: makeFlowMetricBand(
         flowKey: flowKey,
@@ -675,7 +676,7 @@ struct SubscriptionListView: View {
   ) -> MacNativeCardMetricBand {
     guard showsQuotaText, flowKey != nil else {
       return MacNativeCardMetricBand(
-        primaryText: flowKey == nil ? "本地静态订阅 · 点击一键导出" : "已隐藏流量配额显示",
+        primaryText: flowKey == nil ? L10n.tr("本地静态订阅 · 点击一键导出") : L10n.tr("已隐藏流量配额显示"),
         primaryTone: .faint,
         trailingText: nil,
         progress: nil,
@@ -715,7 +716,7 @@ struct SubscriptionListView: View {
       if let date = flow.expiresDate {
         expiry = Self.nativeFlowDateFormatter.string(from: date)
       } else if let days = flow.remainingDays {
-        expiry = "剩 \(days) 天"
+        expiry = L10n.tr("剩 %lld 天", days)
       } else {
         expiry = nil
       }
@@ -730,7 +731,7 @@ struct SubscriptionListView: View {
 
     case .loading:
       return MacNativeCardMetricBand(
-        primaryText: "正在获取流量…",
+        primaryText: L10n.tr("正在获取流量…"),
         primaryTone: .faint,
         trailingText: nil,
         progress: nil,
@@ -740,7 +741,7 @@ struct SubscriptionListView: View {
 
     case .failed where usesProgressBackground:
       return MacNativeCardMetricBand(
-        primaryText: "流量信息获取失败",
+        primaryText: L10n.tr("流量信息获取失败"),
         primaryTone: .warn,
         trailingText: nil,
         progress: nil,
@@ -750,7 +751,7 @@ struct SubscriptionListView: View {
 
     case .failed, .unavailable, nil:
       return MacNativeCardMetricBand(
-        primaryText: "暂无远程流量配额信息",
+        primaryText: L10n.tr("暂无远程流量配额信息"),
         primaryTone: .faint,
         trailingText: nil,
         progress: nil,
@@ -767,50 +768,50 @@ struct SubscriptionListView: View {
     [
       MacNativeCardFooterButtonModel(
         id: "edit",
-        title: "编辑",
+        title: L10n.tr("编辑"),
         systemImage: "pencil",
         isPrimary: true,
-        helpText: "编辑订阅配置",
+        helpText: L10n.tr("编辑订阅配置"),
         accessibilityIdentifier: "编辑订阅-\(rawName)"
       ),
       MacNativeCardFooterButtonModel(
         id: "export",
-        title: "导出",
+        title: L10n.tr("导出"),
         systemImage: "square.and.arrow.up",
-        helpText: "导出 14 客户端链接",
+        helpText: L10n.tr("导出 14 客户端链接"),
         accessibilityIdentifier: "导出订阅-\(rawName)"
       ),
       MacNativeCardFooterButtonModel(
         id: "preview",
-        title: "预览",
+        title: L10n.tr("预览"),
         systemImage: "eye",
         isBusy: isPreviewing,
         isEnabled: !isPreviewing,
-        helpText: "节点对比预览",
+        helpText: L10n.tr("节点对比预览"),
         accessibilityIdentifier: "预览订阅-\(rawName)"
       ),
       supportsShare
         ? MacNativeCardFooterButtonModel(
           id: "share",
-          title: "分享",
+          title: L10n.tr("分享"),
           systemImage: "paperplane",
-          helpText: "创建公开分享链接",
+          helpText: L10n.tr("创建公开分享链接"),
           accessibilityIdentifier: "分享订阅-\(rawName)",
           expandedOnly: true
         )
         : MacNativeCardFooterButtonModel(
           id: "clone",
-          title: "克隆",
+          title: L10n.tr("克隆"),
           systemImage: "plus.square.on.square",
-          helpText: "克隆当前配置",
+          helpText: L10n.tr("克隆当前配置"),
           accessibilityIdentifier: "克隆订阅-\(rawName)",
           expandedOnly: true
         ),
       MacNativeCardFooterButtonModel(
         id: "copy",
-        title: "复制",
+        title: L10n.tr("复制"),
         systemImage: "doc.on.doc",
-        helpText: "复制通用订阅链接",
+        helpText: L10n.tr("复制通用订阅链接"),
         accessibilityIdentifier: "复制订阅链接-\(rawName)",
         alignsTrailing: true
       ),
@@ -945,18 +946,19 @@ struct SubscriptionListView: View {
     let total = store.subscriptions.count
 
     menu.addItem(
-      MacNativeClosureMenuItem(title: "导出 14 客户端链接…", systemImage: "square.and.arrow.up.on.square")
-      {
+      MacNativeClosureMenuItem(
+        title: L10n.tr("导出 14 客户端链接…"), systemImage: "square.and.arrow.up.on.square"
+      ) {
         openExportSheet(for: subscription)
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "复制通用订阅链接", systemImage: "doc.on.doc") {
+      MacNativeClosureMenuItem(title: L10n.tr("复制通用订阅链接"), systemImage: "doc.on.doc") {
         copyDownloadLink(kind: .subscription, name: subscription.name)
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "节点对比预览…", systemImage: "eye") {
+      MacNativeClosureMenuItem(title: L10n.tr("节点对比预览…"), systemImage: "eye") {
         preview(
           kind: .subscription,
           name: subscription.name,
@@ -966,7 +968,7 @@ struct SubscriptionListView: View {
     )
     menu.addItem(.separator())
     menu.addItem(
-      MacNativeClosureMenuItem(title: "编辑订阅配置…", systemImage: "pencil") {
+      MacNativeClosureMenuItem(title: L10n.tr("编辑订阅配置…"), systemImage: "pencil") {
         activeEditorSheet = .editor(
           route: .editSubscription(subscription.name),
           initialSource: subscription.source
@@ -974,12 +976,12 @@ struct SubscriptionListView: View {
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "创建公开分享…", systemImage: "paperplane") {
+      MacNativeClosureMenuItem(title: L10n.tr("创建公开分享…"), systemImage: "paperplane") {
         createShareTarget = ShareSourceRoute(type: .subscription, name: subscription.name)
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "克隆配置", systemImage: "plus.square.on.square") {
+      MacNativeClosureMenuItem(title: L10n.tr("克隆配置"), systemImage: "plus.square.on.square") {
         Task {
           if await store.cloneSubscription(subscription) != nil {
             syncBus.notifySubscriptionsChanged(source: .subscriptions)
@@ -989,14 +991,14 @@ struct SubscriptionListView: View {
     )
     if subscription.source == .remote {
       menu.addItem(
-        MacNativeClosureMenuItem(title: "刷新单条流量", systemImage: "arrow.clockwise") {
+        MacNativeClosureMenuItem(title: L10n.tr("刷新单条流量"), systemImage: "arrow.clockwise") {
           Task { await store.refreshFlow(name: subscription.name) }
         }
       )
     }
     if let homepageURL {
       menu.addItem(
-        MacNativeClosureMenuItem(title: "打开官网", systemImage: "safari") {
+        MacNativeClosureMenuItem(title: L10n.tr("打开官网"), systemImage: "safari") {
           openURL(homepageURL)
         }
       )
@@ -1005,19 +1007,19 @@ struct SubscriptionListView: View {
       menu.addItem(.separator())
       if index > 0 {
         menu.addItem(
-          MacNativeClosureMenuItem(title: "置顶", systemImage: "arrow.up.to.line") {
+          MacNativeClosureMenuItem(title: L10n.tr("置顶"), systemImage: "arrow.up.to.line") {
             Task { await store.moveSubscriptions(from: IndexSet(integer: index), to: 0) }
           }
         )
         menu.addItem(
-          MacNativeClosureMenuItem(title: "上移一位", systemImage: "arrow.up") {
+          MacNativeClosureMenuItem(title: L10n.tr("上移一位"), systemImage: "arrow.up") {
             Task { await store.moveSubscriptions(from: IndexSet(integer: index), to: index - 1) }
           }
         )
       }
       if index < total - 1 {
         menu.addItem(
-          MacNativeClosureMenuItem(title: "下移一位", systemImage: "arrow.down") {
+          MacNativeClosureMenuItem(title: L10n.tr("下移一位"), systemImage: "arrow.down") {
             Task { await store.moveSubscriptions(from: IndexSet(integer: index), to: index + 2) }
           }
         )
@@ -1025,12 +1027,14 @@ struct SubscriptionListView: View {
     }
     menu.addItem(.separator())
     menu.addItem(
-      MacNativeClosureMenuItem(title: "保存原始 JSON 定义…", systemImage: "curlybraces") {
+      MacNativeClosureMenuItem(title: L10n.tr("保存原始 JSON 定义…"), systemImage: "curlybraces") {
         saveDefinitionJSON(kind: .subscription, name: subscription.name)
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "归档 / 删除…", systemImage: "trash", isDestructive: true) {
+      MacNativeClosureMenuItem(
+        title: L10n.tr("归档 / 删除…"), systemImage: "trash", isDestructive: true
+      ) {
         pendingDeletion = PendingDeletion(subscription: subscription)
       }
     )
@@ -1045,18 +1049,19 @@ struct SubscriptionListView: View {
     let total = store.collections.count
 
     menu.addItem(
-      MacNativeClosureMenuItem(title: "导出 14 客户端链接…", systemImage: "square.and.arrow.up.on.square")
-      {
+      MacNativeClosureMenuItem(
+        title: L10n.tr("导出 14 客户端链接…"), systemImage: "square.and.arrow.up.on.square"
+      ) {
         openExportSheet(for: collection)
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "复制通用订阅链接", systemImage: "doc.on.doc") {
+      MacNativeClosureMenuItem(title: L10n.tr("复制通用订阅链接"), systemImage: "doc.on.doc") {
         copyDownloadLink(kind: .collection, name: collection.name)
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "节点对比预览…", systemImage: "eye") {
+      MacNativeClosureMenuItem(title: L10n.tr("节点对比预览…"), systemImage: "eye") {
         preview(
           kind: .collection,
           name: collection.name,
@@ -1066,7 +1071,7 @@ struct SubscriptionListView: View {
     )
     menu.addItem(.separator())
     menu.addItem(
-      MacNativeClosureMenuItem(title: "编辑组合配置…", systemImage: "pencil") {
+      MacNativeClosureMenuItem(title: L10n.tr("编辑组合配置…"), systemImage: "pencil") {
         activeEditorSheet = .editor(
           route: .editCollection(collection.name),
           initialSource: .remote
@@ -1074,12 +1079,12 @@ struct SubscriptionListView: View {
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "创建公开分享…", systemImage: "paperplane") {
+      MacNativeClosureMenuItem(title: L10n.tr("创建公开分享…"), systemImage: "paperplane") {
         createShareTarget = ShareSourceRoute(type: .collection, name: collection.name)
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "克隆配置", systemImage: "plus.square.on.square") {
+      MacNativeClosureMenuItem(title: L10n.tr("克隆配置"), systemImage: "plus.square.on.square") {
         Task {
           if await store.cloneCollection(collection) != nil {
             syncBus.notifySubscriptionsChanged(source: .subscriptions)
@@ -1089,14 +1094,14 @@ struct SubscriptionListView: View {
     )
     if let flowName {
       menu.addItem(
-        MacNativeClosureMenuItem(title: "刷新首个来源流量", systemImage: "arrow.clockwise") {
+        MacNativeClosureMenuItem(title: L10n.tr("刷新首个来源流量"), systemImage: "arrow.clockwise") {
           Task { await store.refreshFlow(name: flowName) }
         }
       )
     }
     if let homepageURL {
       menu.addItem(
-        MacNativeClosureMenuItem(title: "打开官网", systemImage: "safari") {
+        MacNativeClosureMenuItem(title: L10n.tr("打开官网"), systemImage: "safari") {
           openURL(homepageURL)
         }
       )
@@ -1105,19 +1110,19 @@ struct SubscriptionListView: View {
       menu.addItem(.separator())
       if index > 0 {
         menu.addItem(
-          MacNativeClosureMenuItem(title: "置顶", systemImage: "arrow.up.to.line") {
+          MacNativeClosureMenuItem(title: L10n.tr("置顶"), systemImage: "arrow.up.to.line") {
             Task { await store.moveCollections(from: IndexSet(integer: index), to: 0) }
           }
         )
         menu.addItem(
-          MacNativeClosureMenuItem(title: "上移一位", systemImage: "arrow.up") {
+          MacNativeClosureMenuItem(title: L10n.tr("上移一位"), systemImage: "arrow.up") {
             Task { await store.moveCollections(from: IndexSet(integer: index), to: index - 1) }
           }
         )
       }
       if index < total - 1 {
         menu.addItem(
-          MacNativeClosureMenuItem(title: "下移一位", systemImage: "arrow.down") {
+          MacNativeClosureMenuItem(title: L10n.tr("下移一位"), systemImage: "arrow.down") {
             Task { await store.moveCollections(from: IndexSet(integer: index), to: index + 2) }
           }
         )
@@ -1125,12 +1130,14 @@ struct SubscriptionListView: View {
     }
     menu.addItem(.separator())
     menu.addItem(
-      MacNativeClosureMenuItem(title: "保存原始 JSON 定义…", systemImage: "curlybraces") {
+      MacNativeClosureMenuItem(title: L10n.tr("保存原始 JSON 定义…"), systemImage: "curlybraces") {
         saveDefinitionJSON(kind: .collection, name: collection.name)
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "归档 / 删除…", systemImage: "trash", isDestructive: true) {
+      MacNativeClosureMenuItem(
+        title: L10n.tr("归档 / 删除…"), systemImage: "trash", isDestructive: true
+      ) {
         pendingDeletion = PendingDeletion(collection: collection)
       }
     )
@@ -1162,7 +1169,7 @@ struct SubscriptionListView: View {
     if case .available(let flow) = store.flowStates[subscription.name] {
       subtitle = SubscriptionFlowCaption.formatFlowSummary(flow)
     } else {
-      subtitle = subscription.source == .remote ? "远程单条订阅" : "本地单条订阅"
+      subtitle = subscription.source == .remote ? L10n.tr("远程单条订阅") : L10n.tr("本地单条订阅")
     }
     activeExportItem = SubscriptionExportTargetItem(
       kind: .subscription,
@@ -1185,7 +1192,7 @@ struct SubscriptionListView: View {
     {
       subtitle = SubscriptionFlowCaption.formatFlowSummary(flow)
     } else {
-      subtitle = "组合订阅 · \(collection.subscriptions.count) 条来源"
+      subtitle = L10n.tr("组合订阅 · %lld 条来源", collection.subscriptions.count)
     }
     activeExportItem = SubscriptionExportTargetItem(
       kind: .collection,
@@ -1218,11 +1225,11 @@ struct SubscriptionListView: View {
       if let token {
         syncBus.notifySubscriptionsChanged(source: .subscriptions)
         notifications.show(
-          title: "已归档「\(name)」",
+          title: L10n.tr("已归档「%@」", name),
           kind: .success,
           duration: 4.8,
           channel: "subscriptions.archive",
-          actionTitle: "撤销"
+          actionTitle: L10n.tr("撤销")
         ) {
           Task { @MainActor in
             if await store.restoreArchived(token) {
@@ -1278,7 +1285,7 @@ struct SubscriptionListView: View {
     else { return }
     ClipboardService.copy(url.absoluteString)
     notifications.show(
-      title: "已复制通用订阅链接",
+      title: L10n.tr("已复制通用订阅链接"),
       kind: .success,
       channel: "subscriptions.copy"
     )
@@ -1298,13 +1305,13 @@ struct SubscriptionListView: View {
         let data = try Data(contentsOf: tempURL)
         try data.write(to: destination, options: .atomic)
         notifications.show(
-          title: "已保存原始 JSON 至 \(destination.lastPathComponent)",
+          title: L10n.tr("已保存原始 JSON 至 %@", destination.lastPathComponent),
           kind: .success,
           channel: "subscriptions.export"
         )
       } catch {
         notifications.show(
-          title: "保存失败：\(error.localizedDescription)",
+          title: L10n.tr("保存失败：%@", error.localizedDescription),
           kind: .error,
           channel: "subscriptions.export"
         )
@@ -1314,7 +1321,7 @@ struct SubscriptionListView: View {
 
   private func refreshBackendCache() {
     notifications.show(
-      title: "正在清理后端缓存…",
+      title: L10n.tr("正在清理后端缓存…"),
       kind: .progress,
       channel: "backend.cache"
     )
@@ -1324,13 +1331,13 @@ struct SubscriptionListView: View {
         syncBus.notifyAllChanged()
         await store.load(force: true)
         notifications.show(
-          title: "后端缓存已清理并刷新",
+          title: L10n.tr("后端缓存已清理并刷新"),
           kind: .success,
           channel: "backend.cache"
         )
       } catch {
         notifications.show(
-          title: "清理缓存失败：\(error.localizedDescription)",
+          title: L10n.tr("清理缓存失败：%@", error.localizedDescription),
           kind: .error,
           channel: "backend.cache"
         )
@@ -1423,7 +1430,8 @@ private struct PendingDeletion: Identifiable {
     self.displayTitle = (trimmed?.isEmpty == false ? trimmed : nil) ?? subscription.name
     self.meta =
       subscription.source == .remote
-      ? "远程单条订阅 · \(subscription.name)" : "本地单条订阅 · \(subscription.name)"
+      ? L10n.tr("远程单条订阅 · %@", subscription.name)
+      : L10n.tr("本地单条订阅 · %@", subscription.name)
     self.systemImage = subscription.source == .remote ? "link" : "doc.plaintext"
   }
 
@@ -1432,7 +1440,7 @@ private struct PendingDeletion: Identifiable {
     self.name = collection.name
     let trimmed = collection.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
     self.displayTitle = (trimmed?.isEmpty == false ? trimmed : nil) ?? collection.name
-    self.meta = "组合订阅（\(collection.subscriptions.count) 条来源）· \(collection.name)"
+    self.meta = L10n.tr("组合订阅（%lld 条来源）· %@", collection.subscriptions.count, collection.name)
     self.systemImage = "square.stack.3d.up"
   }
 }

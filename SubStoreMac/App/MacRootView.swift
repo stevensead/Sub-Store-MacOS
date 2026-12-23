@@ -106,13 +106,13 @@ struct MacRootView: View {
       }
     }
     .alert(
-      "无法打开链接",
+      L10n.tr("无法打开链接"),
       isPresented: Binding(
         get: { coordinator.errorMessage != nil },
         set: { if !$0 { coordinator.dismissError() } }
       )
     ) {
-      Button("好") { coordinator.dismissError() }
+      Button(L10n.tr("好")) { coordinator.dismissError() }
     } message: {
       Text(coordinator.errorMessage ?? "")
     }
@@ -303,16 +303,16 @@ struct MacRootView: View {
 
         MacChromeIconButton(
           systemImage: "arrow.clockwise",
-          help: "刷新当前页面 (⌘R)",
-          accessibilityLabel: "刷新当前页面"
+          help: L10n.tr("刷新当前页面 (⌘R)"),
+          accessibilityLabel: L10n.tr("刷新当前页面")
         ) {
           coordinator.send(.refresh)
         }
 
         MacChromeIconButton(
           systemImage: "sidebar.left",
-          help: "折叠侧边栏 (⌥⌘S)",
-          accessibilityLabel: "折叠侧边栏"
+          help: L10n.tr("折叠侧边栏 (⌥⌘S)"),
+          accessibilityLabel: L10n.tr("折叠侧边栏")
         ) {
           toggleSidebar()
         }
@@ -358,7 +358,7 @@ struct MacRootView: View {
                 .lineLimit(1)
             }
             .buttonStyle(.plain)
-            .help("当前应用版本 v\(updateService.currentVersion)，点击查看更新详情")
+            .help(L10n.tr("当前应用版本 v%@，点击查看更新详情", updateService.currentVersion))
             .accessibilityIdentifier("侧边栏应用版本号")
 
             if let release = updateService.availableRelease {
@@ -372,8 +372,8 @@ struct MacRootView: View {
 
         MacChromeIconButton(
           systemImage: "gearshape",
-          help: "设置 (⌘,)",
-          accessibilityLabel: "打开设置",
+          help: L10n.tr("设置 (⌘,)"),
+          accessibilityLabel: L10n.tr("打开设置"),
           isActive: showsSettingsModal
         ) {
           openSettingsModal(section: settingsInitialSection)
@@ -598,7 +598,7 @@ private struct SidebarUpdatePillButton: View {
             .frame(width: 5, height: 5)
         }
 
-        Text(verbatim: "更新 v\(version)")
+        Text(L10n.tr("更新 v%@", version))
           .font(SubStoreTypography.scaled(10.5, .medium, relativeTo: .caption2))
           .monospacedDigit()
           .foregroundStyle(SubStorePalette.primaryInk)
@@ -613,7 +613,7 @@ private struct SidebarUpdatePillButton: View {
       }
     }
     .buttonStyle(.plain)
-    .help("发现新版本 v\(version)，点击查看更新内容并安装")
+    .help(L10n.tr("发现新版本 v%@，点击查看更新内容并安装", version))
     .accessibilityIdentifier("侧边栏新版本提示胶囊")
     .onWindowVisibilityChange { visible in
       isWindowVisible = visible
@@ -786,15 +786,15 @@ private struct BackendManagementSheetContainer: View {
     VStack(spacing: 0) {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
-          Text("后端管理")
+          Text(L10n.tr("后端管理"))
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
-          Text("切换、新增、编辑或测试已保存的 Sub-Store 后端实例")
+          Text(L10n.tr("切换、新增、编辑或测试已保存的 Sub-Store 后端实例"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
         }
         Spacer()
-        Button("完成") {
+        Button(L10n.tr("完成")) {
           dismiss()
         }
         .buttonStyle(.secondary(.small))

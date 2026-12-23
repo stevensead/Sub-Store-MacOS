@@ -19,7 +19,7 @@ struct CreateShareFromResourceView: View {
         MacFormEditorSkeleton(
           showsSegmented: false,
           showsIconCard: false,
-          accessibilityLabelText: "正在加载分享配置"
+          accessibilityLabelText: L10n.tr("正在加载分享配置")
         )
         .frame(minWidth: 660, idealWidth: 740, minHeight: 580, idealHeight: 680)
         .transition(.opacity)
@@ -28,17 +28,17 @@ struct CreateShareFromResourceView: View {
         VStack(spacing: 16) {
           EmptyStateCard(
             systemImage: "exclamationmark.triangle",
-            title: "分享配置加载失败",
+            title: L10n.tr("分享配置加载失败"),
             message: "\(message)",
             tone: .bad,
-            actionTitle: "重试",
+            actionTitle: L10n.tr("重试"),
             actionSystemImage: "arrow.clockwise"
           ) {
             Task { await store.load(force: true) }
           }
           .frame(maxWidth: 460)
 
-          Button("关闭") {
+          Button(L10n.tr("关闭")) {
             dismiss()
           }
           .buttonStyle(.secondary(.regular))

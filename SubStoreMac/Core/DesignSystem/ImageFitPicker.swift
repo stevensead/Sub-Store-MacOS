@@ -14,11 +14,11 @@ struct ImageFitPicker: View {
       selection: $selection,
       options: options,
       optionLabel: { mode in
-        mode?.title ?? "跟随全局设置"
+        mode?.title ?? L10n.tr("跟随全局设置")
       }
     ) {
       HStack(spacing: DesignToken.Spacing.extraSmall) {
-        Text("图标填充模式")
+        Text(L10n.tr("图标填充模式"))
           .foregroundStyle(SubStorePalette.ink)
         Button {
           showsHelp = true
@@ -28,22 +28,24 @@ struct ImageFitPicker: View {
             .foregroundStyle(SubStorePalette.ink3)
         }
         .buttonStyle(.plain)
-        .help("查看图标填充模式说明")
-        .accessibilityLabel("图标填充模式说明")
+        .help(L10n.tr("查看图标填充模式说明"))
+        .accessibilityLabel(L10n.tr("图标填充模式说明"))
       }
     }
     .accessibilityIdentifier("图标填充模式选择")
-    .alert("图标填充模式", isPresented: $showsHelp) {
-      Button("关闭") {}
+    .alert(L10n.tr("图标填充模式"), isPresented: $showsHelp) {
+      Button(L10n.tr("关闭")) {}
     } message: {
       Text(
-        """
-        完整显示：保持比例并完整显示长边。
-        裁剪填充：保持比例填满区域并裁剪长边。
-        拉伸填充：拉伸至整个区域。
-        原始尺寸：保持图片原有尺寸。
-        自动缩小：在原始尺寸与完整显示中选择较小结果。
-        """
+        L10n.tr(
+          """
+          完整显示：保持比例并完整显示长边。
+          裁剪填充：保持比例填满区域并裁剪长边。
+          拉伸填充：拉伸至整个区域。
+          原始尺寸：保持图片原有尺寸。
+          自动缩小：在原始尺寸与完整显示中选择较小结果。
+          """
+        )
       )
     }
   }

@@ -43,7 +43,7 @@ struct MacSettingsModalOverlay: View {
             closeModal()
           }
           .accessibilityAddTraits(.isButton)
-          .accessibilityLabel("关闭设置弹窗")
+          .accessibilityLabel(L10n.tr("关闭设置弹窗"))
 
         MacSettingsDialogView(
           presentation: .modal,
@@ -315,7 +315,7 @@ struct MacSettingsDialogView: View {
           .background(MacWindowDragRegion())
       }
 
-      Text("设置")
+      Text(L10n.tr("设置"))
         .font(SubStoreTypography.scaled(14, .semibold, relativeTo: .headline))
         .foregroundStyle(SubStorePalette.ink)
         .padding(.horizontal, 16)
@@ -373,7 +373,7 @@ struct MacSettingsDialogView: View {
         .font(SubStoreTypography.icon(12.5, .medium))
         .foregroundStyle(isSearchFocused ? SubStorePalette.ink2 : SubStorePalette.faint)
 
-      TextField("搜索设置", text: $searchQuery)
+      TextField(L10n.tr("搜索设置"), text: $searchQuery)
         .textFieldStyle(.plain)
         .font(SubStoreTypography.scaled(13, .regular, relativeTo: .subheadline))
         .foregroundStyle(SubStorePalette.ink)
@@ -389,7 +389,7 @@ struct MacSettingsDialogView: View {
             .foregroundStyle(SubStorePalette.faint)
         }
         .buttonStyle(.plain)
-        .help("清除搜索")
+        .help(L10n.tr("清除搜索"))
       } else {
         Text(verbatim: "⌘F")
           .font(SubStoreTypography.scaled(11, .medium, relativeTo: .caption2))
@@ -423,7 +423,7 @@ struct MacSettingsDialogView: View {
 
   private var backendScopePicker: some View {
     VStack(alignment: .leading, spacing: 6) {
-      Text("当前后端")
+      Text(L10n.tr("当前后端"))
         .font(SubStoreTypography.scaled(11.5, .medium, relativeTo: .caption))
         .foregroundStyle(SubStorePalette.ink3)
         .padding(.horizontal, 4)
@@ -433,7 +433,7 @@ struct MacSettingsDialogView: View {
           Circle()
             .fill(SubStorePalette.faint)
             .frame(width: 6, height: 6)
-          Text("未连接后端")
+          Text(L10n.tr("未连接后端"))
             .font(SubStoreTypography.scaled(12.5, .regular, relativeTo: .footnote))
             .foregroundStyle(SubStorePalette.ink3)
           Spacer()
@@ -461,10 +461,10 @@ struct MacSettingsDialogView: View {
           fillsWidth: true
         ) { profileID in
           guard let profile = appState.profiles.first(where: { $0.id == profileID }) else {
-            return "后端实例"
+            return L10n.tr("后端实例")
           }
           if profile.id == appState.currentProfile?.id {
-            return "\(profile.name)（当前）"
+            return L10n.tr("%@（当前）", profile.name)
           }
           return profile.name
         }
@@ -522,8 +522,8 @@ struct MacSettingsDialogView: View {
         if selectedSection.isBackendScoped && scopedProfile != nil {
           MacChromeIconButton(
             systemImage: "arrow.clockwise",
-            help: "重新拉取所选后端远端配置",
-            accessibilityLabel: "刷新远端配置",
+            help: L10n.tr("重新拉取所选后端远端配置"),
+            accessibilityLabel: L10n.tr("刷新远端配置"),
             isLoading: activeSettingsStore.loadState == .refreshing
               || activeSettingsStore.loadState == .loading
           ) {
@@ -533,8 +533,8 @@ struct MacSettingsDialogView: View {
 
         MacChromeIconButton(
           systemImage: "xmark",
-          help: "关闭设置 (Esc)",
-          accessibilityLabel: "关闭设置"
+          help: L10n.tr("关闭设置 (Esc)"),
+          accessibilityLabel: L10n.tr("关闭设置")
         ) {
           closeAction()
         }
@@ -585,10 +585,13 @@ struct MacSettingsDialogView: View {
     VStack(alignment: .center, spacing: 12) {
       EmptyStateCard(
         systemImage: "magnifyingglass",
-        title: "未找到匹配的设置项",
-        message: "没有与「\(searchResult.normalizedQuery)」相关的设置，请尝试搜索“语言”“深色”“代理”“Gist”或“缓存”。",
+        title: L10n.tr("未找到匹配的设置项"),
+        message: L10n.tr(
+          "没有与「%@」相关的设置，请尝试搜索“语言”“深色”“代理”“Gist”或“缓存”。",
+          searchResult.normalizedQuery
+        ),
         tone: .neutral,
-        actionTitle: "清除搜索",
+        actionTitle: L10n.tr("清除搜索"),
         actionSystemImage: "xmark.circle"
       ) {
         searchQuery = ""

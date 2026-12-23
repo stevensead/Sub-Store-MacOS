@@ -133,7 +133,7 @@ struct ConnectionSetupView: View {
         Button {
           handleCancel()
         } label: {
-          Label("返回工作台", systemImage: "chevron.left")
+          Label(L10n.tr("返回工作台"), systemImage: "chevron.left")
         }
         .buttonStyle(.quiet(.small))
         .accessibilityIdentifier("引导页返回工作台")
@@ -143,9 +143,9 @@ struct ConnectionSetupView: View {
 
       OnboardingMenuCapsule(
         systemImage: "circle.lefthalf.filled",
-        prefix: "外观",
+        prefix: L10n.tr("外观"),
         value: preferences.appearance.title,
-        helpText: "切换界面外观模式",
+        helpText: L10n.tr("切换界面外观模式"),
         accessibilityIdentifier: "引导页外观选择"
       ) {
         ForEach(AppPreferences.Appearance.allCases) { item in
@@ -164,41 +164,24 @@ struct ConnectionSetupView: View {
         }
       }
 
-      if AppPreferences.isSimplifiedChineseTransitionLocked {
-        OnboardingMenuCapsule(
-          systemImage: "globe",
-          prefix: "语言",
-          value: AppPreferences.Language.simplifiedChinese.title,
-          helpText: "当前仅支持简体中文，更多语言正在完善中",
-          accessibilityIdentifier: "引导页语言选择"
-        ) {
-          Button {} label: {
-            Label(AppPreferences.Language.simplifiedChinese.title, systemImage: "checkmark")
-          }
-          Divider()
-          Text("更多语言正在完善中")
-        }
-        .disabled(true)
-      } else {
-        OnboardingMenuCapsule(
-          systemImage: "globe",
-          prefix: "语言",
-          value: preferences.language.title,
-          helpText: "切换应用显示语言",
-          accessibilityIdentifier: "引导页语言选择"
-        ) {
-          ForEach(AppPreferences.Language.allCases) { item in
-            Button {
-              guard preferences.language != item else { return }
-              WindowCrossFade.perform {
-                preferences.language = item
-              }
-            } label: {
-              if preferences.language == item {
-                Label(item.title, systemImage: "checkmark")
-              } else {
-                Text(verbatim: item.title)
-              }
+      OnboardingMenuCapsule(
+        systemImage: "globe",
+        prefix: L10n.tr("语言"),
+        value: preferences.language.title,
+        helpText: L10n.tr("切换应用显示语言"),
+        accessibilityIdentifier: "引导页语言选择"
+      ) {
+        ForEach(AppPreferences.Language.allCases) { item in
+          Button {
+            guard preferences.language != item else { return }
+            WindowCrossFade.perform {
+              preferences.language = item
+            }
+          } label: {
+            if preferences.language == item {
+              Label(item.title, systemImage: "checkmark")
+            } else {
+              Text(verbatim: item.title)
             }
           }
         }
@@ -218,13 +201,13 @@ struct ConnectionSetupView: View {
       )
 
       VStack(alignment: .leading, spacing: 3) {
-        Text(showsAddBackendCopy ? "添加新后端" : "连接 Sub-Store 后端")
+        Text(showsAddBackendCopy ? L10n.tr("添加新后端") : L10n.tr("连接 Sub-Store 后端"))
           .font(SubStoreTypography.navTitle)
           .foregroundStyle(SubStorePalette.ink)
         Text(
           showsAddBackendCopy
-            ? "支持完整 URL 与 Magic Path 实时解析，可先测速再保存。"
-            : "输入自建或官方 Sub-Store 后端地址，凭据将加密写入系统钥匙串。"
+            ? L10n.tr("支持完整 URL 与 Magic Path 实时解析，可先测速再保存。")
+            : L10n.tr("输入自建或官方 Sub-Store 后端地址，凭据将加密写入系统钥匙串。")
         )
         .font(SubStoreTypography.facts)
         .foregroundStyle(SubStorePalette.ink3)
@@ -233,7 +216,7 @@ struct ConnectionSetupView: View {
       Spacer(minLength: 4)
 
       if isAddBackendMode {
-        Button("关闭") {
+        Button(L10n.tr("关闭")) {
           handleCancel()
         }
         .buttonStyle(.quiet(.small))
@@ -246,9 +229,9 @@ struct ConnectionSetupView: View {
 
   private var inputFieldsSection: some View {
     VStack(alignment: .leading, spacing: 12) {
-      fieldBlock(title: "后端地址 / Magic Path") {
+      fieldBlock(title: L10n.tr("后端地址 / Magic Path")) {
         HStack(spacing: 8) {
-          TextField("例如 https://sub.example.com/secret 或 /magic-path", text: $address)
+          TextField(L10n.tr("例如 https://sub.example.com/secret 或 /magic-path"), text: $address)
             .font(SubStoreTypography.body)
             .textFieldStyle(.plain)
             .autocorrectionDisabled()
@@ -264,7 +247,7 @@ struct ConnectionSetupView: View {
               address = pasted
             }
           } label: {
-            Label("粘贴", systemImage: "doc.on.clipboard")
+            Label(L10n.tr("粘贴"), systemImage: "doc.on.clipboard")
           }
           .buttonStyle(.quiet(.small))
           .disabled(isConnecting)
@@ -281,13 +264,13 @@ struct ConnectionSetupView: View {
         }
       }
 
-      Text("支持：路径前缀（/path）、主机端口（host:port/path）或完整 HTTP/HTTPS 地址。")
+      Text(L10n.tr("支持：路径前缀（/path）、主机端口（host:port/path）或完整 HTTP/HTTPS 地址。"))
         .font(SubStoreTypography.tag)
         .foregroundStyle(SubStorePalette.ink3)
 
       HStack(spacing: 12) {
-        fieldBlock(title: "自定义名称（可选）") {
-          TextField("默认使用域名", text: $customName)
+        fieldBlock(title: L10n.tr("自定义名称（可选）")) {
+          TextField(L10n.tr("默认使用域名"), text: $customName)
             .font(SubStoreTypography.body)
             .textFieldStyle(.plain)
             .autocorrectionDisabled()
@@ -306,7 +289,7 @@ struct ConnectionSetupView: View {
             .accessibilityIdentifier("后端名称输入")
         }
 
-        fieldBlock(title: "独立分享域名（可选）") {
+        fieldBlock(title: L10n.tr("独立分享域名（可选）")) {
           TextField("shareBaseUrl", text: $shareBaseAddress)
             .font(SubStoreTypography.body)
             .textFieldStyle(.plain)
@@ -329,11 +312,11 @@ struct ConnectionSetupView: View {
   }
 
   private func fieldBlock<Content: View>(
-    title: LocalizedStringKey,
+    title: String,
     @ViewBuilder content: () -> Content
   ) -> some View {
     VStack(alignment: .leading, spacing: 5) {
-      Text(title)
+      Text(verbatim: title)
         .font(SubStoreTypography.section)
         .foregroundStyle(SubStorePalette.ink2)
       content()
@@ -348,7 +331,7 @@ struct ConnectionSetupView: View {
     if let preview = magicPathPreview {
       VStack(alignment: .leading, spacing: 8) {
         HStack {
-          Label("Magic Path 实时解析", systemImage: "wand.and.sparkles")
+          Label(L10n.tr("Magic Path 实时解析"), systemImage: "wand.and.sparkles")
             .font(SubStoreTypography.facts.weight(.semibold))
             .foregroundStyle(SubStorePalette.ink2)
           Spacer()
@@ -366,7 +349,7 @@ struct ConnectionSetupView: View {
 
         if preview.usesInsecureHTTP {
           SubStoreBanner(tone: .warn, systemImage: "lock.open") {
-            Text("主机与端口格式按 Web 兼容规则使用 HTTP，仅适合受信任的局域网或内网环境。")
+            Text(L10n.tr("主机与端口格式按 Web 兼容规则使用 HTTP，仅适合受信任的局域网或内网环境。"))
           }
         }
       }
@@ -395,7 +378,7 @@ struct ConnectionSetupView: View {
       HStack(spacing: 8) {
         ProgressView()
           .controlSize(.small)
-        Text("正在探测后端版本与响应延迟…")
+        Text(L10n.tr("正在探测后端版本与响应延迟…"))
           .font(SubStoreTypography.facts)
           .foregroundStyle(SubStorePalette.ink2)
         Spacer()
@@ -408,12 +391,12 @@ struct ConnectionSetupView: View {
     } else if let probeReport {
       switch probeReport.result {
       case .succeeded(let env):
-        let versionText = env.version.map { "v\($0)" } ?? "未知版本"
+        let versionText = env.version.map { "v\($0)" } ?? L10n.tr("未知版本")
         VStack(alignment: .leading, spacing: 8) {
           HStack(spacing: 8) {
             Image(systemName: "checkmark.circle.fill")
               .foregroundStyle(SubStorePalette.ok)
-            Text("连通性探测通过")
+            Text(L10n.tr("连通性探测通过"))
               .font(SubStoreTypography.facts.weight(.semibold))
               .foregroundStyle(SubStorePalette.success)
             Spacer()
@@ -424,13 +407,13 @@ struct ConnectionSetupView: View {
           }
 
           HStack(spacing: 6) {
-            KindTag(verbatim: "环境 \(env.backend)")
-            KindTag(verbatim: "版本 \(versionText)")
+            KindTag(verbatim: L10n.tr("环境 %@", env.backend))
+            KindTag(verbatim: L10n.tr("版本 %@", versionText))
             if env.supportsArchive {
-              StatusPill("归档回收站", tone: .violet)
+              StatusPill(L10n.tr("归档回收站"), tone: .violet)
             }
             if env.supportsShare {
-              StatusPill("公开分享", tone: .blue)
+              StatusPill(L10n.tr("公开分享"), tone: .blue)
             }
           }
         }
@@ -444,7 +427,9 @@ struct ConnectionSetupView: View {
 
       case .failed(let message):
         SubStoreBanner(tone: .bad, systemImage: "xmark.octagon.fill") {
-          Text(verbatim: "探测失败（\(probeReport.latencyMilliseconds) ms）：\(message)")
+          Text(
+            verbatim: L10n.tr("探测失败（%lld ms）：%@", probeReport.latencyMilliseconds, message)
+          )
         }
       }
     }
@@ -465,7 +450,7 @@ struct ConnectionSetupView: View {
           Button {
             appState.retry()
           } label: {
-            Label("重试当前后端", systemImage: "arrow.clockwise")
+            Label(L10n.tr("重试当前后端"), systemImage: "arrow.clockwise")
           }
           .buttonStyle(.secondary(.small))
         }
@@ -476,11 +461,11 @@ struct ConnectionSetupView: View {
       HStack(spacing: 10) {
         ProgressView()
           .controlSize(.small)
-        Text("正在验证后端连通性并写入系统钥匙串…")
+        Text(L10n.tr("正在验证后端连通性并写入系统钥匙串…"))
           .font(SubStoreTypography.facts)
           .foregroundStyle(SubStorePalette.ink2)
         Spacer()
-        Button("取消") {
+        Button(L10n.tr("取消")) {
           cancelInFlightConnection()
         }
         .buttonStyle(.quiet(.small))
@@ -501,7 +486,7 @@ struct ConnectionSetupView: View {
       Button {
         probeConnection()
       } label: {
-        Label("测试连通性", systemImage: "bolt.horizontal.circle")
+        Label(L10n.tr("测试连通性"), systemImage: "bolt.horizontal.circle")
       }
       .buttonStyle(.secondary(.regular, fill: true))
       .disabled(magicPathPreview == nil || isConnecting || isProbing)
@@ -514,7 +499,7 @@ struct ConnectionSetupView: View {
           ProgressView()
             .controlSize(.small)
         } else {
-          Label("连接并保存", systemImage: "arrow.right.circle.fill")
+          Label(L10n.tr("连接并保存"), systemImage: "arrow.right.circle.fill")
         }
       }
       .buttonStyle(.primary(.regular, fill: true))
@@ -529,12 +514,12 @@ struct ConnectionSetupView: View {
       Image(systemName: "key.fill")
         .font(SubStoreTypography.icon(12, .medium))
         .foregroundStyle(SubStorePalette.ink3)
-      Text("后端地址与独立分享域名加密保存于系统钥匙串，管理接口无统一鉴权，切勿暴露至公网。")
+      Text(L10n.tr("后端地址与独立分享域名加密保存于系统钥匙串，管理接口无统一鉴权，切勿暴露至公网。"))
         .font(SubStoreTypography.tag)
         .foregroundStyle(SubStorePalette.ink3)
       Spacer(minLength: 4)
       if let guideURL = URL(string: "https://github.com/sub-store-org/Sub-Store") {
-        Link("部署指南", destination: guideURL)
+        Link(L10n.tr("部署指南"), destination: guideURL)
           .font(SubStoreTypography.tag.weight(.medium))
       }
     }
@@ -583,7 +568,7 @@ struct ConnectionSetupView: View {
           isAdding = false
           addTask = nil
           notifications.show(
-            title: "已添加并切换至 \(profile.name)",
+            title: L10n.tr("已添加并切换至 %@", profile.name),
             kind: .success,
             channel: "backend.add"
           )
@@ -715,7 +700,7 @@ private struct OnboardingMenuCapsule<MenuContent: View>: View {
       isHovered = hovering
     }
     .help(helpText)
-    .accessibilityLabel("\(prefix)：\(value)")
+    .accessibilityLabel(L10n.tr("%@：%@", prefix, value))
     .accessibilityIdentifier(accessibilityIdentifier)
   }
 }

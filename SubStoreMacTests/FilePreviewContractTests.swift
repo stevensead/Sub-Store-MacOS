@@ -19,7 +19,7 @@ struct FilePreviewContractTests {
       FilePreviewContract.content(
         FilePreviewResult(original: nil, processed: ""),
         side: .original
-      ) == "无原始内容"
+      ) == L10n.tr("无原始内容")
     )
   }
 }

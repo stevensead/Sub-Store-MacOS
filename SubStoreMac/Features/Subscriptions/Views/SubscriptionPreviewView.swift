@@ -131,9 +131,9 @@ struct SubscriptionPreviewView: View {
 
     var title: String {
       switch self {
-      case .processed: "处理后"
-      case .original: "处理前"
-      case .compare: "对比"
+      case .processed: L10n.tr("处理后")
+      case .original: L10n.tr("处理前")
+      case .compare: L10n.tr("对比")
       }
     }
   }
@@ -164,7 +164,7 @@ struct SubscriptionPreviewView: View {
   @State private var refreshError: String?
 
   init(
-    title: String = "即时预览",
+    title: String = L10n.tr("即时预览"),
     result: SubscriptionPreviewResult,
     store: SubscriptionsStore,
     onRefresh: (@MainActor () async throws -> SubscriptionPreviewResult)? = nil
@@ -241,13 +241,13 @@ struct SubscriptionPreviewView: View {
         .environment(notifications)
     }
     .alert(
-      "刷新预览失败",
+      L10n.tr("刷新预览失败"),
       isPresented: Binding(
         get: { refreshError != nil },
         set: { if !$0 { refreshError = nil } }
       )
     ) {
-      Button("好", role: .cancel) {}
+      Button(L10n.tr("好"), role: .cancel) {}
     } message: {
       Text(refreshError ?? "")
     }
@@ -263,13 +263,17 @@ struct SubscriptionPreviewView: View {
       SubStoreTile(systemImage: "tablecells", tone: .blue, size: .small)
 
       VStack(alignment: .leading, spacing: 1) {
-        Text(verbatim: "\(title) · 节点对比工作台")
+        Text(L10n.tr("%@ · 节点对比工作台", title))
           .font(SubStoreTypography.navTitle)
           .foregroundStyle(SubStorePalette.ink)
           .lineLimit(1)
         Text(
-          verbatim:
-            "原始 \(comparison.originalCount) 个 · 保留 \(comparison.processedCount) 个 · 已过滤 \(comparison.filteredOriginal.count) 个"
+          L10n.tr(
+            "原始 %lld 个 · 保留 %lld 个 · 已过滤 %lld 个",
+            comparison.originalCount,
+            comparison.processedCount,
+            comparison.filteredOriginal.count
+          )
         )
         .font(SubStoreTypography.facts)
         .monospacedDigit()
@@ -279,19 +283,19 @@ struct SubscriptionPreviewView: View {
       Spacer(minLength: 8)
 
       Menu {
-        Button("查看处理后节点名 / AI 提示词", systemImage: "sparkles") {
+        Button(L10n.tr("查看处理后节点名 / AI 提示词"), systemImage: "sparkles") {
           namesMode = .processed
           showsNamesSheet = true
         }
         .disabled(nodes(for: .processed).isEmpty)
 
-        Button("查看处理前原始节点名", systemImage: "text.alignleft") {
+        Button(L10n.tr("查看处理前原始节点名"), systemImage: "text.alignleft") {
           namesMode = .original
           showsNamesSheet = true
         }
         .disabled(nodes(for: .original).isEmpty)
       } label: {
-        Label("原始节点名对照", systemImage: "list.bullet.rectangle")
+        Label(L10n.tr("原始节点名对照"), systemImage: "list.bullet.rectangle")
       }
       .menuStyle(.borderlessButton)
       .fixedSize()
@@ -304,14 +308,14 @@ struct SubscriptionPreviewView: View {
             ProgressView()
               .controlSize(.small)
           } else {
-            Label("重新拉取", systemImage: "arrow.clockwise")
+            Label(L10n.tr("重新拉取"), systemImage: "arrow.clockwise")
           }
         }
         .buttonStyle(.quiet(.small))
         .disabled(isRefreshing)
       }
 
-      Button("完成") {
+      Button(L10n.tr("完成")) {
         dismiss()
       }
       .buttonStyle(.secondary(.small))
@@ -334,21 +338,21 @@ struct SubscriptionPreviewView: View {
         ) { item in
           switch item {
           case .retained:
-            Text("保留节点 (\(comparison.pairs.count))")
+            Text(L10n.tr("保留节点 (%lld)", comparison.pairs.count))
           case .filtered:
-            Text("已过滤 (\(comparison.filteredOriginal.count))")
+            Text(L10n.tr("已过滤 (%lld)", comparison.filteredOriginal.count))
           }
         }
         .frame(width: 280)
         .accessibilityIdentifier("预览展示模式")
 
-        SubStoreSearchField("搜索处理后名称、原名、服务器或协议", text: $searchText, desk: true)
+        SubStoreSearchField(L10n.tr("搜索处理后名称、原名、服务器或协议"), text: $searchText, desk: true)
           .frame(maxWidth: 340)
           .accessibilityIdentifier("预览节点搜索")
 
         if segment == .retained {
           SubStoreFilterChip(
-            "突出原名变更",
+            L10n.tr("突出原名变更"),
             systemImage: showsOriginalNameDiff ? "checkmark.circle.fill" : "circle",
             selected: showsOriginalNameDiff,
             desk: true
@@ -361,11 +365,11 @@ struct SubscriptionPreviewView: View {
         Spacer(minLength: 0)
 
         StatusPill(
-          Text(verbatim: "保留 \(comparison.remainSummary)"),
+          L10n.tr("保留 %@", comparison.remainSummary),
           tone: .ok
         )
         StatusPill(
-          Text(verbatim: "过滤 \(comparison.filteredSummary)"),
+          L10n.tr("过滤 %@", comparison.filteredSummary),
           tone: comparison.filteredOriginal.isEmpty ? .neutral : .warn
         )
       }
@@ -373,7 +377,7 @@ struct SubscriptionPreviewView: View {
       if !protocolStats.isEmpty {
         ScrollView(.horizontal) {
           HStack(spacing: 6) {
-            Text("协议分布")
+            Text(L10n.tr("协议分布"))
               .font(SubStoreTypography.tag)
               .foregroundStyle(SubStorePalette.ink3)
 
@@ -424,13 +428,13 @@ struct SubscriptionPreviewView: View {
             ? (segment == .retained ? "rectangle.stack.badge.minus" : "checkmark.circle")
             : "magnifyingglass",
           title: searchText.isEmpty
-            ? (segment == .retained ? "没有保留节点" : "没有被过滤的节点")
-            : "没有匹配的节点",
+            ? (segment == .retained ? L10n.tr("没有保留节点") : L10n.tr("没有被过滤的节点"))
+            : L10n.tr("没有匹配的节点"),
           message: searchText.isEmpty
-            ? (segment == .retained ? "当前操作链处理后没有保留任何节点。" : "所有原始节点均已保留。")
-            : "尝试更改搜索关键词或清除搜索条件。",
+            ? (segment == .retained ? L10n.tr("当前操作链处理后没有保留任何节点。") : L10n.tr("所有原始节点均已保留。"))
+            : L10n.tr("尝试更改搜索关键词或清除搜索条件。"),
           tone: searchText.isEmpty && segment == .filtered ? .ok : .neutral,
-          actionTitle: searchText.isEmpty ? nil : "清除搜索",
+          actionTitle: searchText.isEmpty ? nil : L10n.tr("清除搜索"),
           action: searchText.isEmpty ? nil : { searchText = "" }
         )
         .frame(maxWidth: 420)
@@ -448,20 +452,20 @@ struct SubscriptionPreviewView: View {
         }
         .width(min: 38, ideal: 44, max: 56)
 
-        TableColumn(segment == .retained ? "处理后名称" : "已过滤节点名") { row in
+        TableColumn(segment == .retained ? L10n.tr("处理后名称") : L10n.tr("已过滤节点名")) { row in
           HStack(spacing: 6) {
             Text(verbatim: row.displayName)
               .font(SubStoreTypography.facts.weight(.medium))
               .foregroundStyle(SubStorePalette.ink)
               .lineLimit(1)
             if showsOriginalNameDiff && segment == .retained && row.isRenamed {
-              StatusPill("已改名", tone: .blue)
+              StatusPill(L10n.tr("已改名"), tone: .blue)
             }
           }
         }
         .width(min: 200, ideal: 260)
 
-        TableColumn("原名对照") { row in
+        TableColumn(L10n.tr("原名对照")) { row in
           if let original = row.originalName {
             if showsOriginalNameDiff && segment == .retained && row.isRenamed {
               Text(verbatim: original)
@@ -482,12 +486,12 @@ struct SubscriptionPreviewView: View {
         }
         .width(min: 160, ideal: 210)
 
-        TableColumn("协议") { row in
+        TableColumn(L10n.tr("协议")) { row in
           KindTag(verbatim: row.protocolType)
         }
         .width(min: 76, ideal: 96, max: 120)
 
-        TableColumn("服务器与端口") { row in
+        TableColumn(L10n.tr("服务器与端口")) { row in
           Text(verbatim: row.endpoint.isEmpty ? "—" : row.endpoint)
             .font(SubStoreTypography.code)
             .foregroundStyle(SubStorePalette.ink2)
@@ -497,7 +501,7 @@ struct SubscriptionPreviewView: View {
         }
         .width(min: 160, ideal: 210)
 
-        TableColumn("特性") { row in
+        TableColumn(L10n.tr("特性")) { row in
           if row.capabilities.isEmpty {
             Text("—")
               .font(SubStoreTypography.tag)
@@ -512,11 +516,11 @@ struct SubscriptionPreviewView: View {
         }
         .width(min: 92, ideal: 130, max: 180)
 
-        TableColumn("操作") { row in
+        TableColumn(L10n.tr("操作")) { row in
           Button {
             inspect(row)
           } label: {
-            Label("详情 / GeoIP", systemImage: "info.circle")
+            Label(L10n.tr("详情 / GeoIP"), systemImage: "info.circle")
           }
           .buttonStyle(.quiet(.small))
         }
@@ -524,16 +528,17 @@ struct SubscriptionPreviewView: View {
       }
       .contextMenu(forSelectionType: PreviewNodeTableRow.ID.self) { ids in
         if let id = ids.first, let row = activeRows.first(where: { $0.id == id }) {
-          Button("查看节点详情与 GeoIP…", systemImage: "info.circle") {
+          Button(L10n.tr("查看节点详情与 GeoIP…"), systemImage: "info.circle") {
             inspect(row)
           }
-          Button("复制节点名称", systemImage: "doc.on.doc") {
+          Button(L10n.tr("复制节点名称"), systemImage: "doc.on.doc") {
             ClipboardService.copy(row.displayName)
-            notifications.show(title: "节点名称已复制", kind: .success, channel: "preview.copy")
+            notifications.show(title: L10n.tr("节点名称已复制"), kind: .success, channel: "preview.copy")
           }
-          Button("复制原始 JSON", systemImage: "curlybraces") {
+          Button(L10n.tr("复制原始 JSON"), systemImage: "curlybraces") {
             ClipboardService.copy(NodeInfoPanelContract.formatted(row.rawNode, pretty: true))
-            notifications.show(title: "节点 JSON 已复制", kind: .success, channel: "preview.copy")
+            notifications.show(
+              title: L10n.tr("节点 JSON 已复制"), kind: .success, channel: "preview.copy")
           }
         }
       } primaryAction: { ids in
@@ -548,7 +553,7 @@ struct SubscriptionPreviewView: View {
 
   private var bottomStatusBar: some View {
     HStack(spacing: 12) {
-      Text(verbatim: "当前显示 \(activeRows.count) 条节点 · 双击任意行可查看 GeoIP 与原始 JSON")
+      Text(L10n.tr("当前显示 %lld 条节点 · 双击任意行可查看 GeoIP 与原始 JSON", activeRows.count))
         .font(SubStoreTypography.tag)
         .foregroundStyle(SubStorePalette.ink3)
         .monospacedDigit()
@@ -559,7 +564,7 @@ struct SubscriptionPreviewView: View {
         Button {
           inspect(selectedRow)
         } label: {
-          Label("查看「\(selectedRow.displayName)」详情", systemImage: "globe")
+          Label(L10n.tr("查看「%@」详情", selectedRow.displayName), systemImage: "globe")
         }
         .buttonStyle(.primary(.small))
       }
@@ -587,7 +592,7 @@ struct SubscriptionPreviewView: View {
     defer { isRefreshing = false }
     do {
       result = try await onRefresh()
-      notifications.show(title: "节点预览已刷新", kind: .success, channel: "preview.refresh")
+      notifications.show(title: L10n.tr("节点预览已刷新"), kind: .success, channel: "preview.refresh")
     } catch is CancellationError {
       return
     } catch {

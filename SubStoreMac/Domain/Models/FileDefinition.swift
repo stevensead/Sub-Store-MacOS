@@ -220,7 +220,7 @@ enum FileKind: String, CaseIterable, Identifiable, Sendable {
   case mihomo = "mihomoConfig"
 
   var id: Self { self }
-  var title: String { self == .regular ? "普通文件" : "Mihomo 配置" }
+  var title: String { self == .regular ? L10n.tr("普通文件") : L10n.tr("Mihomo 配置") }
   var systemImage: String { self == .regular ? "doc.text" : "terminal" }
 
   init(rawBackendValue: String?) {
@@ -244,11 +244,11 @@ enum FileSourceType: String, CaseIterable, Identifiable, Sendable {
 
   var title: String {
     switch self {
-    case .subscription: "单条订阅"
-    case .collection: "组合订阅"
-    case .local: "本地文件"
-    case .remote: "远程文件"
-    case .none: "无"
+    case .subscription: L10n.tr("单条订阅")
+    case .collection: L10n.tr("组合订阅")
+    case .local: L10n.tr("本地文件")
+    case .remote: L10n.tr("远程文件")
+    case .none: L10n.tr("无")
     }
   }
 }
@@ -263,11 +263,11 @@ enum EditorLanguage: String, CaseIterable, Identifiable, Sendable {
   var id: Self { self }
   var title: String {
     switch self {
-    case .auto: "自动识别"
+    case .auto: L10n.tr("自动识别")
     case .json: "JSON"
     case .yaml: "YAML"
     case .javascript: "JavaScript"
-    case .text: "纯文本"
+    case .text: L10n.tr("纯文本")
     }
   }
 }

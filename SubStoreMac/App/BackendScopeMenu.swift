@@ -5,6 +5,7 @@ import SwiftUI
 /// 支持一键切换多后端、刷新后端缓存、打开「后端管理」或快速「新增后端」。
 struct BackendScopeMenu: View {
   @Environment(AppState.self) private var appState
+  @Environment(AppPreferences.self) private var preferences
   @Environment(AppNotificationCenter.self) private var notifications
   @Environment(ResourceSyncBus.self) private var syncBus
 
@@ -70,13 +71,15 @@ struct BackendScopeMenu: View {
         onDismiss: { menu.close() }
       )
       .environment(appState)
+      .environment(preferences)
       .environment(notifications)
       .environment(syncBus)
+      .environment(\.locale, preferences.effectiveLocale)
     }
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("切换后端")
+    .accessibilityLabel(L10n.tr("切换后端"))
     .accessibilityValue(
-      appState.isSwitchingBackend ? "正在切换至 \(capsuleTitle)" : capsuleTitle
+      appState.isSwitchingBackend ? L10n.tr("正在切换至 %@", capsuleTitle) : capsuleTitle
     )
     .accessibilityIdentifier("多后端切换胶囊")
     .accessibilityAddTraits(.isButton)
@@ -170,10 +173,10 @@ private struct BackendScopePopoverContent: View {
     HStack(spacing: 10) {
       SubStoreTile(systemImage: "server.rack", tone: .neutral, size: .small)
       VStack(alignment: .leading, spacing: 2) {
-        Text("尚未配置后端")
+        Text(L10n.tr("尚未配置后端"))
           .font(SubStoreTypography.facts.weight(.medium))
           .foregroundStyle(SubStorePalette.ink)
-        Text("点击下方“新增后端”完成连接")
+        Text(L10n.tr("点击下方“新增后端”完成连接"))
           .font(SubStoreTypography.tag)
           .foregroundStyle(SubStorePalette.ink3)
       }
@@ -249,7 +252,7 @@ private struct BackendScopePopoverContent: View {
             syncBus: syncBus
           )
         } label: {
-          Label("刷新缓存", systemImage: "arrow.clockwise")
+          Label(L10n.tr("刷新缓存"), systemImage: "arrow.clockwise")
         }
         .buttonStyle(.quiet(.small, fill: true))
         .disabled(appState.currentProfile == nil)
@@ -258,7 +261,7 @@ private struct BackendScopePopoverContent: View {
           onDismiss()
           appState.backendMenu.showsAddBackend = true
         } label: {
-          Label("新增后端", systemImage: "plus")
+          Label(L10n.tr("新增后端"), systemImage: "plus")
         }
         .buttonStyle(.primary(.small, fill: true))
       }
@@ -272,7 +275,7 @@ private struct BackendScopePopoverContent: View {
         )
       } label: {
         HStack {
-          Label("管理全部后端…", systemImage: "server.rack")
+          Label(L10n.tr("管理全部后端…"), systemImage: "server.rack")
           Spacer()
           Text(verbatim: "⇧⌘B")
             .font(SubStoreTypography.tag)

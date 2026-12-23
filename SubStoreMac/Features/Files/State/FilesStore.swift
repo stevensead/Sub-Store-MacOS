@@ -38,6 +38,7 @@ final class FilesStore {
 
   private(set) var loadState: LoadState = .idle
   private(set) var writeState: WriteState = .ready
+  private(set) var lastWriteWasArchiveSuccess = false
   private(set) var files: [FileDefinition] = [] {
     didSet { dataRevision &+= 1 }
   }
@@ -171,6 +172,7 @@ final class FilesStore {
     previewingFileName = nil
     loadState = .idle
     writeState = .ready
+    lastWriteWasArchiveSuccess = false
     loadedContextID = nil
     currentContextID = nil
     needsReload = false
@@ -219,7 +221,7 @@ final class FilesStore {
     guard force || loadState == .idle || isFailed else { return }
     let hadLoadedBefore = loadState == .loaded || loadState == .empty || loadState == .refreshing
     guard let baseURL, let fileService, let subscriptionService, let collectionService else {
-      loadState = .failed("尚未连接后端")
+      loadState = .failed(L10n.tr("尚未连接后端"))
       return
     }
     if !silent && !hadLoadedBefore && files.isEmpty {
@@ -266,42 +268,43 @@ final class FilesStore {
 
   func validationIssue(for draft: FileDraft) -> String? {
     if draft.normalizedName.isEmpty {
-      return "请输入文件名称"
+      return L10n.tr("请输入文件名称")
     }
     if draft.normalizedName.contains("/") {
-      return "文件名称不能包含斜杠 /"
+      return L10n.tr("文件名称不能包含斜杠 /")
     }
     if !isUnique(draft) {
-      return "已存在同名文件，请更换名称"
+      return L10n.tr("已存在同名文件，请更换名称")
     }
     if draft.kind == .regular, draft.source == .remote,
       draft.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     {
-      return "远程文件必须填写远程链接"
+      return L10n.tr("远程文件必须填写远程链接")
     }
     if draft.kind == .mihomo {
       if [.subscription, .collection].contains(draft.sourceType),
         draft.sourceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
       {
-        return "请选择 Mihomo 来源名称"
+        return L10n.tr("请选择 Mihomo 来源名称")
       }
       if draft.sourceType == .remote,
         draft.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
       {
-        return "远程来源必须填写远程链接"
+        return L10n.tr("远程来源必须填写远程链接")
       }
     }
     return nil
   }
 
-  func save(_ draft: FileDraft, successMessage: String = "保存成功") async -> Bool {
+  func save(_ draft: FileDraft, successMessage: String = L10n.tr("保存成功")) async -> Bool {
+    lastWriteWasArchiveSuccess = false
     if let issue = validationIssue(for: draft) {
       writeState = .failed(issue)
       return false
     }
     writeState = .submitting
     guard let baseURL, let fileService else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return false
     }
     do {
@@ -325,7 +328,7 @@ final class FilesStore {
     existingNames: Set<String>
   ) -> String {
     let trimmed = baseName.trimmingCharacters(in: .whitespacesAndNewlines)
-    let fallback = trimmed.isEmpty ? "文件" : trimmed
+    let fallback = trimmed.isEmpty ? L10n.tr("文件") : trimmed
 
     let stem: String
     let ext: String
@@ -340,13 +343,13 @@ final class FilesStore {
       ext = ""
     }
 
-    let firstCandidate = "\(stem) 副本\(ext)"
+    let firstCandidate = L10n.tr("%@ 副本%@", stem, ext)
     if !existingNames.contains(firstCandidate) {
       return firstCandidate
     }
     var index = 2
     while true {
-      let candidate = "\(stem) 副本 \(index)\(ext)"
+      let candidate = L10n.tr("%@ 副本 %lld%@", stem, index, ext)
       if !existingNames.contains(candidate) {
         return candidate
       }
@@ -366,14 +369,15 @@ final class FilesStore {
       if let display = file.displayName?.trimmingCharacters(in: .whitespacesAndNewlines),
         !display.isEmpty
       {
-        clonedDraft.displayName = "\(display) 副本"
+        clonedDraft.displayName = L10n.tr("%@ 副本", display)
       }
-      guard await save(clonedDraft, successMessage: "已克隆文件「\(cloneName)」") else {
+      guard await save(clonedDraft, successMessage: L10n.tr("已克隆文件「%@」", cloneName)) else {
         return nil
       }
       return files.first { $0.name == cloneName }
     } catch {
-      writeState = .failed("克隆文件失败：\(error.localizedDescription)")
+      lastWriteWasArchiveSuccess = false
+      writeState = .failed(L10n.tr("克隆文件失败：%@", error.localizedDescription))
       return nil
     }
   }
@@ -396,9 +400,10 @@ final class FilesStore {
 
   @discardableResult
   func delete(name: String, mode: DeleteMode) async -> ArchivedUndoToken? {
+    lastWriteWasArchiveSuccess = false
     writeState = .submitting
     guard let baseURL, let fileService else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return nil
     }
     do {
@@ -407,7 +412,8 @@ final class FilesStore {
         files.removeAll { $0.name == name }
       }
       updateEmptyState()
-      writeState = .succeeded(mode == .archive ? "已移到归档" : "已永久删除")
+      lastWriteWasArchiveSuccess = (mode == .archive)
+      writeState = .succeeded(mode == .archive ? L10n.tr("已移到归档") : L10n.tr("已永久删除"))
       guard mode == .archive else { return nil }
       var latestArchiveID: String?
       if let archiveService, let entries = try? await archiveService.list(baseURL: baseURL) {
@@ -426,18 +432,19 @@ final class FilesStore {
 
   @discardableResult
   func restoreArchived(_ token: ArchivedUndoToken) async -> Bool {
+    lastWriteWasArchiveSuccess = false
     guard let baseURL, let archiveService, let archiveID = token.archiveID else {
-      writeState = .failed("未找到对应归档条目，请前往归档回收站手动恢复")
+      writeState = .failed(L10n.tr("未找到对应归档条目，请前往归档回收站手动恢复"))
       return false
     }
     writeState = .submitting
     do {
       _ = try await archiveService.restore(id: archiveID, baseURL: baseURL)
       await load(force: true)
-      writeState = .succeeded("已恢复「\(token.name)」")
+      writeState = .succeeded(L10n.tr("已恢复「%@」", token.name))
       return true
     } catch {
-      writeState = .failed("恢复归档失败：\(error.localizedDescription)")
+      writeState = .failed(L10n.tr("恢复归档失败：%@", error.localizedDescription))
       return false
     }
   }
@@ -449,7 +456,8 @@ final class FilesStore {
     do {
       files = try await fileService.sort(names: files.map(\.name), baseURL: baseURL)
     } catch {
-      writeState = .failed("文件排序失败：\(error.localizedDescription)")
+      lastWriteWasArchiveSuccess = false
+      writeState = .failed(L10n.tr("文件排序失败：%@", error.localizedDescription))
       await load(force: true)
     }
   }
@@ -482,7 +490,8 @@ final class FilesStore {
 
   func export(name: String, processed: Bool) async -> URL? {
     guard let baseURL, let fileService else {
-      writeState = .failed("尚未连接后端")
+      lastWriteWasArchiveSuccess = false
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return nil
     }
     do {
@@ -498,12 +507,14 @@ final class FilesStore {
       try file.data.write(to: url, options: .atomic)
       return url
     } catch {
+      lastWriteWasArchiveSuccess = false
       writeState = .failed(error.localizedDescription)
       return nil
     }
   }
 
   func importDefinitions(_ data: Data) async -> Int {
+    lastWriteWasArchiveSuccess = false
     let decoder = JSONDecoder()
     let definitions: [FileDefinition]
     if let values = try? decoder.decode([FileDefinition].self, from: data) {
@@ -511,7 +522,7 @@ final class FilesStore {
     } else if let value = try? decoder.decode(FileDefinition.self, from: data) {
       definitions = [value]
     } else {
-      writeState = .failed("无法识别导入文件")
+      writeState = .failed(L10n.tr("无法识别导入文件"))
       return 0
     }
     var count = 0
@@ -520,15 +531,18 @@ final class FilesStore {
       draft.originalName = nil
       if await save(draft) { count += 1 }
     }
-    writeState = .succeeded("已导入 \(count) 项")
+    lastWriteWasArchiveSuccess = false
+    writeState = .succeeded(L10n.tr("已导入 %lld 项", count))
     return count
   }
 
   func clearWriteState() {
+    lastWriteWasArchiveSuccess = false
     writeState = .ready
   }
 
   func report(_ error: Error) {
+    lastWriteWasArchiveSuccess = false
     writeState = .failed(error.localizedDescription)
   }
 

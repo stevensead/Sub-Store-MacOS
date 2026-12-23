@@ -35,6 +35,7 @@ final class SharesStore {
 
   private(set) var loadState: LoadState = .idle
   private(set) var writeState: WriteState = .ready
+  private(set) var lastWriteWasArchiveSuccess = false
   private(set) var shares: [ShareRecord] = [] {
     didSet { dataRevision &+= 1 }
   }
@@ -152,6 +153,7 @@ final class SharesStore {
     isSelectionMode = false
     loadState = .idle
     writeState = .ready
+    lastWriteWasArchiveSuccess = false
     loadedContextID = nil
     currentContextID = nil
     needsReload = false
@@ -211,7 +213,7 @@ final class SharesStore {
       let collectionService,
       let fileService
     else {
-      loadState = .failed("尚未连接后端")
+      loadState = .failed(L10n.tr("尚未连接后端"))
       return
     }
     if !silent && !hadLoadedBefore && shares.isEmpty {
@@ -269,13 +271,14 @@ final class SharesStore {
   }
 
   func save(_ draft: ShareDraft) async -> URL? {
+    lastWriteWasArchiveSuccess = false
     guard draft.isValid, isTokenUnique(draft) else {
-      writeState = .failed("来源、失效方式或 Token 无效，或 Token 已被使用")
+      writeState = .failed(L10n.tr("来源、失效方式或 Token 无效，或 Token 已被使用"))
       return nil
     }
     writeState = .submitting
     guard let baseURL, let shareService else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return nil
     }
 
@@ -301,12 +304,12 @@ final class SharesStore {
         name: draft.normalizedSourceName,
         token: result.token
       )
-      writeState = .succeeded("分享已保存并复制链接")
+      writeState = .succeeded(L10n.tr("分享已保存并复制链接"))
       return url
     } catch {
       writeState = .failed(
         deletedOriginal
-          ? "旧分享已删除，但新分享创建失败，请保留当前页面并重试：\(error.localizedDescription)"
+          ? L10n.tr("旧分享已删除，但新分享创建失败，请保留当前页面并重试：%@", error.localizedDescription)
           : error.localizedDescription
       )
       return nil
@@ -315,13 +318,14 @@ final class SharesStore {
 
   @discardableResult
   func delete(_ share: ShareRecord, mode: DeleteMode) async -> ArchivedUndoToken? {
+    lastWriteWasArchiveSuccess = false
     guard let token = share.token else {
-      writeState = .failed("分享缺少 Token，无法删除")
+      writeState = .failed(L10n.tr("分享缺少 Token，无法删除"))
       return nil
     }
     writeState = .submitting
     guard let baseURL, let shareService else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return nil
     }
     do {
@@ -337,7 +341,8 @@ final class SharesStore {
       }
       selectedIDs.remove(share.id)
       updateEmptyState()
-      writeState = .succeeded(mode == .archive ? "已移到归档" : "已永久删除")
+      lastWriteWasArchiveSuccess = (mode == .archive)
+      writeState = .succeeded(mode == .archive ? L10n.tr("已移到归档") : L10n.tr("已永久删除"))
       guard mode == .archive else { return nil }
       var latestArchiveID: String?
       if let archiveService, let entries = try? await archiveService.list(baseURL: baseURL) {
@@ -360,18 +365,19 @@ final class SharesStore {
 
   @discardableResult
   func restoreArchived(_ token: ArchivedUndoToken) async -> Bool {
+    lastWriteWasArchiveSuccess = false
     guard let baseURL, let archiveService, let archiveID = token.archiveID else {
-      writeState = .failed("未找到对应归档条目，请前往归档回收站手动恢复")
+      writeState = .failed(L10n.tr("未找到对应归档条目，请前往归档回收站手动恢复"))
       return false
     }
     writeState = .submitting
     do {
       _ = try await archiveService.restore(id: archiveID, baseURL: baseURL)
       await load(force: true)
-      writeState = .succeeded("已恢复「\(token.displayTitle)」")
+      writeState = .succeeded(L10n.tr("已恢复「%@」", token.displayTitle))
       return true
     } catch {
-      writeState = .failed("恢复归档失败：\(error.localizedDescription)")
+      writeState = .failed(L10n.tr("恢复归档失败：%@", error.localizedDescription))
       return false
     }
   }
@@ -387,10 +393,11 @@ final class SharesStore {
     }
     selectedIDs.removeAll()
     isSelectionMode = false
+    lastWriteWasArchiveSuccess = false
     writeState =
       succeeded == selected.count
-      ? .succeeded("已处理 \(succeeded) 项分享")
-      : .failed("批量处理完成：成功 \(succeeded) 项，失败 \(selected.count - succeeded) 项")
+      ? .succeeded(L10n.tr("已处理 %lld 项分享", succeeded))
+      : .failed(L10n.tr("批量处理完成：成功 %lld 项，失败 %lld 项", succeeded, selected.count - succeeded))
   }
 
   func move(
@@ -409,7 +416,8 @@ final class SharesStore {
     do {
       shares = try await shareService.sort(ids: shares.map(\.id), baseURL: baseURL)
     } catch {
-      writeState = .failed("分享排序失败：\(error.localizedDescription)")
+      lastWriteWasArchiveSuccess = false
+      writeState = .failed(L10n.tr("分享排序失败：%@", error.localizedDescription))
       await load(force: true)
     }
   }
@@ -494,10 +502,12 @@ final class SharesStore {
   }
 
   func clearWriteState() {
+    lastWriteWasArchiveSuccess = false
     writeState = .ready
   }
 
   func reportSuccess(_ message: String) {
+    lastWriteWasArchiveSuccess = false
     writeState = .succeeded(message)
   }
 
@@ -537,7 +547,7 @@ enum SharesStoreError: LocalizedError {
   var errorDescription: String? {
     switch self {
     case .missingResource:
-      "分享不存在或已被删除"
+      L10n.tr("分享不存在或已被删除")
     }
   }
 }

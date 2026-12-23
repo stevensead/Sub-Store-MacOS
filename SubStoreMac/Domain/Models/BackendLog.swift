@@ -19,11 +19,11 @@ enum BackendLogLevel: Hashable, Sendable {
 
   var title: String {
     switch self {
-    case .debug: "调试"
-    case .info: "信息"
-    case .warning: "警告"
-    case .error: "错误"
-    case .unknown(let value): value.isEmpty ? "未知" : value
+    case .debug: L10n.tr("调试")
+    case .info: L10n.tr("信息")
+    case .warning: L10n.tr("警告")
+    case .error: L10n.tr("错误")
+    case .unknown(let value): value.isEmpty ? L10n.tr("未知") : value
     }
   }
 

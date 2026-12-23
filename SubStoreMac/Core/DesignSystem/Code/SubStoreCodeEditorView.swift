@@ -142,7 +142,7 @@ struct SubStoreCodeEditorView: View {
   }
 
   private var subtitleText: String {
-    "\(language.shortTitle) · \(stats.lines) 行 · \(byteSizeText)"
+    L10n.tr("%@ · %lld 行 · %@", language.shortTitle, stats.lines, byteSizeText)
   }
 
   private var isLargeFileProtected: Bool {
@@ -230,7 +230,7 @@ struct SubStoreCodeEditorView: View {
         }
       } else {
         KindTag(verbatim: language.shortTitle)
-        Text(verbatim: "\(stats.lines) 行 · \(byteSizeText)")
+        Text(L10n.tr("%lld 行 · %@", stats.lines, byteSizeText))
           .font(SubStoreTypography.facts)
           .monospacedDigit()
           .foregroundStyle(SubStorePalette.ink3)
@@ -248,7 +248,7 @@ struct SubStoreCodeEditorView: View {
       moreActionsMenu
 
       if !embedded {
-        Button("完成") {
+        Button(L10n.tr("完成")) {
           if let onClose {
             onClose()
           } else {
@@ -315,7 +315,7 @@ struct SubStoreCodeEditorView: View {
     Button {
       performFormat()
     } label: {
-      Label("格式化", systemImage: "text.alignleft")
+      Label(L10n.tr("格式化"), systemImage: "text.alignleft")
         .font(SubStoreTypography.pill)
         .foregroundStyle(SubStorePalette.ink2)
         .padding(.horizontal, 8)
@@ -324,7 +324,7 @@ struct SubStoreCodeEditorView: View {
     }
     .buttonStyle(.plain)
     .keyboardShortcut("f", modifiers: [.shift, .option])
-    .help("格式化代码 (⇧⌥F)")
+    .help(L10n.tr("格式化代码 (⇧⌥F)"))
     .accessibilityIdentifier("内联代码格式化")
   }
 
@@ -351,7 +351,7 @@ struct SubStoreCodeEditorView: View {
     }
     .menuStyle(.borderlessButton)
     .fixedSize()
-    .accessibilityLabel("切换代码语言")
+    .accessibilityLabel(L10n.tr("切换代码语言"))
     .accessibilityIdentifier("切换代码语言")
   }
 
@@ -365,7 +365,7 @@ struct SubStoreCodeEditorView: View {
       HStack(spacing: 4) {
         Image(systemName: "magnifyingglass")
           .font(SubStoreTypography.icon(11.5, .medium))
-        Text("查找")
+        Text(L10n.tr("查找"))
           .font(SubStoreTypography.pill)
       }
       .foregroundStyle(showsFindBar ? SubStorePalette.control : SubStorePalette.ink2)
@@ -378,36 +378,36 @@ struct SubStoreCodeEditorView: View {
     }
     .buttonStyle(.plain)
     .keyboardShortcut("f", modifiers: .command)
-    .help("查找与替换 (⌘F)")
-    .accessibilityLabel("查找与替换")
+    .help(L10n.tr("查找与替换 (⌘F)"))
+    .accessibilityLabel(L10n.tr("查找与替换"))
     .accessibilityIdentifier("切换查找替换")
   }
 
   private var moreActionsMenu: some View {
     Menu {
       if allowsFormatting {
-        Button("格式化代码", systemImage: "text.alignleft") {
+        Button(L10n.tr("格式化代码"), systemImage: "text.alignleft") {
           performFormat()
         }
       }
-      Button("语法校验", systemImage: "checkmark.seal") {
+      Button(L10n.tr("语法校验"), systemImage: "checkmark.seal") {
         performValidation()
       }
       Divider()
       Button(
-        wrapsLines ? "切换为横向滚动" : "切换为自动换行",
+        wrapsLines ? L10n.tr("切换为横向滚动") : L10n.tr("切换为自动换行"),
         systemImage: wrapsLines ? "arrow.left.and.right.text.vertical" : "text.word.spacing"
       ) {
         wrapsLinesBinding.wrappedValue.toggle()
       }
       if allowsFileImport {
-        Button("从本地文件导入…", systemImage: "square.and.arrow.down") {
+        Button(L10n.tr("从本地文件导入…"), systemImage: "square.and.arrow.down") {
           showsFileImporter = true
         }
       }
-      Button("复制全文", systemImage: "doc.on.doc") {
+      Button(L10n.tr("复制全文"), systemImage: "doc.on.doc") {
         ClipboardService.copy(text)
-        showBanner("已复制全文", tone: .ok)
+        showBanner(L10n.tr("已复制全文"), tone: .ok)
       }
     } label: {
       Image(systemName: "ellipsis.circle")
@@ -415,7 +415,7 @@ struct SubStoreCodeEditorView: View {
     }
     .menuStyle(.borderlessButton)
     .fixedSize()
-    .accessibilityLabel("更多代码操作")
+    .accessibilityLabel(L10n.tr("更多代码操作"))
     .accessibilityIdentifier("代码编辑器更多菜单")
   }
 
@@ -423,7 +423,7 @@ struct SubStoreCodeEditorView: View {
     HStack(spacing: 6) {
       Image(systemName: "bolt.shield")
         .font(SubStoreTypography.icon(12, .medium))
-      Text("大文件保护已开启（>150KB / 4000行）：自动降级纯文本以保持流畅输入")
+      Text(L10n.tr("大文件保护已开启（>150KB / 4000行）：自动降级纯文本以保持流畅输入"))
         .font(SubStoreTypography.pill)
         .lineLimit(1)
       Spacer(minLength: 0)
@@ -452,9 +452,9 @@ struct SubStoreCodeEditorView: View {
             .frame(width: 24, height: 28)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(showsReplaceRow ? "收起替换栏" : "展开替换栏")
+        .accessibilityLabel(showsReplaceRow ? L10n.tr("收起替换栏") : L10n.tr("展开替换栏"))
 
-        TextField("查找内容", text: $searchQuery)
+        TextField(L10n.tr("查找内容"), text: $searchQuery)
           .font(SubStoreTypography.code)
           .foregroundStyle(SubStorePalette.ink)
           .textFieldStyle(.plain)
@@ -485,7 +485,7 @@ struct SubStoreCodeEditorView: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("区分大小写")
+        .accessibilityLabel(L10n.tr("区分大小写"))
 
         Button {
           useRegex.toggle()
@@ -500,7 +500,7 @@ struct SubStoreCodeEditorView: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("正则表达式查找")
+        .accessibilityLabel(L10n.tr("正则表达式查找"))
 
         Text(verbatim: countLabel)
           .font(SubStoreTypography.pill)
@@ -535,7 +535,7 @@ struct SubStoreCodeEditorView: View {
         HStack(spacing: 6) {
           Spacer().frame(width: 24)
 
-          TextField("替换为", text: $replaceText)
+          TextField(L10n.tr("替换为"), text: $replaceText)
             .font(SubStoreTypography.code)
             .foregroundStyle(SubStorePalette.ink)
             .textFieldStyle(.plain)
@@ -552,13 +552,13 @@ struct SubStoreCodeEditorView: View {
             }
             .accessibilityIdentifier("代码替换输入框")
 
-          Button("替换") {
+          Button(L10n.tr("替换")) {
             replaceCurrent()
           }
           .buttonStyle(.secondary(.small))
           .disabled(matches.isEmpty)
 
-          Button("全部替换") {
+          Button(L10n.tr("全部替换")) {
             replaceAll()
           }
           .buttonStyle(.primary(.small))
@@ -631,7 +631,7 @@ struct SubStoreCodeEditorView: View {
     } else {
       activeMatchIndex = 0
     }
-    showBanner("已替换 1 处匹配", tone: .ok)
+    showBanner(L10n.tr("已替换 1 处匹配"), tone: .ok)
   }
 
   private func replaceAll() {
@@ -645,7 +645,7 @@ struct SubStoreCodeEditorView: View {
     guard result.count > 0 else { return }
     text = result.text
     activeMatchIndex = 0
-    showBanner("已全部替换 \(result.count) 处匹配", tone: .ok)
+    showBanner(L10n.tr("已全部替换 %lld 处匹配", result.count), tone: .ok)
   }
 
   private func performFormat() {
@@ -672,7 +672,7 @@ struct SubStoreCodeEditorView: View {
       do {
         let data = try Data(contentsOf: url)
         guard let imported = String(data: data, encoding: .utf8) else {
-          showBanner("文件不是有效的 UTF-8 文本", tone: .bad)
+          showBanner(L10n.tr("文件不是有效的 UTF-8 文本"), tone: .bad)
           return
         }
         text = imported
@@ -685,12 +685,12 @@ struct SubStoreCodeEditorView: View {
             language = detected
           }
         }
-        showBanner("已导入 \(url.lastPathComponent)", tone: .ok)
+        showBanner(L10n.tr("已导入 %@", url.lastPathComponent), tone: .ok)
       } catch {
-        showBanner("读取文件失败：\(error.localizedDescription)", tone: .bad)
+        showBanner(L10n.tr("读取文件失败：%@", error.localizedDescription), tone: .bad)
       }
     case .failure(let error):
-      showBanner("导入失败：\(error.localizedDescription)", tone: .bad)
+      showBanner(L10n.tr("导入失败：%@", error.localizedDescription), tone: .bad)
     }
   }
 

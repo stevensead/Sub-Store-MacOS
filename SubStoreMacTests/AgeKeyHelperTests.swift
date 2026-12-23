@@ -40,12 +40,12 @@ struct AgeKeyHelperTests {
     store.configure(baseURL: nil, initialValue: "原公钥", mode: .publicKey)
 
     await store.generate()
-    #expect(store.errorMessage == "尚未连接后端，无法执行 age 密钥操作")
+    #expect(store.errorMessage == L10n.tr("尚未连接后端，无法执行 age 密钥操作"))
     #expect(store.appliedValue(for: .publicKey) == "原公钥")
 
     store.secretKey = " "
     await store.derive()
-    #expect(store.errorMessage == "请先输入 age 解密私钥")
+    #expect(store.errorMessage == L10n.tr("请先输入 age 解密私钥"))
   }
 }
 

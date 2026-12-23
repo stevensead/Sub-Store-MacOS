@@ -17,9 +17,9 @@ struct FileListView: View {
 
     var title: String {
       switch self {
-      case .all: "全部"
-      case .regular: "普通文件"
-      case .mihomo: "Mihomo 配置"
+      case .all: L10n.tr("全部")
+      case .regular: L10n.tr("普通文件")
+      case .mihomo: L10n.tr("Mihomo 配置")
       }
     }
   }
@@ -82,10 +82,10 @@ struct FileListView: View {
 
     VStack(spacing: 0) {
       MacPageHeaderBar(
-        "文件",
-        subtitle: "\(regularCount) 个普通文件 · \(mihomoCount) 个 Mihomo 配置",
+        L10n.tr("文件"),
+        subtitle: L10n.tr("%lld 个普通文件 · %lld 个 Mihomo 配置", regularCount, mihomoCount),
         searchText: $bindableStore.searchText,
-        searchPrompt: "搜索文件名称、备注或标签"
+        searchPrompt: L10n.tr("搜索文件名称、备注或标签")
       ) {
         headerActions
       }
@@ -98,7 +98,7 @@ struct FileListView: View {
             cardCount: 9,
             showsFilterBar: true,
             showsMetricBand: false,
-            accessibilityLabelText: "正在加载文件与 Mihomo 配置"
+            accessibilityLabelText: L10n.tr("正在加载文件与 Mihomo 配置")
           )
           .transition(.opacity)
 
@@ -107,10 +107,10 @@ struct FileListView: View {
             VStack(spacing: 16) {
               EmptyStateCard(
                 systemImage: "exclamationmark.triangle",
-                title: "文件加载失败",
+                title: L10n.tr("文件加载失败"),
                 message: "\(message)",
                 tone: .bad,
-                actionTitle: "重试",
+                actionTitle: L10n.tr("重试"),
                 actionSystemImage: "arrow.clockwise"
               ) {
                 Task { await store.load(force: true) }
@@ -200,7 +200,7 @@ struct FileListView: View {
         var updatedDraft = presentation.draft
         updatedDraft.content = updatedContent
         updatedDraft.editorLanguage = updatedLanguage
-        let ok = await store.save(updatedDraft, successMessage: "代码修改已保存")
+        let ok = await store.save(updatedDraft, successMessage: L10n.tr("代码修改已保存"))
         if ok {
           syncBus.notifyFilesChanged(source: .files)
         }
@@ -209,13 +209,13 @@ struct FileListView: View {
     }
     .sheet(item: $deletion) { item in
       SubStoreConfirmSheet.resourceDelete(
-        title: "删除文件",
+        title: L10n.tr("删除文件"),
         subject: SubStoreConfirmSheet.Subject(
           icon: item.systemImage,
           name: item.displayTitle,
           meta: item.meta
         ),
-        reason: "移到归档后可随时一键撤销或在归档回收站中恢复；永久删除无法撤销。",
+        reason: L10n.tr("移到归档后可随时一键撤销或在归档回收站中恢复；永久删除无法撤销。"),
         onArchive: {
           archiveWithUndo(item.name)
         },
@@ -232,18 +232,20 @@ struct FileListView: View {
       Task { await importFile(result) }
     }
     .alert(
-      "操作失败",
+      L10n.tr("操作失败"),
       isPresented: Binding(
         get: { previewError != nil },
         set: { if !$0 { previewError = nil } }
       )
     ) {
-      Button("好") { previewError = nil }
+      Button(L10n.tr("好")) { previewError = nil }
     } message: {
       Text(previewError ?? "")
     }
     .onChange(of: store.writeState) { _, state in
-      if case .succeeded(let message) = state, message == "已移到归档" {
+      if case .succeeded(let message) = state,
+        store.lastWriteWasArchiveSuccess || message == L10n.tr("已移到归档")
+      {
         return
       }
       notifications.update(state, channel: "files.write")
@@ -282,37 +284,37 @@ struct FileListView: View {
   @ViewBuilder
   private var headerActions: some View {
     MacHeaderActionButton(
-      title: "刷新",
+      title: L10n.tr("刷新"),
       systemImage: "arrow.clockwise",
       isLoading: store.loadState == .refreshing,
-      help: "重新加载文件与 Mihomo 配置列表 (⌘R)",
+      help: L10n.tr("重新加载文件与 Mihomo 配置列表 (⌘R)"),
       accessibilityIdentifierValue: "刷新文件列表"
     ) {
       Task { await store.load(force: true) }
     }
 
     MacHeaderActionMenu(
-      title: "新建文件",
+      title: L10n.tr("新建文件"),
       systemImage: "plus",
       style: .primary,
-      help: "新建或导入文件 (⌘N)",
+      help: L10n.tr("新建或导入文件 (⌘N)"),
       accessibilityIdentifierValue: "新建文件菜单"
     ) {
-      Button("新建普通文件…", systemImage: "doc.text") {
+      Button(L10n.tr("新建普通文件…"), systemImage: "doc.text") {
         activeSheet = .editor(.create(.regular))
       }
-      Button("新建 Mihomo 配置…", systemImage: "slider.horizontal.3") {
+      Button(L10n.tr("新建 Mihomo 配置…"), systemImage: "slider.horizontal.3") {
         activeSheet = .editor(.create(.mihomo))
       }
       Divider()
-      Button("导入 Sub-Store JSON 定义…", systemImage: "square.and.arrow.down") {
+      Button(L10n.tr("导入 Sub-Store JSON 定义…"), systemImage: "square.and.arrow.down") {
         showsImporter = true
       }
-      Button("打开新建向导…", systemImage: "plus.rectangle.on.rectangle") {
+      Button(L10n.tr("打开新建向导…"), systemImage: "plus.rectangle.on.rectangle") {
         activeSheet = .createType
       }
       Divider()
-      Button("清理后端缓存", systemImage: "sparkles") {
+      Button(L10n.tr("清理后端缓存"), systemImage: "sparkles") {
         refreshBackendCache()
       }
     }
@@ -334,10 +336,10 @@ struct FileListView: View {
         ScrollView {
           EmptyStateCard(
             systemImage: "doc.badge.plus",
-            title: "还没有文件",
-            message: "创建普通配置文件、Mihomo Profile 模板，或导入 Sub-Store JSON 定义。",
+            title: L10n.tr("还没有文件"),
+            message: L10n.tr("创建普通配置文件、Mihomo Profile 模板，或导入 Sub-Store JSON 定义。"),
             tone: .blue,
-            actionTitle: "新建文件",
+            actionTitle: L10n.tr("新建文件"),
             actionSystemImage: "plus"
           ) {
             activeSheet = .createType
@@ -352,10 +354,10 @@ struct FileListView: View {
         ScrollView {
           EmptyStateCard(
             systemImage: "magnifyingglass",
-            title: "没有匹配的文件",
-            message: "尝试更改搜索词、切换分类视角或清除标签筛选。",
+            title: L10n.tr("没有匹配的文件"),
+            message: L10n.tr("尝试更改搜索词、切换分类视角或清除标签筛选。"),
             tone: .neutral,
-            actionTitle: "重置筛选",
+            actionTitle: L10n.tr("重置筛选"),
             actionSystemImage: "xmark.circle"
           ) {
             kindScope = .all
@@ -392,11 +394,11 @@ struct FileListView: View {
         ) { scope in
           switch scope {
           case .all:
-            Text("全部 (\(store.files.count))")
+            Text(L10n.tr("全部 (%lld)", store.files.count))
           case .regular:
-            Text("普通文件 (\(regularCount))")
+            Text(L10n.tr("普通文件 (%lld)", regularCount))
           case .mihomo:
-            Text("Mihomo (\(mihomoCount))")
+            Text(L10n.tr("Mihomo (%lld)", mihomoCount))
           }
         }
         .frame(maxWidth: 360)
@@ -405,7 +407,7 @@ struct FileListView: View {
         Spacer(minLength: 8)
 
         if store.isFiltering || kindScope != .all {
-          Button("清除筛选") {
+          Button(L10n.tr("清除筛选")) {
             kindScope = .all
             store.clearFilters()
           }
@@ -418,7 +420,7 @@ struct FileListView: View {
       ScrollViewReader { scrollProxy in
         ScrollView(.horizontal) {
           HStack(spacing: 7) {
-            SubStoreFilterChip("全部标签", selected: store.listFilter == .all) {
+            SubStoreFilterChip(L10n.tr("全部标签"), selected: store.listFilter == .all) {
               selectFilter(.all, scrollProxy: scrollProxy)
             }
             .id(FilesStore.ListFilter.all)
@@ -434,19 +436,19 @@ struct FileListView: View {
               .id(filter)
             }
             if store.hasRemoteFiles {
-              SubStoreFilterChip("远程来源", selected: store.listFilter == .remote) {
+              SubStoreFilterChip(L10n.tr("远程来源"), selected: store.listFilter == .remote) {
                 selectFilter(.remote, scrollProxy: scrollProxy)
               }
               .id(FilesStore.ListFilter.remote)
             }
             if store.hasLocalFiles {
-              SubStoreFilterChip("本地来源", selected: store.listFilter == .local) {
+              SubStoreFilterChip(L10n.tr("本地来源"), selected: store.listFilter == .local) {
                 selectFilter(.local, scrollProxy: scrollProxy)
               }
               .id(FilesStore.ListFilter.local)
             }
             if !store.tags.isEmpty && store.hasUntaggedFiles {
-              SubStoreFilterChip("未分组", selected: store.listFilter == .untagged) {
+              SubStoreFilterChip(L10n.tr("未分组"), selected: store.listFilter == .untagged) {
                 selectFilter(.untagged, scrollProxy: scrollProxy)
               }
               .id(FilesStore.ListFilter.untagged)
@@ -475,7 +477,7 @@ struct FileListView: View {
     [
       MacNativeGridSectionModel(
         id: "files",
-        title: kindScope == .all ? "全部文件" : kindScope.title,
+        title: kindScope == .all ? L10n.tr("全部文件") : kindScope.title,
         count: files.count,
         topPadding: SubStoreMetrics.Spacing.sectionTopFirst,
         canReorderItems: isDragReorderActive,
@@ -501,12 +503,12 @@ struct FileListView: View {
     {
       badge = language.title
     } else {
-      badge = "文件"
+      badge = L10n.tr("文件")
     }
 
     var tags: [MacNativeCardTagModel] = []
     if processStepCount > 0 {
-      tags.append(MacNativeCardTagModel(text: "\(processStepCount) 步"))
+      tags.append(MacNativeCardTagModel(text: L10n.tr("%lld 步", processStepCount)))
     }
     let rawTags = file.tag ?? []
     for tag in rawTags.prefix(3) {
@@ -520,19 +522,19 @@ struct FileListView: View {
     var buttons: [MacNativeCardFooterButtonModel] = [
       MacNativeCardFooterButtonModel(
         id: "edit",
-        title: "编辑",
+        title: L10n.tr("编辑"),
         systemImage: "pencil",
         isPrimary: true,
-        helpText: "编辑文件与来源配置",
+        helpText: L10n.tr("编辑文件与来源配置"),
         accessibilityIdentifier: "编辑文件-\(file.name)"
       ),
       MacNativeCardFooterButtonModel(
         id: "preview",
-        title: "预览",
+        title: L10n.tr("预览"),
         systemImage: "eye",
         isBusy: isPreviewing,
         isEnabled: !isPreviewing,
-        helpText: "预览处理后的文件内容",
+        helpText: L10n.tr("预览处理后的文件内容"),
         accessibilityIdentifier: "预览文件-\(file.name)"
       ),
     ]
@@ -540,9 +542,9 @@ struct FileListView: View {
       buttons.append(
         MacNativeCardFooterButtonModel(
           id: "code",
-          title: "代码",
+          title: L10n.tr("代码"),
           systemImage: "chevron.left.forwardslash.chevron.right",
-          helpText: "直接打开宽屏代码编辑器",
+          helpText: L10n.tr("直接打开宽屏代码编辑器"),
           accessibilityIdentifier: "代码编辑文件-\(file.name)"
         )
       )
@@ -551,9 +553,9 @@ struct FileListView: View {
       buttons.append(
         MacNativeCardFooterButtonModel(
           id: "share",
-          title: "分享",
+          title: L10n.tr("分享"),
           systemImage: "paperplane",
-          helpText: "创建公开分享链接",
+          helpText: L10n.tr("创建公开分享链接"),
           accessibilityIdentifier: "分享文件-\(file.name)",
           expandedOnly: true
         )
@@ -562,9 +564,9 @@ struct FileListView: View {
     buttons.append(
       MacNativeCardFooterButtonModel(
         id: "copy",
-        title: "复制",
+        title: L10n.tr("复制"),
         systemImage: "doc.on.doc",
-        helpText: "复制原始下载直链",
+        helpText: L10n.tr("复制原始下载直链"),
         accessibilityIdentifier: "复制文件链接-\(file.name)",
         alignsTrailing: true
       )
@@ -599,21 +601,25 @@ struct FileListView: View {
       switch sourceType {
       case .subscription:
         parts.append(
-          file.sourceName?.isEmpty == false ? "单条「\(file.sourceName!)」" : "单条订阅"
+          file.sourceName?.isEmpty == false
+            ? L10n.tr("单条「%@」", file.sourceName!)
+            : L10n.tr("单条订阅")
         )
       case .collection:
         parts.append(
-          file.sourceName?.isEmpty == false ? "组合「\(file.sourceName!)」" : "组合订阅"
+          file.sourceName?.isEmpty == false
+            ? L10n.tr("组合「%@」", file.sourceName!)
+            : L10n.tr("组合订阅")
         )
-      case .remote: parts.append("远程模板")
-      case .local: parts.append("本地模板")
-      case .none: parts.append("无外部来源")
+      case .remote: parts.append(L10n.tr("远程模板"))
+      case .local: parts.append(L10n.tr("本地模板"))
+      case .none: parts.append(L10n.tr("无外部来源"))
       }
     } else {
-      parts.append(file.source == "remote" ? "远程文件" : "本地文件")
+      parts.append(file.source == "remote" ? L10n.tr("远程文件") : L10n.tr("本地文件"))
     }
     if file.download?.boolValue == true {
-      parts.append("附件下载")
+      parts.append(L10n.tr("附件下载"))
     }
     return parts.joined(separator: " · ")
   }
@@ -654,36 +660,36 @@ struct FileListView: View {
     let total = store.files.count
 
     menu.addItem(
-      MacNativeClosureMenuItem(title: "预览处理后原文…", systemImage: "eye") {
+      MacNativeClosureMenuItem(title: L10n.tr("预览处理后原文…"), systemImage: "eye") {
         preview(file.name)
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "编辑文件配置…", systemImage: "pencil") {
+      MacNativeClosureMenuItem(title: L10n.tr("编辑文件配置…"), systemImage: "pencil") {
         activeSheet = .editor(.edit(file.name))
       }
     )
     menu.addItem(
       MacNativeClosureMenuItem(
-        title: "代码编辑器打开…",
+        title: L10n.tr("代码编辑器打开…"),
         systemImage: "chevron.left.forwardslash.chevron.right"
       ) {
         openQuickCodeEditor(for: file.name)
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "复制原始下载链接", systemImage: "doc.on.doc") {
+      MacNativeClosureMenuItem(title: L10n.tr("复制原始下载链接"), systemImage: "doc.on.doc") {
         copyDirectLink(for: file)
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "创建公开分享…", systemImage: "paperplane") {
+      MacNativeClosureMenuItem(title: L10n.tr("创建公开分享…"), systemImage: "paperplane") {
         activeSheet = .createShare(file.name)
       }
     )
     menu.addItem(.separator())
     menu.addItem(
-      MacNativeClosureMenuItem(title: "一键克隆文件", systemImage: "plus.square.on.square") {
+      MacNativeClosureMenuItem(title: L10n.tr("一键克隆文件"), systemImage: "plus.square.on.square") {
         Task {
           if await store.cloneFile(file) != nil {
             syncBus.notifyFilesChanged(source: .files)
@@ -695,19 +701,19 @@ struct FileListView: View {
       menu.addItem(.separator())
       if index > 0 {
         menu.addItem(
-          MacNativeClosureMenuItem(title: "置顶", systemImage: "arrow.up.to.line") {
+          MacNativeClosureMenuItem(title: L10n.tr("置顶"), systemImage: "arrow.up.to.line") {
             Task { await store.move(from: IndexSet(integer: index), to: 0) }
           }
         )
         menu.addItem(
-          MacNativeClosureMenuItem(title: "上移一位", systemImage: "arrow.up") {
+          MacNativeClosureMenuItem(title: L10n.tr("上移一位"), systemImage: "arrow.up") {
             Task { await store.move(from: IndexSet(integer: index), to: index - 1) }
           }
         )
       }
       if index < total - 1 {
         menu.addItem(
-          MacNativeClosureMenuItem(title: "下移一位", systemImage: "arrow.down") {
+          MacNativeClosureMenuItem(title: L10n.tr("下移一位"), systemImage: "arrow.down") {
             Task { await store.move(from: IndexSet(integer: index), to: index + 2) }
           }
         )
@@ -715,18 +721,20 @@ struct FileListView: View {
     }
     menu.addItem(.separator())
     menu.addItem(
-      MacNativeClosureMenuItem(title: "下载处理后文件…", systemImage: "arrow.down.circle") {
+      MacNativeClosureMenuItem(title: L10n.tr("下载处理后文件…"), systemImage: "arrow.down.circle") {
         saveExportedFile(name: file.name, processed: true)
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "导出原始 JSON 定义…", systemImage: "curlybraces") {
+      MacNativeClosureMenuItem(title: L10n.tr("导出原始 JSON 定义…"), systemImage: "curlybraces") {
         saveExportedFile(name: file.name, processed: false)
       }
     )
     menu.addItem(.separator())
     menu.addItem(
-      MacNativeClosureMenuItem(title: "归档 / 删除…", systemImage: "trash", isDestructive: true) {
+      MacNativeClosureMenuItem(
+        title: L10n.tr("归档 / 删除…"), systemImage: "trash", isDestructive: true
+      ) {
         deletion = FileDeletion(file: file)
       }
     )
@@ -737,12 +745,12 @@ struct FileListView: View {
 
   private func copyDirectLink(for file: FileDefinition) {
     guard let url = store.downloadURL(name: file.name) else {
-      notifications.show(title: "无法生成下载直链", kind: .error, channel: "files.copy")
+      notifications.show(title: L10n.tr("无法生成下载直链"), kind: .error, channel: "files.copy")
       return
     }
     ClipboardService.copy(url.absoluteString)
     notifications.show(
-      title: "已复制「\(file.displayTitle)」原始下载链接",
+      title: L10n.tr("已复制「%@」原始下载链接", file.displayTitle),
       kind: .success,
       channel: "files.copy"
     )
@@ -754,7 +762,7 @@ struct FileListView: View {
         let fullDraft = try await store.draft(for: .edit(name))
         quickCodePresentation = QuickCodeEditorPresentation(draft: fullDraft)
       } catch {
-        previewError = "无法加载文件内容：\(error.localizedDescription)"
+        previewError = L10n.tr("无法加载文件内容：%@", error.localizedDescription)
       }
     }
   }
@@ -788,11 +796,11 @@ struct FileListView: View {
       if let token {
         syncBus.notifyFilesChanged(source: .files)
         notifications.show(
-          title: "已归档「\(name)」",
+          title: L10n.tr("已归档「%@」", name),
           kind: .success,
           duration: 4.8,
           channel: "files.archive",
-          actionTitle: "撤销"
+          actionTitle: L10n.tr("撤销")
         ) {
           Task { @MainActor in
             if await store.restoreArchived(token) {
@@ -823,13 +831,13 @@ struct FileListView: View {
         let data = try Data(contentsOf: tempURL)
         try data.write(to: destination, options: .atomic)
         notifications.show(
-          title: "已保存至 \(destination.lastPathComponent)",
+          title: L10n.tr("已保存至 %@", destination.lastPathComponent),
           kind: .success,
           channel: "files.export"
         )
       } catch {
         notifications.show(
-          title: "保存失败：\(error.localizedDescription)",
+          title: L10n.tr("保存失败：%@", error.localizedDescription),
           kind: .error,
           channel: "files.export"
         )
@@ -839,7 +847,7 @@ struct FileListView: View {
 
   private func refreshBackendCache() {
     notifications.show(
-      title: "正在清理后端缓存…",
+      title: L10n.tr("正在清理后端缓存…"),
       kind: .progress,
       channel: "backend.cache"
     )
@@ -849,13 +857,13 @@ struct FileListView: View {
         syncBus.notifyAllChanged()
         await store.load(force: true)
         notifications.show(
-          title: "后端缓存已清理并刷新",
+          title: L10n.tr("后端缓存已清理并刷新"),
           kind: .success,
           channel: "backend.cache"
         )
       } catch {
         notifications.show(
-          title: "清理缓存失败：\(error.localizedDescription)",
+          title: L10n.tr("清理缓存失败：%@", error.localizedDescription),
           kind: .error,
           channel: "backend.cache"
         )
@@ -933,7 +941,7 @@ private struct FileDeletion: Identifiable {
     self.name = file.name
     self.displayTitle = file.displayTitle
     let kindTitle = file.normalizedType.title
-    let sourceLabel = file.source == "remote" ? "远程" : "本地"
+    let sourceLabel = file.source == "remote" ? L10n.tr("远程") : L10n.tr("本地")
     self.meta =
       file.displayTitle == file.name
       ? "\(kindTitle) · \(sourceLabel)"

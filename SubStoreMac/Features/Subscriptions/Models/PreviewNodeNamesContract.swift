@@ -14,31 +14,36 @@ enum PreviewNodeNamesContract {
     "skip-cert-verify",
   ])
 
-  static let promptReference = [
-    "async function operator(proxies, targetPlatform, context) {",
-    "  // 更多需求 可参考 https://raw.githubusercontent.com/sub-store-org/Sub-Store/refs/heads/master/scripts/demo.js",
-    "  // Sub-Store 脚本教程合集 https://telegram.me/zhetengsha/214",
-    "  return proxies.map(proxy => {",
-    "    // 订阅名称",
-    "    const subName = proxy._subDisplayName || proxy._subName ",
-    "",
-    "    // 提取特征文本用于识别旗帜",
-    "    const geoStr = proxy.name.match(/一段正则/)?.[1]",
-    "",
-    "    // 从特征文本得到旗帜，并替换掉部分平台无法显示的旗帜",
-    "    const flag = ProxyUtils.getFlag(geoStr).replace(/🇹🇼/g, '🇼🇸')",
-    "    // 从特征文本得到 ISO 3166-1 alpha-2",
-    "    const iso = ProxyUtils.getISO(geoStr)",
-    "",
-    "    // 提取协议类型",
-    "    const type = proxy.type",
-    "",
-    "    // 组合赋值实现重命名",
-    "    proxy.name = `\u{24}{flag} \u{24}{iso} [\u{24}{type}] \u{24}{proxy.name}` ",
-    "    return proxy;",
-    "  });",
-    "}",
-  ].joined(separator: "\n")
+  static var promptReference: String {
+    [
+      "async function operator(proxies, targetPlatform, context) {",
+      "  // "
+        + L10n.tr(
+          "更多需求 可参考 https://raw.githubusercontent.com/sub-store-org/Sub-Store/refs/heads/master/scripts/demo.js"
+        ),
+      "  // " + L10n.tr("Sub-Store 脚本教程合集 https://telegram.me/zhetengsha/214"),
+      "  return proxies.map(proxy => {",
+      "    // " + L10n.tr("订阅名称"),
+      "    const subName = proxy._subDisplayName || proxy._subName ",
+      "",
+      "    // " + L10n.tr("提取特征文本用于识别旗帜"),
+      "    const geoStr = proxy.name.match(/\(L10n.tr("一段正则"))/)?.[1]",
+      "",
+      "    // " + L10n.tr("从特征文本得到旗帜，并替换掉部分平台无法显示的旗帜"),
+      "    const flag = ProxyUtils.getFlag(geoStr).replace(/🇹🇼/g, '🇼🇸')",
+      "    // " + L10n.tr("从特征文本得到 ISO 3166-1 alpha-2"),
+      "    const iso = ProxyUtils.getISO(geoStr)",
+      "",
+      "    // " + L10n.tr("提取协议类型"),
+      "    const type = proxy.type",
+      "",
+      "    // " + L10n.tr("组合赋值实现重命名"),
+      "    proxy.name = `\u{24}{flag} \u{24}{iso} [\u{24}{type}] \u{24}{proxy.name}` ",
+      "    return proxy;",
+      "  });",
+      "}",
+    ].joined(separator: "\n")
+  }
 
   static func extract(from value: JSONValue) -> [PreviewNodeInfo] {
     var result: [PreviewNodeInfo] = []
@@ -59,20 +64,20 @@ enum PreviewNodeNamesContract {
 
   static func prompt(for infos: [PreviewNodeInfo]) -> String {
     [
-      "写一段 JavaScript 代码, 参考:",
+      L10n.tr("写一段 JavaScript 代码, 参考:"),
       "```",
       promptReference,
       "```",
-      "以实现将",
+      L10n.tr("以实现将"),
       "```",
       formattedInfos(infos),
       "```",
-      "转换为",
+      L10n.tr("转换为"),
       "```",
-      "[\"订阅名\"] \"国家地区 Emoji\" \"ISO 3166-1 alpha-2\" [\"协议类型\"] \"防重名序数\" ",
+      L10n.tr("[\"订阅名\"] \"国家地区 Emoji\" \"ISO 3166-1 alpha-2\" [\"协议类型\"] \"防重名序数\" "),
       "```",
-      "的格式",
-      "写得更通用一些, 以适应其他新的节点名",
+      L10n.tr("的格式"),
+      L10n.tr("写得更通用一些, 以适应其他新的节点名"),
     ].joined(separator: "\n")
   }
 

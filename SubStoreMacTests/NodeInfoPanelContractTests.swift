@@ -36,7 +36,15 @@ struct NodeInfoPanelContractTests {
 
     #expect(
       rows.map(\.key)
-        == ["IP", "地区", "ISP", "组织", "时区", "经纬度", "hosting"]
+        == [
+          "IP",
+          L10n.tr("地区"),
+          "ISP",
+          L10n.tr("组织"),
+          L10n.tr("时区"),
+          L10n.tr("经纬度"),
+          "hosting",
+        ]
     )
     #expect(rows[1].value == .string("中国 - 香港"))
     #expect(rows[5].value == .string("lon 114.17 - lat 22.32"))

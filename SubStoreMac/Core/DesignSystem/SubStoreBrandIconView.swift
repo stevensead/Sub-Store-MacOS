@@ -106,8 +106,8 @@ struct SubStoreBrandNameplate: View {
           iconView
         }
         .buttonStyle(.plain)
-        .help("点击自定义外观主题与图标")
-        .accessibilityLabel("Sub-Store 外观与图标")
+        .help(L10n.tr("点击自定义外观主题与图标"))
+        .accessibilityLabel(L10n.tr("Sub-Store 外观与图标"))
       } else {
         iconView
       }
@@ -158,8 +158,8 @@ struct SubStoreBrandNameplate: View {
         .contentShape(Capsule())
       }
       .buttonStyle(.plain)
-      .help("发现新版本 \(displayVer)，点击查看更新详情")
-      .accessibilityLabel("发现新版本 \(displayVer)")
+      .help(L10n.tr("发现新版本 %@，点击查看更新详情", displayVer))
+      .accessibilityLabel(L10n.tr("发现新版本 %@", displayVer))
     } else {
       let displayVer = version.hasPrefix("v") || version.hasPrefix("V") ? version : "v\(version)"
       let pill = Text(verbatim: displayVer)
@@ -183,8 +183,8 @@ struct SubStoreBrandNameplate: View {
         }
         .buttonStyle(.plain)
         .onHover { isHoveringVersion = $0 }
-        .help("当前版本 \(displayVer)，点击查看更新详情")
-        .accessibilityLabel("当前版本 \(displayVer)")
+        .help(L10n.tr("当前版本 %@，点击查看更新详情", displayVer))
+        .accessibilityLabel(L10n.tr("当前版本 %@", displayVer))
       } else {
         pill
       }

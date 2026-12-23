@@ -71,7 +71,7 @@ struct CodeEditorSheet: View {
   private var metricsText: String {
     let stats = SubStoreSyntaxHighlighter.metrics(for: draftContent)
     let bytes = ByteCountFormatter.string(fromByteCount: Int64(stats.bytes), countStyle: .file)
-    return "\(resolvedLanguage.title) · \(stats.lines) 行 · \(bytes)"
+    return L10n.tr("%@ · %lld 行 · %@", resolvedLanguage.title, stats.lines, bytes)
   }
 
   private static let toolbarLanguages: [SubStoreCodeLanguage] = [
@@ -129,11 +129,11 @@ struct CodeEditorSheet: View {
     .interactiveDismissDisabled(hasUnsavedChanges || isSaving)
     .sheet(isPresented: $showsDiscardConfirmation) {
       SubStoreConfirmSheet.destructive(
-        title: "放弃未保存的代码修改",
+        title: L10n.tr("放弃未保存的代码修改"),
         headingIcon: "exclamationmark.triangle.fill",
-        reason: "代码内容已有修改尚未应用，放弃后将丢失这些改动。",
-        confirmTitle: "放弃更改",
-        cancelTitle: "继续编辑"
+        reason: L10n.tr("代码内容已有修改尚未应用，放弃后将丢失这些改动。"),
+        confirmTitle: L10n.tr("放弃更改"),
+        cancelTitle: L10n.tr("继续编辑")
       ) {
         dismiss()
       }
@@ -164,7 +164,7 @@ struct CodeEditorSheet: View {
             .lineLimit(1)
             .truncationMode(.middle)
           if hasUnsavedChanges {
-            StatusPill("已修改", tone: .attention)
+            StatusPill(L10n.tr("已修改"), tone: .attention)
               .fixedSize()
           }
         }
@@ -184,30 +184,30 @@ struct CodeEditorSheet: View {
           minWidth: 108,
           label: \.title
         )
-        .accessibilityLabel("代码语言")
+        .accessibilityLabel(L10n.tr("代码语言"))
         .accessibilityIdentifier("代码编辑器语言分段")
 
         Button {
           formatContent()
         } label: {
-          Label("格式化", systemImage: "text.alignleft")
+          Label(L10n.tr("格式化"), systemImage: "text.alignleft")
         }
         .buttonStyle(.secondary(.small))
         .fixedSize()
         .keyboardShortcut("f", modifiers: [.shift, .option])
-        .help("一键格式化代码 (⇧⌥F)")
+        .help(L10n.tr("一键格式化代码 (⇧⌥F)"))
         .accessibilityIdentifier("代码一键格式化")
 
         Button {
           showsFindBar.toggle()
         } label: {
-          Label("查找", systemImage: "magnifyingglass")
+          Label(L10n.tr("查找"), systemImage: "magnifyingglass")
             .foregroundStyle(showsFindBar ? SubStorePalette.control : SubStorePalette.ink2)
         }
         .buttonStyle(.quiet(.small))
         .fixedSize()
         .keyboardShortcut("f", modifiers: .command)
-        .help("查找与替换 (⌘F)")
+        .help(L10n.tr("查找与替换 (⌘F)"))
         .accessibilityIdentifier("切换查找替换")
 
         Button {
@@ -221,25 +221,29 @@ struct CodeEditorSheet: View {
         }
         .buttonStyle(.quiet(.small))
         .fixedSize()
-        .help(wrapsLines ? "当前已开启自动换行，点击切换为横向滚动" : "当前为横向滚动，点击切换为自动换行")
-        .accessibilityLabel(wrapsLines ? "切换为横向滚动" : "切换为自动换行")
+        .help(
+          wrapsLines
+            ? L10n.tr("当前已开启自动换行，点击切换为横向滚动")
+            : L10n.tr("当前为横向滚动，点击切换为自动换行")
+        )
+        .accessibilityLabel(wrapsLines ? L10n.tr("切换为横向滚动") : L10n.tr("切换为自动换行"))
         .accessibilityIdentifier("切换自动换行")
 
         Button {
           ClipboardService.copy(draftContent)
-          statusBanner = ("已复制代码全文", .ok)
+          statusBanner = (L10n.tr("已复制代码全文"), .ok)
         } label: {
-          Label("复制", systemImage: "doc.on.doc")
+          Label(L10n.tr("复制"), systemImage: "doc.on.doc")
         }
         .buttonStyle(.quiet(.small))
         .fixedSize()
-        .help("复制全文到剪贴板")
+        .help(L10n.tr("复制全文到剪贴板"))
         .accessibilityIdentifier("代码复制全文")
 
         Divider()
           .frame(height: 18)
 
-        Button("取消") {
+        Button(L10n.tr("取消")) {
           requestDismiss()
         }
         .buttonStyle(.secondary(.small))
@@ -254,7 +258,7 @@ struct CodeEditorSheet: View {
             ProgressView()
               .controlSize(.small)
           } else {
-            Label("保存应用", systemImage: "checkmark")
+            Label(L10n.tr("保存应用"), systemImage: "checkmark")
           }
         }
         .buttonStyle(.primary(.small))
@@ -300,7 +304,7 @@ struct CodeEditorSheet: View {
         if ok {
           dismiss()
         } else {
-          statusBanner = ("保存失败，请检查后端连接或文件状态", .bad)
+          statusBanner = (L10n.tr("保存失败，请检查后端连接或文件状态"), .bad)
         }
       }
     } else {

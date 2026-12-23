@@ -5,24 +5,18 @@ import SwiftUI
 @MainActor
 @Observable
 final class AppPreferences {
-  /// 全量多语言国际化完成前的短期过渡开关：
-  /// 开启时将运行期实际生效语言与 `Locale` 强制解析为简体中文（`zh-Hans`），
-  /// 避免英文等系统语言命中 `Localizable.xcstrings` 中约 11% 旧词条导致界面中英混排；
-  /// 保留 `Language` 枚举与持久化结构，后续完成全量国际化后将此开关置为 `false` 即可平滑恢复多语言。
-  nonisolated static let isSimplifiedChineseTransitionLocked = true
-
-  /// 过渡期强制生效的纯净简体中文 `Locale`。
-  nonisolated static let simplifiedChineseLocale = Locale(identifier: "zh-Hans")
-
-  /// 当前运行期实际生效的应用语言（过渡期内强制为 `.simplifiedChinese`）。
-  var effectiveLanguage: Language {
-    Self.isSimplifiedChineseTransitionLocked ? .simplifiedChinese : language
+  /// 当前运行期实际生效的语言码（`"zh-Hans"` 或 `"en"`）。
+  var effectiveLanguageCode: String {
+    language.resolvedLanguageCode()
   }
 
-  /// 当前运行期实际生效的 `Locale`（过渡期内强制为 `zh-Hans`，不受历史 `UserDefaults` 值影响）。
+  /// 当前运行期实际生效的 `Locale`（始终解析为 `zh-Hans` 或 `en`，与 `AppLocalization` 保持严格一致）。
   var effectiveLocale: Locale {
-    Self.isSimplifiedChineseTransitionLocked ? Self.simplifiedChineseLocale : language.locale
+    Locale(identifier: effectiveLanguageCode)
   }
+
+  /// 语言修订号，每次语言变更递增，便于依赖语言切换的界面或测试显式感知变化。
+  var languageRevision: Int = 0
 
   enum Appearance: String, CaseIterable, Identifiable {
     case system
@@ -32,9 +26,9 @@ final class AppPreferences {
     var id: Self { self }
     var title: String {
       switch self {
-      case .system: "跟随系统"
-      case .light: "浅色"
-      case .dark: "深色"
+      case .system: L10n.tr("跟随系统")
+      case .light: L10n.tr("浅色")
+      case .dark: L10n.tr("深色")
       }
     }
 
@@ -51,33 +45,38 @@ final class AppPreferences {
     case system
     case simplifiedChinese
     case english
-    case russian
 
     var id: Self { self }
     var title: String {
       switch self {
-      case .system: "跟随系统"
+      case .system: L10n.tr("跟随系统")
       case .simplifiedChinese: "简体中文"
       case .english: "English"
-      case .russian: "Русский"
       }
     }
 
     var locale: Locale {
-      switch self {
-      case .system: .autoupdatingCurrent
-      case .simplifiedChinese: Locale(identifier: "zh-Hans")
-      case .english: Locale(identifier: "en")
-      case .russian: Locale(identifier: "ru")
-      }
+      Locale(identifier: resolvedLanguageCode())
     }
 
     var localeIdentifier: String? {
       switch self {
       case .system: nil
-      case .simplifiedChinese: "zh-Hans"
-      case .english: "en"
-      case .russian: "ru"
+      case .simplifiedChinese: AppLocalization.simplifiedChineseCode
+      case .english: AppLocalization.englishCode
+      }
+    }
+
+    nonisolated func resolvedLanguageCode(
+      preferredLanguages: [String] = Locale.preferredLanguages
+    ) -> String {
+      switch self {
+      case .system:
+        AppLocalization.resolveSystemLanguageCode(preferredLanguages: preferredLanguages)
+      case .simplifiedChinese:
+        AppLocalization.simplifiedChineseCode
+      case .english:
+        AppLocalization.englishCode
       }
     }
   }
@@ -92,10 +91,10 @@ final class AppPreferences {
 
     var title: String {
       switch self {
-      case .progressBackground: "卡片进度背景"
-      case .ringAndText: "配额环 + 摘要"
-      case .textOnly: "仅文字摘要"
-      case .hidden: "隐藏"
+      case .progressBackground: L10n.tr("卡片进度背景")
+      case .ringAndText: L10n.tr("配额环 + 摘要")
+      case .textOnly: L10n.tr("仅文字摘要")
+      case .hidden: L10n.tr("隐藏")
       }
     }
   }
@@ -160,7 +159,13 @@ final class AppPreferences {
   /// 主题/画布/材质修订号，用于驱动 AppKit 原生视图与动态语义色即时重绘。
   var themeRevision: Int = 0
   var language: Language {
-    didSet { defaults.set(language.rawValue, forKey: Keys.language) }
+    didSet {
+      defaults.set(language.rawValue, forKey: Keys.language)
+      languageRevision &+= 1
+      if syncsGlobalLocalization {
+        AppLocalization.setLanguageCode(effectiveLanguageCode)
+      }
+    }
   }
   var defaultLaunchSection: AppSection {
     didSet { defaults.set(defaultLaunchSection.rawValue, forKey: Keys.defaultLaunchSection) }
@@ -251,11 +256,13 @@ final class AppPreferences {
   }
 
   @ObservationIgnored private let defaults: UserDefaults
+  @ObservationIgnored private let syncsGlobalLocalization: Bool
   @ObservationIgnored private var hasExplicitQuotaDisplayModeOverride: Bool
   @ObservationIgnored private var isSyncingRemoteQuotaDisplayMode = false
 
-  init(defaults: UserDefaults = .standard) {
+  init(defaults: UserDefaults = .standard, syncsGlobalLocalization: Bool? = nil) {
     self.defaults = defaults
+    self.syncsGlobalLocalization = syncsGlobalLocalization ?? (defaults === UserDefaults.standard)
     appearance =
       Appearance(rawValue: defaults.string(forKey: Keys.appearance) ?? "") ?? .system
     themePalette =
@@ -275,8 +282,9 @@ final class AppPreferences {
       defaults.object(forKey: Keys.dockIconFollowsTheme) as? Bool ?? false
     brandFollowsIcon =
       defaults.object(forKey: Keys.brandFollowsIcon) as? Bool ?? true
+    // 未设置、历史遗留 "russian" 或未知值均安全回落为 .system（跟随系统）
     language =
-      Language(rawValue: defaults.string(forKey: Keys.language) ?? "") ?? .simplifiedChinese
+      Language(rawValue: defaults.string(forKey: Keys.language) ?? "") ?? .system
     defaultLaunchSection =
       AppSection(rawValue: defaults.string(forKey: Keys.defaultLaunchSection) ?? "")
       ?? .subscriptions
@@ -325,6 +333,14 @@ final class AppPreferences {
       quotaDisplayMode = resolvedProgressStyle == .background ? .progressBackground : .ringAndText
     }
     syncThemeRuntime(bumpRevision: false)
+    if self.syncsGlobalLocalization {
+      AppLocalization.setLanguageCode(effectiveLanguageCode)
+    }
+  }
+
+  /// 将当前语言偏好同步至全局 `AppLocalization` 运行时引擎。
+  func syncLocalization() {
+    AppLocalization.setLanguageCode(effectiveLanguageCode)
   }
 
   /// 点选主题配色预设：仅更新主题配色，严格保持用户当前选择的画布背景与卡片材质不变。
@@ -362,7 +378,7 @@ final class AppPreferences {
     selectedAppIcon = .original
     dockIconFollowsTheme = false
     brandFollowsIcon = true
-    language = .simplifiedChinese
+    language = .system
     defaultLaunchSection = .subscriptions
     subscriptionListViewMode = .singleColumn
     showFloatingRefreshButton = true

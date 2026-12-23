@@ -29,12 +29,12 @@ struct ProcessChainHelpSheet: View {
           Text(verbatim: navigationTitle)
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
-          Text("操作按自上而下顺序执行，支持可视化与 JSON 双模式双向同步")
+          Text(L10n.tr("操作按自上而下顺序执行，支持可视化与 JSON 双模式双向同步"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
         }
         Spacer()
-        Button("完成") { dismiss() }
+        Button(L10n.tr("完成")) { dismiss() }
           .buttonStyle(.secondary(.small))
           .keyboardShortcut(.cancelAction)
           .accessibilityIdentifier("关闭节点操作帮助")
@@ -65,8 +65,8 @@ struct ProcessChainHelpSheet: View {
 
   private var navigationTitle: String {
     switch content {
-    case .overview: "节点操作帮助"
-    case .process: "处理器说明"
+    case .overview: L10n.tr("节点操作帮助")
+    case .process: L10n.tr("处理器说明")
     }
   }
 
@@ -75,29 +75,29 @@ struct ProcessChainHelpSheet: View {
       VStack(alignment: .leading, spacing: 14) {
         helpRow(
           systemImage: "power",
-          title: "启用开关",
-          description: "控制处理器是否保存为启用状态。停用后配置仍会保留，但后端不会执行。"
+          title: L10n.tr("启用开关"),
+          description: L10n.tr("控制处理器是否保存为启用状态。停用后配置仍会保留，但后端不会执行。")
         )
         helpRow(
           systemImage: "eye",
-          title: "单步与链路预览",
-          description: "可自由排除某步仅用于本次即时预览，或直接点击单步「预览至此步」观察逐级变化，不会改动实际保存内容。"
+          title: L10n.tr("单步与链路预览"),
+          description: L10n.tr("可自由排除某步仅用于本次即时预览，或直接点击单步「预览至此步」观察逐级变化，不会改动实际保存内容。")
         )
         helpRow(
           systemImage: "arrow.up.arrow.down",
-          title: "拖拽重排",
-          description: "直接拖拽操作行或使用快捷上下移调整执行顺序；保存与预览均按当前顺序生效。"
+          title: L10n.tr("拖拽重排"),
+          description: L10n.tr("直接拖拽操作行或使用快捷上下移调整执行顺序；保存与预览均按当前顺序生效。")
         )
         helpRow(
           systemImage: "curlybraces",
-          title: "可视化 / JSON 双模式",
-          description: "随时切换至 JSON 原文模式使用高亮编辑器批量修改，并双向无损保留未知扩展字段。"
+          title: L10n.tr("可视化 / JSON 双模式"),
+          description: L10n.tr("随时切换至 JSON 原文模式使用高亮编辑器批量修改，并双向无损保留未知扩展字段。")
         )
       }
       .subStoreCard(padding: 16)
 
       SubStoreBanner(tone: .warn, systemImage: "info.circle") {
-        Text("「修改响应 (Response Transformer)」只在下载响应发送前执行，无法参与即时预览，因此其预览开关固定关闭。")
+        Text(L10n.tr("「修改响应 (Response Transformer)」只在下载响应发送前执行，无法参与即时预览，因此其预览开关固定关闭。"))
       }
     }
   }
@@ -106,22 +106,22 @@ struct ProcessChainHelpSheet: View {
     let definition = ProcessDefinition.definition(for: process.type)
     return VStack(alignment: .leading, spacing: 14) {
       VStack(alignment: .leading, spacing: 10) {
-        LabeledContent("处理器") {
+        LabeledContent(L10n.tr("处理器")) {
           Text(verbatim: definition?.title ?? process.type)
             .font(SubStoreTypography.body.weight(.medium))
             .foregroundStyle(SubStorePalette.ink)
         }
         Divider()
-        LabeledContent("类型标识") {
+        LabeledContent(L10n.tr("类型标识")) {
           Text(verbatim: process.type)
             .font(SubStoreTypography.code)
             .foregroundStyle(SubStorePalette.ink2)
             .textSelection(.enabled)
         }
         Divider()
-        LabeledContent("即时预览") {
+        LabeledContent(L10n.tr("即时预览")) {
           StatusPill(
-            ProcessPreviewContract.canPreview(process) ? "支持" : "不支持",
+            ProcessPreviewContract.canPreview(process) ? L10n.tr("支持") : L10n.tr("不支持"),
             tone: ProcessPreviewContract.canPreview(process) ? .ok : .warn
           )
         }
@@ -129,12 +129,12 @@ struct ProcessChainHelpSheet: View {
       .subStoreCard(padding: 16)
 
       VStack(alignment: .leading, spacing: 6) {
-        Text("功能说明")
+        Text(L10n.tr("功能说明"))
           .font(SubStoreTypography.section)
           .foregroundStyle(SubStorePalette.ink3)
         Text(
           verbatim: definition?.summary
-            ?? "这是后端提供的扩展处理器；参数会按原始 JSON 完整保留。"
+            ?? L10n.tr("这是后端提供的扩展处理器；参数会按原始 JSON 完整保留。")
         )
         .font(SubStoreTypography.body)
         .foregroundStyle(SubStorePalette.ink2)
@@ -145,7 +145,7 @@ struct ProcessChainHelpSheet: View {
 
       if !ProcessPreviewContract.canPreview(process) {
         SubStoreBanner(tone: .warn, systemImage: "eye.slash") {
-          Text("该处理器依赖真实下载响应阶段，保存后会生效，但即时预览会自动排除。")
+          Text(L10n.tr("该处理器依赖真实下载响应阶段，保存后会生效，但即时预览会自动排除。"))
         }
       }
     }

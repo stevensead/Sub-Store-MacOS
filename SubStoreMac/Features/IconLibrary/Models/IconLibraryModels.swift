@@ -158,19 +158,19 @@ enum IconLibraryError: LocalizedError, Equatable {
   var errorDescription: String? {
     switch self {
     case .invalidCollectionURL:
-      "请输入正确的 HTTP／HTTPS 图标仓库地址"
+      L10n.tr("请输入正确的 HTTP／HTTPS 图标仓库地址")
     case .invalidResponse:
-      "图标仓库返回了无效响应"
+      L10n.tr("图标仓库返回了无效响应")
     case .httpStatus(let status):
-      "图标仓库请求失败（HTTP \(status)）"
+      L10n.tr("图标仓库请求失败（HTTP %lld）", status)
     case .payloadTooLarge:
-      "图标仓库数据超过 20 MB 安全上限"
+      L10n.tr("图标仓库数据超过 20 MB 安全上限")
     case .invalidCollection:
-      "图标仓库缺少 icons 数组或图标链接"
+      L10n.tr("图标仓库缺少 icons 数组或图标链接")
     case .canceled:
-      "图标加载已取消"
+      L10n.tr("图标加载已取消")
     case .transport(let message):
-      "图标仓库连接失败：\(message)"
+      L10n.tr("图标仓库连接失败：%@", message)
     }
   }
 }

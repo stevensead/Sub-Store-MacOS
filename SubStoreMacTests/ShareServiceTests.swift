@@ -95,7 +95,7 @@ struct ShareServiceTests {
     let shares = try JSONDecoder().decode([ShareRecord].self, from: data)
 
     #expect(shares[0].createdDate == Date(timeIntervalSince1970: 1_710_000_000))
-    #expect(shares[0].expirationSummary == "已使用 3 / 20 次")
+    #expect(shares[0].expirationSummary == L10n.tr("已使用 %lld / %lld 次", 3, 20))
     #expect(shares[1].type == .unknown("future"))
     #expect(shares[1].effectiveExpirationMode == .unknown("future-expiration"))
   }
@@ -189,8 +189,9 @@ struct ShareServiceTests {
       Issue.record("新分享创建失败后应进入失败状态")
       return
     }
-    #expect(message.contains("旧分享已删除"))
-    #expect(message.contains("保留当前页面并重试"))
+    #expect(
+      message == L10n.tr("旧分享已删除，但新分享创建失败，请保留当前页面并重试：%@", "创建失败")
+    )
   }
 
   private func encodedObject(_ draft: ShareDraft) throws -> [String: Any] {

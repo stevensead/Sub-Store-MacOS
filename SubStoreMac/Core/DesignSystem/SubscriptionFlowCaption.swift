@@ -22,9 +22,9 @@ struct SubscriptionFlowCaption: View {
     case .available(let flow):
       return Self.formatFlowSummary(flow)
     case .loading:
-      return "正在获取流量…"
+      return L10n.tr("正在获取流量…")
     case .failed:
-      return showsFailureNotice ? "流量信息获取失败" : fallbackText
+      return showsFailureNotice ? L10n.tr("流量信息获取失败") : fallbackText
     case .unavailable, nil:
       return fallbackText
     }
@@ -35,9 +35,14 @@ struct SubscriptionFlowCaption: View {
     let total = SubStoreByteFormatter.string(fromByteCount: flow.total)
     var parts = ["\(used) / \(total)"]
     if let days = flow.remainingDays {
-      parts.append("剩 \(days) 天")
+      parts.append(L10n.tr("剩 %lld 天", days))
     } else if let date = flow.expiresDate {
-      parts.append(date.formatted(date: .numeric, time: .omitted))
+      parts.append(
+        date.formatted(
+          Date.FormatStyle(date: .numeric, time: .omitted)
+            .locale(AppLocalization.currentLocale)
+        )
+      )
     }
     if let planName = flow.planName?.trimmingCharacters(in: .whitespacesAndNewlines),
       !planName.isEmpty

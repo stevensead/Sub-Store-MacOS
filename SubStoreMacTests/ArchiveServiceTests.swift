@@ -81,7 +81,7 @@ struct ArchiveServiceTests {
       Issue.record("恢复冲突后应进入失败状态")
       return
     }
-    #expect(message.contains("归档条目已保留"))
+    #expect(message == L10n.tr("恢复失败，归档条目已保留：%@", "同名资源已存在"))
   }
 }
 

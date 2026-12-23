@@ -31,10 +31,10 @@ struct ArchiveListView: View {
 
     VStack(spacing: 0) {
       MacPageHeaderBar(
-        "归档",
-        subtitle: "\(store.entries.count) 条归档快照",
+        L10n.tr("归档"),
+        subtitle: L10n.tr("%lld 条归档快照", store.entries.count),
         searchText: $bindableStore.searchText,
-        searchPrompt: "搜索归档名称或备注"
+        searchPrompt: L10n.tr("搜索归档名称或备注")
       ) {
         headerActions
       }
@@ -47,7 +47,7 @@ struct ArchiveListView: View {
             cardCount: 6,
             showsFilterBar: true,
             showsMetricBand: false,
-            accessibilityLabelText: "正在加载归档回收站"
+            accessibilityLabelText: L10n.tr("正在加载归档回收站")
           )
           .transition(.opacity)
 
@@ -56,10 +56,10 @@ struct ArchiveListView: View {
             VStack(spacing: 16) {
               EmptyStateCard(
                 systemImage: "exclamationmark.triangle",
-                title: "归档加载失败",
+                title: L10n.tr("归档加载失败"),
                 message: "\(message)",
                 tone: .bad,
-                actionTitle: "重试",
+                actionTitle: L10n.tr("重试"),
                 actionSystemImage: "arrow.clockwise"
               ) {
                 Task { await store.load(force: true) }
@@ -93,42 +93,42 @@ struct ArchiveListView: View {
       switch action {
       case .restore(let entry):
         SubStoreConfirmSheet.attentionConfirm(
-          title: "恢复归档",
+          title: L10n.tr("恢复归档"),
           headingIcon: "arrow.uturn.backward.circle.fill",
           subject: SubStoreConfirmSheet.Subject(
             icon: entry.itemType.systemImage,
             name: entry.displayTitle,
             meta: "\(entry.itemType.title) · \(entry.sourceDescription)"
           ),
-          reason: "恢复后将自动同步刷新对应资源列表；如果已存在同名资源，恢复会失败并保留当前归档条目。",
-          confirmTitle: "确认恢复",
+          reason: L10n.tr("恢复后将自动同步刷新对应资源列表；如果已存在同名资源，恢复会失败并保留当前归档条目。"),
+          confirmTitle: L10n.tr("确认恢复"),
           confirmIcon: "arrow.uturn.backward"
         ) {
           perform(action)
         }
       case .delete(let entry):
         SubStoreConfirmSheet.destructive(
-          title: "永久删除归档",
+          title: L10n.tr("永久删除归档"),
           subject: SubStoreConfirmSheet.Subject(
             icon: entry.itemType.systemImage,
             name: entry.displayTitle,
             meta: "\(entry.itemType.title) · \(entry.sourceDescription)"
           ),
-          reason: "彻底删除后无法恢复该归档快照。",
-          confirmTitle: "确认永久删除"
+          reason: L10n.tr("彻底删除后无法恢复该归档快照。"),
+          confirmTitle: L10n.tr("确认永久删除")
         ) {
           perform(action)
         }
       case .deleteSelected(let count):
         SubStoreConfirmSheet.destructive(
-          title: "批量永久删除归档",
+          title: L10n.tr("批量永久删除归档"),
           subject: SubStoreConfirmSheet.Subject(
             icon: "archivebox",
-            name: "已选 \(count) 条归档",
-            meta: "归档回收站清理"
+            name: L10n.tr("已选 %lld 条归档", count),
+            meta: L10n.tr("归档回收站清理")
           ),
-          reason: "将彻底清除所选的 \(count) 条归档快照，删除后无法恢复。",
-          confirmTitle: "确认永久删除"
+          reason: L10n.tr("将彻底清除所选的 %lld 条归档快照，删除后无法恢复。", count),
+          confirmTitle: L10n.tr("确认永久删除")
         ) {
           perform(action)
         }
@@ -155,7 +155,7 @@ struct ArchiveListView: View {
   @ViewBuilder
   private var headerActions: some View {
     if store.isSelectionMode {
-      Button("完成多选") {
+      Button(L10n.tr("完成多选")) {
         withAnimation(.snappy) {
           store.exitSelectionMode()
         }
@@ -164,9 +164,9 @@ struct ArchiveListView: View {
     } else {
       if !store.entries.isEmpty {
         MacHeaderActionButton(
-          title: "批量管理",
+          title: L10n.tr("批量管理"),
           systemImage: "checkmark.circle",
-          help: "进入批量恢复或彻底删除模式",
+          help: L10n.tr("进入批量恢复或彻底删除模式"),
           accessibilityIdentifierValue: "归档批量管理"
         ) {
           withAnimation(.snappy) {
@@ -176,10 +176,10 @@ struct ArchiveListView: View {
       }
 
       MacHeaderActionButton(
-        title: "刷新",
+        title: L10n.tr("刷新"),
         systemImage: "arrow.clockwise",
         isLoading: store.loadState == .refreshing,
-        help: "刷新归档列表（⌘R）",
+        help: L10n.tr("刷新归档列表（⌘R）"),
         accessibilityIdentifierValue: "刷新归档列表"
       ) {
         Task { await store.load(force: true) }
@@ -210,8 +210,8 @@ struct ArchiveListView: View {
         ScrollView {
           EmptyStateCard(
             systemImage: "archivebox",
-            title: "归档回收站为空",
-            message: "从订阅、文件、同步产物或分享列表移到归档的资源会暂存在这里，支持随时预览 JSON 快照与恢复。",
+            title: L10n.tr("归档回收站为空"),
+            message: L10n.tr("从订阅、文件、同步产物或分享列表移到归档的资源会暂存在这里，支持随时预览 JSON 快照与恢复。"),
             tone: .neutral
           )
           .frame(maxWidth: 520)
@@ -223,10 +223,10 @@ struct ArchiveListView: View {
         ScrollView {
           EmptyStateCard(
             systemImage: "magnifyingglass",
-            title: "没有匹配的归档",
-            message: "尝试更改搜索词或清除当前类型与标签筛选。",
+            title: L10n.tr("没有匹配的归档"),
+            message: L10n.tr("尝试更改搜索词或清除当前类型与标签筛选。"),
             tone: .neutral,
-            actionTitle: "清除筛选",
+            actionTitle: L10n.tr("清除筛选"),
             actionSystemImage: "xmark.circle"
           ) {
             store.clearFilters()
@@ -265,7 +265,7 @@ struct ArchiveListView: View {
             }
             if !unknown.isEmpty {
               SubStoreSectionTitle(
-                "未知类型",
+                L10n.tr("未知类型"),
                 count: unknown.count,
                 topPadding: visibleKnownTypes.isEmpty
                   ? SubStoreMetrics.Spacing.sectionTopFirst
@@ -288,7 +288,7 @@ struct ArchiveListView: View {
   private var typeFilterRow: some View {
     ScrollView(.horizontal) {
       HStack(spacing: 8) {
-        SubStoreFilterChip("全部类型", selected: selectedItemType == nil) {
+        SubStoreFilterChip(L10n.tr("全部类型"), selected: selectedItemType == nil) {
           selectedItemType = nil
         }
         ForEach(ArchiveItemType.knownCases, id: \.self) { type in
@@ -313,7 +313,7 @@ struct ArchiveListView: View {
   private var tagFilterRow: some View {
     ScrollView(.horizontal) {
       HStack(spacing: 8) {
-        SubStoreFilterChip("全部标签", selected: store.selectedTag == nil) {
+        SubStoreFilterChip(L10n.tr("全部标签"), selected: store.selectedTag == nil) {
           store.selectedTag = nil
         }
         ForEach(store.tags, id: \.self) { tag in
@@ -352,14 +352,14 @@ struct ArchiveListView: View {
       }
     )
     .contextMenu {
-      Button("查看 JSON 快照…", systemImage: "curlybraces") {
+      Button(L10n.tr("查看 JSON 快照…"), systemImage: "curlybraces") {
         snapshotEntry = entry
       }
-      Button("恢复到原列表", systemImage: "arrow.uturn.backward") {
+      Button(L10n.tr("恢复到原列表"), systemImage: "arrow.uturn.backward") {
         pendingAction = .restore(entry)
       }
       Divider()
-      Button("彻底删除…", systemImage: "trash", role: .destructive) {
+      Button(L10n.tr("彻底删除…"), systemImage: "trash", role: .destructive) {
         pendingAction = .delete(entry)
       }
     }
@@ -371,14 +371,14 @@ struct ArchiveListView: View {
   private var selectionTray: some View {
     if store.isSelectionMode {
       FormBottomActionBar {
-        Button("全选") {
+        Button(L10n.tr("全选")) {
           store.toggleSelectAll()
         }
         .buttonStyle(.secondary(.regular))
 
         Spacer()
 
-        Button("取消") {
+        Button(L10n.tr("取消")) {
           withAnimation(.snappy) {
             store.exitSelectionMode()
           }
@@ -393,7 +393,7 @@ struct ArchiveListView: View {
             }
           }
         } label: {
-          Label("恢复 (\(store.selectedIDs.count))", systemImage: "arrow.uturn.backward")
+          Label(L10n.tr("恢复 (%lld)", store.selectedIDs.count), systemImage: "arrow.uturn.backward")
         }
         .buttonStyle(.primary(.regular))
         .disabled(store.selectedIDs.isEmpty)
@@ -401,7 +401,7 @@ struct ArchiveListView: View {
         Button {
           pendingAction = .deleteSelected(count: store.selectedIDs.count)
         } label: {
-          Label("彻底删除 (\(store.selectedIDs.count))", systemImage: "trash")
+          Label(L10n.tr("彻底删除 (%lld)", store.selectedIDs.count), systemImage: "trash")
         }
         .buttonStyle(.danger(.regular))
         .disabled(store.selectedIDs.isEmpty)
@@ -413,7 +413,12 @@ struct ArchiveListView: View {
 
   private func archiveDetail(_ entry: ArchiveEntry) -> String {
     if let date = entry.archivedDate {
-      return "归档于 \(date.formatted(.relative(presentation: .named)))"
+      return L10n.tr(
+        "归档于 %@",
+        date.formatted(
+          Date.RelativeFormatStyle(presentation: .named, locale: AppLocalization.currentLocale)
+        )
+      )
     }
     return entry.sourceDescription
   }
@@ -467,7 +472,7 @@ private struct ArchiveCardItemView: View {
       fixedHeight: SubStoreResourceCardHeight.share,
       isSelected: isSelected,
       onPrimaryTap: onOpen,
-      primaryTapAccessibilityLabel: "查看归档 \(entry.displayTitle) 快照"
+      primaryTapAccessibilityLabel: L10n.tr("查看归档 %@ 快照", entry.displayTitle)
     ) {
       HStack(alignment: .center, spacing: 10) {
         if isSelectionMode {
@@ -538,7 +543,7 @@ private struct ArchiveCardItemView: View {
           Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
             .font(SubStoreTypography.icon(12, .medium))
             .foregroundStyle(isSelected ? SubStorePalette.control : SubStorePalette.ink3)
-          Text(isSelected ? "已加入批量操作" : "点击卡片勾选")
+          Text(isSelected ? L10n.tr("已加入批量操作") : L10n.tr("点击卡片勾选"))
             .font(SubStoreTypography.scaled(11.5, .medium, relativeTo: .caption))
             .foregroundStyle(isSelected ? SubStorePalette.control : SubStorePalette.ink3)
           Spacer(minLength: 4)
@@ -546,28 +551,28 @@ private struct ArchiveCardItemView: View {
       } else {
         HStack(spacing: 4) {
           ResourceCardFooterButton(
-            "恢复",
+            L10n.tr("恢复"),
             systemImage: "arrow.uturn.backward",
             style: .primary,
-            helpText: "一键恢复此归档",
+            helpText: L10n.tr("一键恢复此归档"),
             action: onRestore
           )
 
           ResourceCardFooterButton(
-            "快照",
+            L10n.tr("快照"),
             systemImage: "curlybraces",
             style: .secondary,
-            helpText: "查看 JSON 快照",
+            helpText: L10n.tr("查看 JSON 快照"),
             action: onOpen
           )
 
           Spacer(minLength: 4)
 
           ResourceCardFooterButton(
-            "删除",
+            L10n.tr("删除"),
             systemImage: "trash",
             style: .secondary,
-            helpText: "彻底删除此归档",
+            helpText: L10n.tr("彻底删除此归档"),
             action: onDelete
           )
         }

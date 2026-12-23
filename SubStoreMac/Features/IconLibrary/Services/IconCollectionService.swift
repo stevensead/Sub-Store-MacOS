@@ -62,7 +62,7 @@ struct IconCollectionService: IconCollectionLoading, Sendable {
       let name =
         nonempty(object["name"] as? String)
         ?? nonempty(URL(string: url)?.deletingPathExtension().lastPathComponent)
-        ?? "未命名图标"
+        ?? L10n.tr("未命名图标")
       return IconLibraryItem(name: name, url: url, systemImage: nil)
     }
     guard !rawIcons.isEmpty ? !icons.isEmpty : true else {
@@ -71,7 +71,7 @@ struct IconCollectionService: IconCollectionLoading, Sendable {
     return IconLibraryCollection(
       name: nonempty(object["name"] as? String)
         ?? sourceURL.host
-        ?? "自定义图标仓库",
+        ?? L10n.tr("自定义图标仓库"),
       description: (object["description"] as? String)?
         .trimmingCharacters(in: .whitespacesAndNewlines)
         ?? "",

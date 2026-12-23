@@ -156,19 +156,51 @@ struct AppUpdateServiceTests {
     #expect(!service2.autoCheckUpdates)
 
     let now = Date(timeIntervalSince1970: 1_770_000_000)
-    #expect(AppUpdateService.relativeLastCheckedText(for: nil, now: now) == "尚未检查更新")
+    #expect(AppUpdateService.relativeLastCheckedText(for: nil, now: now) == L10n.tr("尚未检查更新"))
     #expect(
       AppUpdateService.relativeLastCheckedText(for: now.addingTimeInterval(-12), now: now)
-        == "上次检查：刚刚"
+        == L10n.tr("上次检查：刚刚")
     )
     #expect(
       AppUpdateService.relativeLastCheckedText(for: now.addingTimeInterval(-300), now: now)
-        == "上次检查：5 分钟前"
+        == L10n.tr("上次检查：%lld 分钟前", 5)
     )
     #expect(
       AppUpdateService.relativeLastCheckedText(for: now.addingTimeInterval(-7_200), now: now)
-        == "上次检查：2 小时前"
+        == L10n.tr("上次检查：%lld 小时前", 2)
     )
+
+    AppLocalization.withLanguage("zh-Hans") {
+      #expect(AppUpdateService.relativeLastCheckedText(for: nil, now: now) == "尚未检查更新")
+      #expect(
+        AppUpdateService.relativeLastCheckedText(for: now.addingTimeInterval(-12), now: now)
+          == "上次检查：刚刚"
+      )
+      #expect(
+        AppUpdateService.relativeLastCheckedText(for: now.addingTimeInterval(-300), now: now)
+          == "上次检查：5 分钟前"
+      )
+      #expect(
+        AppUpdateService.relativeLastCheckedText(for: now.addingTimeInterval(-7_200), now: now)
+          == "上次检查：2 小时前"
+      )
+    }
+
+    AppLocalization.withLanguage("en") {
+      #expect(AppUpdateService.relativeLastCheckedText(for: nil, now: now) == "Not checked yet")
+      #expect(
+        AppUpdateService.relativeLastCheckedText(for: now.addingTimeInterval(-12), now: now)
+          == "Last checked: Just now"
+      )
+      #expect(
+        AppUpdateService.relativeLastCheckedText(for: now.addingTimeInterval(-300), now: now)
+          == "Last checked: 5 minutes ago"
+      )
+      #expect(
+        AppUpdateService.relativeLastCheckedText(for: now.addingTimeInterval(-7_200), now: now)
+          == "Last checked: 2 hours ago"
+      )
+    }
   }
 
   @Test
@@ -237,7 +269,7 @@ struct AppUpdateServiceTests {
     )
     let state404 = await svc404.checkForUpdates(manual: true)
     #expect(state404 == .noReleasePublished)
-    #expect(svc404.statusHeadline == "已是最新版本")
+    #expect(svc404.statusHeadline == L10n.tr("已是最新版本"))
 
     // 4. 限流（403）：静默检查保持安静，手动检查展示明确提示
     let svcRateLimited = AppUpdateService(
@@ -252,7 +284,7 @@ struct AppUpdateServiceTests {
     }
     let manualState = await svcRateLimited.checkForUpdates(manual: true)
     if case .failed(let msg) = manualState {
-      #expect(msg.contains("频率受限"))
+      #expect(msg == L10n.tr("GitHub API 访问频率受限，请稍后再试"))
     } else {
       Issue.record("手动检查遇限流应返回 failed，实际 \(manualState)")
     }

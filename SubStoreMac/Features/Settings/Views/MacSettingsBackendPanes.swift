@@ -75,9 +75,9 @@ struct MacSyncBackupSettingsPane: View {
 
   private var lastSyncSummary: String {
     if let syncDate = store.settings.syncDate {
-      return "上次云端同步：\(syncDate.formatted(date: .abbreviated, time: .shortened))"
+      return L10n.tr("上次云端同步：%@", syncDate.formatted(date: .abbreviated, time: .shortened))
     }
-    return "尚未记录云端同步时间"
+    return L10n.tr("尚未记录云端同步时间")
   }
 
   var body: some View {
@@ -92,7 +92,7 @@ struct MacSyncBackupSettingsPane: View {
           MacSettingsSkeletonView(
             groupRowCounts: [1, 1, 4, 3],
             showsFooter: true,
-            accessibilityLabelText: "正在加载同步与备份配置"
+            accessibilityLabelText: L10n.tr("正在加载同步与备份配置")
           )
           .transition(.opacity)
         } else {
@@ -100,20 +100,20 @@ struct MacSyncBackupSettingsPane: View {
             MacSettingsBackendLoadBanner(store: store, scopedProfile: scopedProfile)
 
             MacSettingsGroup(
-              "本地全量备份",
-              footnote: "导出包含所选后端全部订阅、文件、产物、分享、归档与设置的完整 JSON 快照。"
+              L10n.tr("本地全量备份"),
+              footnote: L10n.tr("导出包含所选后端全部订阅、文件、产物、分享、归档与设置的完整 JSON 快照。")
             ) {
               MacSettingsRow(
                 id: "sync.localBackup",
-                title: "原生 JSON 快照备份与恢复",
-                description: "使用系统保存/打开面板导出本地文件，或从本地 JSON / Base64 备份恢复",
+                title: L10n.tr("原生 JSON 快照备份与恢复"),
+                description: L10n.tr("使用系统保存/打开面板导出本地文件，或从本地 JSON / Base64 备份恢复"),
                 highlighted: searchResult.matchesItem("sync.localBackup")
               ) {
                 HStack(spacing: 8) {
                   Button {
                     Task { await exportLocalBackup() }
                   } label: {
-                    Label("导出备份", systemImage: "square.and.arrow.up")
+                    Label(L10n.tr("导出备份"), systemImage: "square.and.arrow.up")
                   }
                   .buttonStyle(.secondary(.small))
                   .disabled(isSubmitting || scopedProfile == nil)
@@ -122,7 +122,7 @@ struct MacSyncBackupSettingsPane: View {
                   Button {
                     openLocalBackupPanel()
                   } label: {
-                    Label("从文件恢复", systemImage: "square.and.arrow.down")
+                    Label(L10n.tr("从文件恢复"), systemImage: "square.and.arrow.down")
                   }
                   .buttonStyle(.secondary(.small))
                   .disabled(isSubmitting || scopedProfile == nil)
@@ -132,12 +132,12 @@ struct MacSyncBackupSettingsPane: View {
             }
 
             MacSettingsGroup(
-              "云端同步操作",
-              footnote: "执行上传或下载前，请先填写并保存下方同步凭据配置。"
+              L10n.tr("云端同步操作"),
+              footnote: L10n.tr("执行上传或下载前，请先填写并保存下方同步凭据配置。")
             ) {
               MacSettingsRow(
                 id: "sync.gistActions",
-                title: "GitHub Gist / GitLab Snippet 同步",
+                title: L10n.tr("GitHub Gist / GitLab Snippet 同步"),
                 description: lastSyncSummary,
                 highlighted: searchResult.matchesItem("sync.gistActions")
               ) {
@@ -145,7 +145,7 @@ struct MacSyncBackupSettingsPane: View {
                   Button {
                     confirmSheet = .uploadGist
                   } label: {
-                    Label("上传备份", systemImage: "icloud.and.arrow.up")
+                    Label(L10n.tr("上传备份"), systemImage: "icloud.and.arrow.up")
                   }
                   .buttonStyle(.primary(.small))
                   .disabled(isSubmitting || draft.gistToken.isEmpty)
@@ -158,7 +158,7 @@ struct MacSyncBackupSettingsPane: View {
                       confirmSheet = .downloadGist
                     }
                   } label: {
-                    Label("下载恢复", systemImage: "icloud.and.arrow.down")
+                    Label(L10n.tr("下载恢复"), systemImage: "icloud.and.arrow.down")
                   }
                   .buttonStyle(.secondary(.small))
                   .disabled(isSubmitting || draft.gistToken.isEmpty)
@@ -167,11 +167,11 @@ struct MacSyncBackupSettingsPane: View {
               }
             }
 
-            MacSettingsGroup("同步账号与凭据") {
+            MacSettingsGroup(L10n.tr("同步账号与凭据")) {
               MacSettingsRow(
                 id: "sync.credentials",
-                title: "同步平台",
-                description: "选择云端配置存储服务商",
+                title: L10n.tr("同步平台"),
+                description: L10n.tr("选择云端配置存储服务商"),
                 highlighted: searchResult.matchesItem("sync.credentials")
               ) {
                 SubStoreMenuSelect(
@@ -183,11 +183,11 @@ struct MacSyncBackupSettingsPane: View {
               }
 
               MacSettingsRow(
-                title: "GitHub / GitLab 用户名",
-                description: "用于定位云端 Gist / Snippet 归属账号"
+                title: L10n.tr("GitHub / GitLab 用户名"),
+                description: L10n.tr("用于定位云端 Gist / Snippet 归属账号")
               ) {
                 MacSettingsInputField(
-                  placeholder: "例如 sub-store-user",
+                  placeholder: L10n.tr("例如 sub-store-user"),
                   text: $draft.githubUser,
                   width: 220
                 )
@@ -195,7 +195,7 @@ struct MacSyncBackupSettingsPane: View {
 
               MacSettingsRow(
                 title: "Gist / Snippet Token",
-                description: "需具备 Gist / Snippet 读写权限，同步保存至系统钥匙串"
+                description: L10n.tr("需具备 Gist / Snippet 读写权限，同步保存至系统钥匙串")
               ) {
                 MacSettingsInputField(
                   placeholder: "ghp_… / glpat-…",
@@ -208,8 +208,8 @@ struct MacSyncBackupSettingsPane: View {
               }
 
               MacSettingsRow(
-                title: "上传编码方式",
-                description: "支持明文、Base64 或 age 端到端加密上传"
+                title: L10n.tr("上传编码方式"),
+                description: L10n.tr("支持明文、Base64 或 age 端到端加密上传")
               ) {
                 SubStoreMenuSelect(
                   selection: $draft.gistUpload,
@@ -220,8 +220,8 @@ struct MacSyncBackupSettingsPane: View {
               }
 
               MacSettingsRow(
-                title: "下载 Token 策略",
-                description: "从云端恢复备份时如何处理本地与远端 Token"
+                title: L10n.tr("下载 Token 策略"),
+                description: L10n.tr("从云端恢复备份时如何处理本地与远端 Token")
               ) {
                 SubStoreMenuSelect(
                   selection: $draft.gistDownloadTokenStrategy,
@@ -233,8 +233,8 @@ struct MacSyncBackupSettingsPane: View {
 
               if draft.gistUpload == .age {
                 MacSettingsRow(
-                  title: "age 解密私钥",
-                  description: "私钥仅同步至后端设置与本机钥匙串，不写入日志"
+                  title: L10n.tr("age 解密私钥"),
+                  description: L10n.tr("私钥仅同步至后端设置与本机钥匙串，不写入日志")
                 ) {
                   HStack(spacing: 6) {
                     MacSettingsInputField(
@@ -244,7 +244,7 @@ struct MacSyncBackupSettingsPane: View {
                       isMonospaced: true,
                       width: 196
                     )
-                    Button("密钥助手") {
+                    Button(L10n.tr("密钥助手")) {
                       showsAgeKeyHelper = true
                     }
                     .buttonStyle(.secondary(.small))
@@ -254,11 +254,11 @@ struct MacSyncBackupSettingsPane: View {
               }
             }
 
-            MacSettingsGroup("API 与加速代理") {
+            MacSettingsGroup(L10n.tr("API 与加速代理")) {
               MacSettingsRow(
                 id: "sync.apiProxy",
                 title: "GitHub API URL",
-                description: "默认 https://api.github.com，可替换为自建反代地址",
+                description: L10n.tr("默认 https://api.github.com，可替换为自建反代地址"),
                 highlighted: searchResult.matchesItem("sync.apiProxy")
               ) {
                 MacSettingsInputField(
@@ -270,8 +270,8 @@ struct MacSyncBackupSettingsPane: View {
               }
 
               MacSettingsRow(
-                title: "API 超时（毫秒）",
-                description: "云端同步接口请求超时上限"
+                title: L10n.tr("API 超时（毫秒）"),
+                description: L10n.tr("云端同步接口请求超时上限")
               ) {
                 MacSettingsInputField(
                   placeholder: "15000",
@@ -282,8 +282,8 @@ struct MacSyncBackupSettingsPane: View {
               }
 
               MacSettingsRow(
-                title: "Artifact 同步批次",
-                description: "单次批量上传同步产物的并发批大小"
+                title: L10n.tr("Artifact 同步批次"),
+                description: L10n.tr("单次批量上传同步产物的并发批大小")
               ) {
                 MacSettingsInputField(
                   placeholder: "5",
@@ -294,8 +294,8 @@ struct MacSyncBackupSettingsPane: View {
               }
 
               MacSettingsRow(
-                title: "GitHub Proxy（可选）",
-                description: "用于加速访问 GitHub 原始资源的镜像前缀"
+                title: L10n.tr("GitHub Proxy（可选）"),
+                description: L10n.tr("用于加速访问 GitHub 原始资源的镜像前缀")
               ) {
                 MacSettingsInputField(
                   placeholder: "https://mirror.example.com",
@@ -306,8 +306,8 @@ struct MacSyncBackupSettingsPane: View {
               }
 
               MacSettingsRow(
-                title: "Proxy 匹配正则（可选）",
-                description: "仅对匹配该正则的地址启用加速代理"
+                title: L10n.tr("Proxy 匹配正则（可选）"),
+                description: L10n.tr("仅对匹配该正则的地址启用加速代理")
               ) {
                 MacSettingsInputField(
                   placeholder: #"raw\.githubusercontent\.com"#,
@@ -320,10 +320,10 @@ struct MacSyncBackupSettingsPane: View {
 
             MacSettingsActionFooter(
               statusText: draft.isGitHubValid
-                ? "凭据与网络参数校验通过"
-                : "请检查超时、批次、API URL 或 age 私钥",
+                ? L10n.tr("凭据与网络参数校验通过")
+                : L10n.tr("请检查超时、批次、API URL 或 age 私钥"),
               isWarning: !draft.isGitHubValid,
-              buttonTitle: "保存同步配置",
+              buttonTitle: L10n.tr("保存同步配置"),
               isSubmitting: isSubmitting,
               isDisabled: !draft.isGitHubValid || scopedProfile == nil,
               accessibilityIdentifier: "保存 GitHub 配置"
@@ -340,44 +340,44 @@ struct MacSyncBackupSettingsPane: View {
       AgeKeyHelperSheet(value: $draft.ageSecretKey, mode: .secretKey)
         .environment(appState)
         .environment(notifications)
-        .environment(\.locale, preferences?.effectiveLocale ?? AppPreferences.simplifiedChineseLocale)
+        .environment(\.locale, preferences?.effectiveLocale ?? AppLocalization.currentLocale)
     }
     .sheet(item: $confirmSheet) { sheet in
       Group {
         switch sheet {
         case .uploadGist:
           SubStoreConfirmSheet.attentionConfirm(
-            title: "上传备份至云端",
+            title: L10n.tr("上传备份至云端"),
             headingIcon: "icloud.and.arrow.up.fill",
             subject: SubStoreConfirmSheet.Subject(
               icon: "icloud.and.arrow.up",
               name: "\(syncPlatformBinding.wrappedValue.title) · \(draft.gistUpload.title)",
-              meta: draft.githubUser.isEmpty ? "当前已配置账号" : draft.githubUser
+              meta: draft.githubUser.isEmpty ? L10n.tr("当前已配置账号") : draft.githubUser
             ),
-            reason: "将使用当前所选后端数据覆盖云端备份快照，请确认已保存最新的 Token 与编码设置。",
-            confirmTitle: "确认上传",
+            reason: L10n.tr("将使用当前所选后端数据覆盖云端备份快照，请确认已保存最新的 Token 与编码设置。"),
+            confirmTitle: L10n.tr("确认上传"),
             confirmIcon: "icloud.and.arrow.up"
           ) {
             Task { await store.syncGist(action: .upload) }
           }
         case .downloadGist:
           SubStoreConfirmSheet.destructive(
-            title: "从云端下载并覆盖恢复",
+            title: L10n.tr("从云端下载并覆盖恢复"),
             headingIcon: "icloud.and.arrow.down.fill",
             subject: SubStoreConfirmSheet.Subject(
               icon: "icloud.and.arrow.down",
-              name: "\(syncPlatformBinding.wrappedValue.title) 云端快照",
-              meta: "策略：\(draft.gistDownloadTokenStrategy.title)"
+              name: L10n.tr("%@ 云端快照", syncPlatformBinding.wrappedValue.title),
+              meta: L10n.tr("策略：%@", draft.gistDownloadTokenStrategy.title)
             ),
-            reason: "将从云端拉取备份并覆盖所选后端的全部资源与配置，建议先导出本地备份。",
-            confirmTitle: "确认下载恢复",
+            reason: L10n.tr("将从云端拉取备份并覆盖所选后端的全部资源与配置，建议先导出本地备份。"),
+            confirmTitle: L10n.tr("确认下载恢复"),
             confirmIcon: "icloud.and.arrow.down"
           ) {
             Task { await performDownloadGist(strategy: draft.gistDownloadTokenStrategy) }
           }
         case .restoreLocal(let candidate):
           SubStoreConfirmSheet.destructive(
-            title: "从本地备份恢复后端数据",
+            title: L10n.tr("从本地备份恢复后端数据"),
             headingIcon: "externaldrive.badge.checkmark",
             subject: SubStoreConfirmSheet.Subject(
               icon: "doc.text",
@@ -387,8 +387,8 @@ struct MacSyncBackupSettingsPane: View {
                 countStyle: .file
               )
             ),
-            reason: "恢复将覆盖所选后端的全部订阅、文件、产物、分享、归档与设置，此操作无法撤销。",
-            confirmTitle: "确认恢复",
+            reason: L10n.tr("恢复将覆盖所选后端的全部订阅、文件、产物、分享、归档与设置，此操作无法撤销。"),
+            confirmTitle: L10n.tr("确认恢复"),
             confirmIcon: "arrow.uturn.backward"
           ) {
             Task {
@@ -402,31 +402,31 @@ struct MacSyncBackupSettingsPane: View {
           }
         }
       }
-      .environment(\.locale, preferences?.effectiveLocale ?? AppPreferences.simplifiedChineseLocale)
+      .environment(\.locale, preferences?.effectiveLocale ?? AppLocalization.currentLocale)
     }
     .confirmationDialog(
-      "选择下载备份时的 Token 合并策略",
+      L10n.tr("选择下载备份时的 Token 合并策略"),
       isPresented: $showsTokenStrategyDialog,
       titleVisibility: .visible
     ) {
-      Button("保留本地 Gist Token") {
+      Button(L10n.tr("保留本地 Gist Token")) {
         Task { await performDownloadGist(strategy: .keep) }
       }
-      Button("使用远程备份中的 Token", role: .destructive) {
+      Button(L10n.tr("使用远程备份中的 Token"), role: .destructive) {
         Task { await performDownloadGist(strategy: .overwrite) }
       }
-      Button("取消", role: .cancel) {}
+      Button(L10n.tr("取消"), role: .cancel) {}
     } message: {
-      Text("下载云端备份将覆盖本地资源配置，请选择如何处理本地与云端的 Gist Token。")
+      Text(L10n.tr("下载云端备份将覆盖本地资源配置，请选择如何处理本地与云端的 Gist Token。"))
     }
     .alert(
-      "无法读取本地备份",
+      L10n.tr("无法读取本地备份"),
       isPresented: Binding(
         get: { localBackupError != nil },
         set: { if !$0 { localBackupError = nil } }
       )
     ) {
-      Button("好") { localBackupError = nil }
+      Button(L10n.tr("好")) { localBackupError = nil }
     } message: {
       Text(localBackupError ?? "")
     }
@@ -453,18 +453,18 @@ struct MacSyncBackupSettingsPane: View {
     panel.allowedContentTypes = [.json]
     panel.canCreateDirectories = true
     panel.nameFieldStringValue = payload.filename
-    panel.title = "导出 Sub-Store 本地全量备份"
-    panel.message = "备份包含当前所选后端的全部订阅、文件、产物、分享、归档与设置"
+    panel.title = L10n.tr("导出 Sub-Store 本地全量备份")
+    panel.message = L10n.tr("备份包含当前所选后端的全部订阅、文件、产物、分享、归档与设置")
     guard panel.runModal() == .OK, let destination = panel.url else { return }
     do {
       try payload.data.write(to: destination, options: .atomic)
       notifications.show(
-        title: "已导出本地备份至 \(destination.lastPathComponent)",
+        title: L10n.tr("已导出本地备份至 %@", destination.lastPathComponent),
         kind: .success,
         channel: "settings.backup.export"
       )
     } catch {
-      localBackupError = "写入备份文件失败：\(error.localizedDescription)"
+      localBackupError = L10n.tr("写入备份文件失败：%@", error.localizedDescription)
     }
   }
 
@@ -473,8 +473,8 @@ struct MacSyncBackupSettingsPane: View {
     panel.allowedContentTypes = [.json, .plainText]
     panel.allowsMultipleSelection = false
     panel.canChooseDirectories = false
-    panel.title = "选择 Sub-Store 备份文件"
-    panel.message = "支持完整 JSON 或 Base64 编码的 Sub-Store 备份文件（上限 20 MB）"
+    panel.title = L10n.tr("选择 Sub-Store 备份文件")
+    panel.message = L10n.tr("支持完整 JSON 或 Base64 编码的 Sub-Store 备份文件（上限 20 MB）")
     guard panel.runModal() == .OK, let url = panel.url else { return }
     prepareLocalBackupRestore(from: url)
   }
@@ -487,7 +487,7 @@ struct MacSyncBackupSettingsPane: View {
     do {
       let data = try Data(contentsOf: url)
       guard !data.isEmpty else {
-        localBackupError = "所选备份文件为空"
+        localBackupError = L10n.tr("所选备份文件为空")
         return
       }
       confirmSheet = .restoreLocal(
@@ -498,7 +498,7 @@ struct MacSyncBackupSettingsPane: View {
         )
       )
     } catch {
-      localBackupError = "读取文件失败：\(error.localizedDescription)"
+      localBackupError = L10n.tr("读取文件失败：%@", error.localizedDescription)
     }
   }
 }
@@ -533,22 +533,22 @@ struct MacRequestNetworkSettingsPane: View {
           MacSettingsSkeletonView(
             groupRowCounts: [4, 2],
             showsFooter: true,
-            accessibilityLabelText: "正在加载请求与网络配置"
+            accessibilityLabelText: L10n.tr("正在加载请求与网络配置")
           )
           .transition(.opacity)
         } else {
           VStack(alignment: .leading, spacing: 20) {
             MacSettingsBackendLoadBanner(store: store, scopedProfile: scopedProfile)
 
-            MacSettingsGroup("默认网络参数") {
+            MacSettingsGroup(L10n.tr("默认网络参数")) {
               MacSettingsRow(
                 id: "request.proxy",
-                title: "默认代理 / 策略",
-                description: "后端拉取远程订阅与文件时默认使用的代理或策略名",
+                title: L10n.tr("默认代理 / 策略"),
+                description: L10n.tr("后端拉取远程订阅与文件时默认使用的代理或策略名"),
                 highlighted: searchResult.matchesItem("request.proxy")
               ) {
                 MacSettingsInputField(
-                  placeholder: "例如 DIRECT（可选）",
+                  placeholder: L10n.tr("例如 DIRECT（可选）"),
                   text: $draft.defaultProxy,
                   width: 230
                 )
@@ -556,24 +556,24 @@ struct MacRequestNetworkSettingsPane: View {
 
               MacSettingsRow(
                 id: "request.userAgent",
-                title: "默认 User-Agent",
-                description: "拉取外部订阅源时发送的全局默认 User-Agent",
+                title: L10n.tr("默认 User-Agent"),
+                description: L10n.tr("拉取外部订阅源时发送的全局默认 User-Agent"),
                 highlighted: searchResult.matchesItem("request.userAgent")
               ) {
                 MacSettingsInputField(
-                  placeholder: "例如 clash.meta（可选）",
+                  placeholder: L10n.tr("例如 clash.meta（可选）"),
                   text: $draft.defaultUserAgent,
                   width: 230
                 )
               }
 
               MacSettingsRow(
-                title: "默认流量 User-Agent",
-                description: "查询订阅流量响应头时专用 User-Agent（可选）",
+                title: L10n.tr("默认流量 User-Agent"),
+                description: L10n.tr("查询订阅流量响应头时专用 User-Agent（可选）"),
                 highlighted: searchResult.matchesItem("request.userAgent")
               ) {
                 MacSettingsInputField(
-                  placeholder: "查询流量专用 UA（可选）",
+                  placeholder: L10n.tr("查询流量专用 UA（可选）"),
                   text: $draft.defaultFlowUserAgent,
                   width: 230
                 )
@@ -581,8 +581,8 @@ struct MacRequestNetworkSettingsPane: View {
 
               MacSettingsRow(
                 id: "request.timeout",
-                title: "默认请求超时（毫秒）",
-                description: "单次外部网络请求的超时上限",
+                title: L10n.tr("默认请求超时（毫秒）"),
+                description: L10n.tr("单次外部网络请求的超时上限"),
                 highlighted: searchResult.matchesItem("request.timeout")
               ) {
                 MacSettingsInputField(
@@ -595,13 +595,13 @@ struct MacRequestNetworkSettingsPane: View {
             }
 
             MacSettingsGroup(
-              "后端并发控制",
-              footnote: "并发数必须为正整数，等待时间可设为 0 毫秒。"
+              L10n.tr("后端并发控制"),
+              footnote: L10n.tr("并发数必须为正整数，等待时间可设为 0 毫秒。")
             ) {
               MacSettingsRow(
                 id: "request.concurrency",
-                title: "后端最大并发数",
-                description: "限制后端同时拉取上游订阅的最大并发连接数",
+                title: L10n.tr("后端最大并发数"),
+                description: L10n.tr("限制后端同时拉取上游订阅的最大并发连接数"),
                 highlighted: searchResult.matchesItem("request.concurrency")
               ) {
                 MacSettingsInputField(
@@ -613,8 +613,8 @@ struct MacRequestNetworkSettingsPane: View {
               }
 
               MacSettingsRow(
-                title: "并发等待时间（毫秒）",
-                description: "超出并发上限后批次间的等待间隔",
+                title: L10n.tr("并发等待时间（毫秒）"),
+                description: L10n.tr("超出并发上限后批次间的等待间隔"),
                 highlighted: searchResult.matchesItem("request.concurrency")
               ) {
                 MacSettingsInputField(
@@ -628,10 +628,10 @@ struct MacRequestNetworkSettingsPane: View {
 
             MacSettingsActionFooter(
               statusText: draft.isRequestValid
-                ? "网络与并发参数校验通过"
-                : "请检查超时、并发数和等待时间数值",
+                ? L10n.tr("网络与并发参数校验通过")
+                : L10n.tr("请检查超时、并发数和等待时间数值"),
               isWarning: !draft.isRequestValid,
-              buttonTitle: "保存请求配置",
+              buttonTitle: L10n.tr("保存请求配置"),
               isSubmitting: isSubmitting,
               isDisabled: !draft.isRequestValid || scopedProfile == nil,
               accessibilityIdentifier: "保存请求配置"
@@ -688,18 +688,18 @@ struct MacCacheLogsSettingsPane: View {
           MacSettingsSkeletonView(
             groupRowCounts: [4, 2, 2],
             showsFooter: true,
-            accessibilityLabelText: "正在加载缓存与日志配置"
+            accessibilityLabelText: L10n.tr("正在加载缓存与日志配置")
           )
           .transition(.opacity)
         } else {
           VStack(alignment: .leading, spacing: 20) {
             MacSettingsBackendLoadBanner(store: store, scopedProfile: scopedProfile)
 
-            MacSettingsGroup("运行时缓存参数") {
+            MacSettingsGroup(L10n.tr("运行时缓存参数")) {
               MacSettingsRow(
                 id: "cache.ttl",
-                title: "缓存阈值（字节）",
-                description: "单条缓存内容允许写入缓存的最大字节数",
+                title: L10n.tr("缓存阈值（字节）"),
+                description: L10n.tr("单条缓存内容允许写入缓存的最大字节数"),
                 highlighted: searchResult.matchesItem("cache.ttl")
               ) {
                 MacSettingsInputField(
@@ -711,8 +711,8 @@ struct MacCacheLogsSettingsPane: View {
               }
 
               MacSettingsRow(
-                title: "资源缓存 TTL（毫秒）",
-                description: "远程订阅与文件正文的缓存有效时长",
+                title: L10n.tr("资源缓存 TTL（毫秒）"),
+                description: L10n.tr("远程订阅与文件正文的缓存有效时长"),
                 highlighted: searchResult.matchesItem("cache.ttl")
               ) {
                 MacSettingsInputField(
@@ -724,8 +724,8 @@ struct MacCacheLogsSettingsPane: View {
               }
 
               MacSettingsRow(
-                title: "响应头缓存 TTL（毫秒）",
-                description: "订阅流量响应头信息的缓存有效时长",
+                title: L10n.tr("响应头缓存 TTL（毫秒）"),
+                description: L10n.tr("订阅流量响应头信息的缓存有效时长"),
                 highlighted: searchResult.matchesItem("cache.ttl")
               ) {
                 MacSettingsInputField(
@@ -737,8 +737,8 @@ struct MacCacheLogsSettingsPane: View {
               }
 
               MacSettingsRow(
-                title: "脚本缓存 TTL（毫秒）",
-                description: "远程加工脚本文件的缓存有效时长",
+                title: L10n.tr("脚本缓存 TTL（毫秒）"),
+                description: L10n.tr("远程加工脚本文件的缓存有效时长"),
                 highlighted: searchResult.matchesItem("cache.ttl")
               ) {
                 MacSettingsInputField(
@@ -751,13 +751,13 @@ struct MacCacheLogsSettingsPane: View {
             }
 
             MacSettingsGroup(
-              "后端日志持久化",
-              footnote: "设置为 0 将禁用后端持久日志记录。"
+              L10n.tr("后端日志持久化"),
+              footnote: L10n.tr("设置为 0 将禁用后端持久日志记录。")
             ) {
               MacSettingsRow(
                 id: "cache.logs",
-                title: "最大持久日志条数",
-                description: "后端保留的持久化运行日志条数上限",
+                title: L10n.tr("最大持久日志条数"),
+                description: L10n.tr("后端保留的持久化运行日志条数上限"),
                 highlighted: searchResult.matchesItem("cache.logs")
               ) {
                 MacSettingsInputField(
@@ -769,10 +769,10 @@ struct MacCacheLogsSettingsPane: View {
               }
 
               MacSettingsRow(
-                title: "查看后端实时日志",
-                description: "跳转至日志工作区检索、筛选或导出 .log 文件"
+                title: L10n.tr("查看后端实时日志"),
+                description: L10n.tr("跳转至日志工作区检索、筛选或导出 .log 文件")
               ) {
-                Button("打开日志工作区") {
+                Button(L10n.tr("打开日志工作区")) {
                   coordinator.select(.logs)
                   onDismissModal?()
                 }
@@ -780,14 +780,14 @@ struct MacCacheLogsSettingsPane: View {
               }
             }
 
-            MacSettingsGroup("缓存与数据维护") {
+            MacSettingsGroup(L10n.tr("缓存与数据维护")) {
               MacSettingsRow(
                 id: "cache.maintenance",
-                title: "清理后端缓存",
-                description: "刷新 Artifact Store 并清空资源、响应头与脚本运行时缓存",
+                title: L10n.tr("清理后端缓存"),
+                description: L10n.tr("刷新 Artifact Store 并清空资源、响应头与脚本运行时缓存"),
                 highlighted: searchResult.matchesItem("cache.maintenance")
               ) {
-                Button("清理缓存…", role: .destructive) {
+                Button(L10n.tr("清理缓存…"), role: .destructive) {
                   showsClearCacheConfirm = true
                 }
                 .buttonStyle(.danger(.small))
@@ -796,10 +796,10 @@ struct MacCacheLogsSettingsPane: View {
               }
 
               MacSettingsRow(
-                title: "清空后端全部数据",
-                description: "永久清空当前所选后端的全部订阅、文件、产物、分享与归档"
+                title: L10n.tr("清空后端全部数据"),
+                description: L10n.tr("永久清空当前所选后端的全部订阅、文件、产物、分享与归档")
               ) {
-                Button("清空后端数据…", role: .destructive) {
+                Button(L10n.tr("清空后端数据…"), role: .destructive) {
                   showsClearBackendDataConfirm = true
                 }
                 .buttonStyle(.danger(.small))
@@ -809,10 +809,10 @@ struct MacCacheLogsSettingsPane: View {
 
             MacSettingsActionFooter(
               statusText: draft.isCacheValid
-                ? "缓存与日志参数校验通过"
-                : "TTL 必须为正数，日志上限不能为负数",
+                ? L10n.tr("缓存与日志参数校验通过")
+                : L10n.tr("TTL 必须为正数，日志上限不能为负数"),
               isWarning: !draft.isCacheValid,
-              buttonTitle: "保存缓存配置",
+              buttonTitle: L10n.tr("保存缓存配置"),
               isSubmitting: isSubmitting,
               isDisabled: !draft.isCacheValid || scopedProfile == nil,
               accessibilityIdentifier: "保存缓存配置"
@@ -827,32 +827,32 @@ struct MacCacheLogsSettingsPane: View {
     }
     .sheet(isPresented: $showsClearCacheConfirm) {
       SubStoreConfirmSheet.destructive(
-        title: "清理后端缓存",
+        title: L10n.tr("清理后端缓存"),
         headingIcon: "sparkles",
         subject: SubStoreConfirmSheet.Subject(
           icon: "internaldrive",
-          name: scopedProfile?.name ?? "当前后端",
-          meta: "Artifact Store、资源、响应头与脚本缓存"
+          name: scopedProfile?.name ?? L10n.tr("当前后端"),
+          meta: L10n.tr("Artifact Store、资源、响应头与脚本缓存")
         ),
-        reason: "Artifact Store 会刷新，资源、响应头和脚本缓存将被清空。",
-        confirmTitle: "确认清理",
+        reason: L10n.tr("Artifact Store 会刷新，资源、响应头和脚本缓存将被清空。"),
+        confirmTitle: L10n.tr("确认清理"),
         confirmIcon: "trash"
       ) {
         Task { await store.refreshCache() }
       }
-      .environment(\.locale, preferences?.effectiveLocale ?? AppPreferences.simplifiedChineseLocale)
+      .environment(\.locale, preferences?.effectiveLocale ?? AppLocalization.currentLocale)
     }
     .sheet(isPresented: $showsClearBackendDataConfirm) {
       SubStoreConfirmSheet.destructive(
-        title: "永久清空后端全部数据",
+        title: L10n.tr("永久清空后端全部数据"),
         headingIcon: "exclamationmark.triangle.fill",
         subject: SubStoreConfirmSheet.Subject(
           icon: "externaldrive.badge.xmark",
-          name: scopedProfile?.name ?? "当前后端全部数据",
-          meta: "订阅、文件、Artifact、分享、归档与设置"
+          name: scopedProfile?.name ?? L10n.tr("当前后端全部数据"),
+          meta: L10n.tr("订阅、文件、Artifact、分享、归档与设置")
         ),
-        reason: "所选后端的全部资源与设置都将被清空且无法撤销。建议先在「同步与备份」导出完整本地备份。",
-        confirmTitle: "清空全部数据"
+        reason: L10n.tr("所选后端的全部资源与设置都将被清空且无法撤销。建议先在「同步与备份」导出完整本地备份。"),
+        confirmTitle: L10n.tr("清空全部数据")
       ) {
         Task {
           if await store.clearBackendData(),
@@ -862,7 +862,7 @@ struct MacCacheLogsSettingsPane: View {
           }
         }
       }
-      .environment(\.locale, preferences?.effectiveLocale ?? AppPreferences.simplifiedChineseLocale)
+      .environment(\.locale, preferences?.effectiveLocale ?? AppLocalization.currentLocale)
     }
     .onChange(of: store.draft, initial: true) { _, updated in
       draft = updated
@@ -888,9 +888,9 @@ struct MacSettingsBackendLoadBanner: View {
       case .failed(let message):
         SubStoreBanner(tone: .bad, systemImage: "exclamationmark.triangle.fill") {
           HStack(spacing: 10) {
-            Text(verbatim: "读取「\(scopedProfile.name)」配置失败：\(message)")
+            Text(verbatim: L10n.tr("读取「%@」配置失败：%@", scopedProfile.name, message))
             Spacer(minLength: 4)
-            Button("重试") {
+            Button(L10n.tr("重试")) {
               Task { await store.load(force: true) }
             }
             .buttonStyle(.secondary(.small))
@@ -901,15 +901,17 @@ struct MacSettingsBackendLoadBanner: View {
         if isNonActive {
           SubStoreBanner(tone: .blue, systemImage: "server.rack") {
             Text(
-              verbatim:
-                "当前正在查看/编辑「\(scopedProfile.name)」的远端配置，不会影响主工作区当前活跃后端。"
+              verbatim: L10n.tr(
+                "当前正在查看/编辑「%@」的远端配置，不会影响主工作区当前活跃后端。",
+                scopedProfile.name
+              )
             )
           }
         }
       }
     } else {
       SubStoreBanner(tone: .warn, systemImage: "server.rack") {
-        Text("尚未连接任何后端实例，请先在「后端管理」中添加后端。")
+        Text(L10n.tr("尚未连接任何后端实例，请先在「后端管理」中添加后端。"))
       }
     }
   }

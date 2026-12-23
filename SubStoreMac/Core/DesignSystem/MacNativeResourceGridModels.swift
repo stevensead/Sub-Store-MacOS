@@ -330,7 +330,8 @@ final class MacNativeSectionHeaderView: NSView, NSCollectionViewElement {
       let config = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
       collapseButton.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
         .withSymbolConfiguration(config)
-      collapseButton.setAccessibilityLabel(section.isCollapsed ? "展开分组" : "折叠分组")
+      collapseButton.setAccessibilityLabel(
+        section.isCollapsed ? L10n.tr("展开分组") : L10n.tr("折叠分组"))
     } else {
       collapseButton.isHidden = true
     }

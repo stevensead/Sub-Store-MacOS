@@ -26,13 +26,13 @@ struct MacThemePaletteSettingsCard: View {
     )
 
     MacSettingsGroup(
-      "主题与配色",
-      footnote: "主题配色会联动全局强调色、选中态与丝绸流光色板，切换颜色时保持当前画布背景与卡片材质不变。"
+      L10n.tr("主题与配色"),
+      footnote: L10n.tr("主题配色会联动全局强调色、选中态与丝绸流光色板，切换颜色时保持当前画布背景与卡片材质不变。")
     ) {
       MacSettingsRow(
         id: "appearance.theme",
-        title: "外观模式",
-        description: "跟随 macOS 系统外观，或固定为浅色 / 深色界面",
+        title: L10n.tr("外观模式"),
+        description: L10n.tr("跟随 macOS 系统外观，或固定为浅色 / 深色界面"),
         highlighted: searchResult.matchesItem("appearance.theme")
       ) {
         SubStoreMenuSelect(
@@ -169,21 +169,25 @@ struct MacBackdropAndMaterialSettingsCard: View {
     let isDefaultSpeed = abs(preferences.flowSpeed - SubStoreThemeRuntime.defaultFlowSpeed) < 0.01
 
     MacSettingsGroup(
-      "流光背景与卡片材质",
-      footnote:
-        "缓流渐变由 macOS 15+ 原生 GPU 4×4 MeshGradient 60fps 渲染，"
-        + "窗口失焦、低电量或开启“减弱动态效果”时自动暂停；开启“降低透明度”时自动回退纯色。"
+      L10n.tr("流光背景与卡片材质"),
+      footnote: L10n.tr(
+        "缓流渐变由 macOS 15+ 原生 GPU 4×4 MeshGradient 60fps 渲染，窗口失焦、低电量或开启“减弱动态效果”时自动暂停；开启“降低透明度”时自动回退纯色。"
+      )
     ) {
       // 上半区：四档卡片材质
       VStack(alignment: .leading, spacing: 8) {
         HStack {
-          Text("卡片材质")
+          Text(L10n.tr("卡片材质"))
             .font(SubStoreTypography.scaled(12, .semibold, relativeTo: .footnote))
             .foregroundStyle(SubStorePalette.ink2)
           Spacer(minLength: 8)
-          Text(reduceTransparency ? "系统已开启降低透明度，自动退回纯色" : "开启渐变画布时立即呈现对应表面质感")
-            .font(SubStoreTypography.scaled(10.5, .regular, relativeTo: .caption2))
-            .foregroundStyle(SubStorePalette.ink3)
+          Text(
+            reduceTransparency
+              ? L10n.tr("系统已开启降低透明度，自动退回纯色")
+              : L10n.tr("开启渐变画布时立即呈现对应表面质感")
+          )
+          .font(SubStoreTypography.scaled(10.5, .regular, relativeTo: .caption2))
+          .foregroundStyle(SubStorePalette.ink3)
         }
 
         HStack(spacing: 8) {
@@ -202,11 +206,11 @@ struct MacBackdropAndMaterialSettingsCard: View {
       // 下半区：三档画布背景 + 动态流速滑条
       VStack(alignment: .leading, spacing: 10) {
         HStack {
-          Text("画布背景")
+          Text(L10n.tr("画布背景"))
             .font(SubStoreTypography.scaled(12, .semibold, relativeTo: .footnote))
             .foregroundStyle(SubStorePalette.ink2)
           Spacer(minLength: 8)
-          Text("丝绸双色曲面随当前主题配色实时联动")
+          Text(L10n.tr("丝绸双色曲面随当前主题配色实时联动"))
             .font(SubStoreTypography.scaled(10.5, .regular, relativeTo: .caption2))
             .foregroundStyle(SubStorePalette.ink3)
         }
@@ -221,10 +225,10 @@ struct MacBackdropAndMaterialSettingsCard: View {
           VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
               VStack(alignment: .leading, spacing: 2) {
-                Text("流动速度")
+                Text(L10n.tr("流动速度"))
                   .font(SubStoreTypography.scaled(12, .medium, relativeTo: .footnote))
                   .foregroundStyle(SubStorePalette.ink)
-                Text("在 0.5×–2.0× 克制范围内微调曲面流转快慢")
+                Text(L10n.tr("在 0.5×–2.0× 克制范围内微调曲面流转快慢"))
                   .font(SubStoreTypography.scaled(10.5, .regular, relativeTo: .caption2))
                   .foregroundStyle(SubStorePalette.ink3)
               }
@@ -248,11 +252,11 @@ struct MacBackdropAndMaterialSettingsCard: View {
               }
               .buttonStyle(.plain)
               .disabled(isDefaultSpeed)
-              .help("点击恢复默认速度 1.0×")
+              .help(L10n.tr("点击恢复默认速度 1.0×"))
             }
 
             HStack(spacing: 8) {
-              Text("慢")
+              Text(L10n.tr("慢"))
                 .font(SubStoreTypography.scaled(10.5, .regular, relativeTo: .caption2))
                 .foregroundStyle(SubStorePalette.ink3)
 
@@ -263,9 +267,9 @@ struct MacBackdropAndMaterialSettingsCard: View {
               )
               .controlSize(.small)
               .tint(accent)
-              .accessibilityLabel("流光流动速度")
+              .accessibilityLabel(L10n.tr("流光流动速度"))
 
-              Text("快")
+              Text(L10n.tr("快"))
                 .font(SubStoreTypography.scaled(10.5, .regular, relativeTo: .caption2))
                 .foregroundStyle(SubStorePalette.ink3)
             }
@@ -496,10 +500,10 @@ struct MacAppIconSettingsSection: View {
     @Bindable var bindablePreferences = preferences
 
     MacSettingsGroup(
-      "应用图标",
-      footnote:
-        "图标会立即应用在程序坞与 ⌘Tab 切换器里。退出应用后程序坞固定项与 Finder "
-        + "仍显示应用包内默认图标，Sub-Store 不会修改应用包以保持代码签名完整。"
+      L10n.tr("应用图标"),
+      footnote: L10n.tr(
+        "图标会立即应用在程序坞与 ⌘Tab 切换器里。退出应用后程序坞固定项与 Finder 仍显示应用包内默认图标，Sub-Store 不会修改应用包以保持代码签名完整。"
+      )
     ) {
       // 3D Coverflow 封面流主舞台 + 详情 + 胶囊选择按钮
       VStack(spacing: 0) {
@@ -532,8 +536,8 @@ struct MacAppIconSettingsSection: View {
       // 联动开关行
       MacSettingsRow(
         id: "appearance.dockIconFollowsTheme",
-        title: "程序坞图标随主题色",
-        description: "开启后程序坞图标自动使用当前主题双色渐变样式；关闭后使用上方选定的应用图标",
+        title: L10n.tr("程序坞图标随主题色"),
+        description: L10n.tr("开启后程序坞图标自动使用当前主题双色渐变样式；关闭后使用上方选定的应用图标"),
         highlighted: searchResult.matchesItem("appearance.dockIconFollowsTheme")
       ) {
         Toggle("", isOn: $bindablePreferences.dockIconFollowsTheme)
@@ -544,8 +548,8 @@ struct MacAppIconSettingsSection: View {
 
       MacSettingsRow(
         id: "appearance.brandFollowsIcon",
-        title: "应用内品牌标志跟随所选图标",
-        description: "侧边栏顶栏、冷启动动画页、连接引导页与「关于」页中的标志同步切换为所选风格",
+        title: L10n.tr("应用内品牌标志跟随所选图标"),
+        description: L10n.tr("侧边栏顶栏、冷启动动画页、连接引导页与「关于」页中的标志同步切换为所选风格"),
         highlighted: searchResult.matchesItem("appearance.brandFollowsIcon")
       ) {
         Toggle("", isOn: $bindablePreferences.brandFollowsIcon)
@@ -604,11 +608,11 @@ struct MacAppIconSettingsSection: View {
         }
 
         HStack {
-          arrowButton(systemImage: "chevron.left", label: "上一个图标") {
+          arrowButton(systemImage: "chevron.left", label: L10n.tr("上一个图标")) {
             stepFocus(by: -1)
           }
           Spacer()
-          arrowButton(systemImage: "chevron.right", label: "下一个图标") {
+          arrowButton(systemImage: "chevron.right", label: L10n.tr("下一个图标")) {
             stepFocus(by: 1)
           }
         }
@@ -676,14 +680,14 @@ struct MacAppIconSettingsSection: View {
           .foregroundStyle(SubStorePalette.ink)
 
         if isCurrent {
-          Text("当前图标")
+          Text(L10n.tr("当前图标"))
             .font(SubStoreTypography.scaled(10, .bold, relativeTo: .caption2))
             .foregroundStyle(accentColor)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
             .background(Capsule().fill(accentColor.opacity(0.14)))
         } else if preferences.dockIconFollowsTheme && preferences.themePalette != .system {
-          Text("当前随主题色")
+          Text(L10n.tr("当前随主题色"))
             .font(SubStoreTypography.scaled(10, .bold, relativeTo: .caption2))
             .foregroundStyle(accentColor)
             .padding(.horizontal, 7)
@@ -725,7 +729,7 @@ struct MacAppIconSettingsSection: View {
           Image(systemName: "checkmark")
             .font(SubStoreTypography.icon(11, .bold))
         }
-        Text(verbatim: isCurrent ? "正在使用" : "使用此图标")
+        Text(verbatim: isCurrent ? L10n.tr("正在使用") : L10n.tr("使用此图标"))
           .font(SubStoreTypography.scaled(13, .semibold, relativeTo: .subheadline))
       }
       .foregroundStyle(isCurrent ? SubStorePalette.ink2 : onAccentInk)
@@ -789,7 +793,7 @@ struct MacAppIconSettingsSection: View {
     }
     preferences.selectedAppIcon = target
     notifications.show(
-      title: "已切换为「\(target.title)」图标",
+      title: L10n.tr("已切换为「%@」图标", target.title),
       kind: .success,
       channel: "settings.app-icon"
     )

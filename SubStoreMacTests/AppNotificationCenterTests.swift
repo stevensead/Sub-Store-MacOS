@@ -21,7 +21,7 @@ struct AppNotificationCenterTests {
     )
 
     let current = try #require(center.current)
-    #expect(current.title == "操作失败")
+    #expect(current.title == L10n.tr("操作失败"))
     #expect(current.content == "请求失败详情")
     #expect(current.kind == .error)
     #expect(current.duration == 10)

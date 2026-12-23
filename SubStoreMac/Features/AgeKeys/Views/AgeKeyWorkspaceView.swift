@@ -15,8 +15,8 @@ struct AgeKeyWorkspaceView: View {
   var body: some View {
     VStack(spacing: 0) {
       MacPageHeaderBar(
-        "Age 密钥",
-        subtitle: "X25519 与后量子 ML-KEM-768 密钥生成与公钥推导"
+        L10n.tr("Age 密钥"),
+        subtitle: L10n.tr("X25519 与后量子 ML-KEM-768 密钥生成与公钥推导")
       )
 
       ScrollView {
@@ -27,8 +27,8 @@ struct AgeKeyWorkspaceView: View {
             revealsSecretKey: $revealsSecretKey,
             mode: .publicKey,
             showsBackfillHint: false
-          ) { label, value in
-            copyKey(label: label, value: value)
+          ) { isSecret, label, value in
+            copyKey(isSecret: isSecret, label: label, value: value)
           }
         }
         .padding(24)
@@ -47,11 +47,12 @@ struct AgeKeyWorkspaceView: View {
     }
   }
 
-  private func copyKey(label: String, value: String) {
+  private func copyKey(isSecret: Bool, label: String, value: String) {
     ClipboardService.copy(value)
-    let isSecret = label.contains("私钥")
     notifications.show(
-      title: isSecret ? "已复制 age 私钥（请注意剪贴板敏感信息安全）" : "已复制 \(label)",
+      title: isSecret
+        ? L10n.tr("已复制 age 私钥（请注意剪贴板敏感信息安全）")
+        : L10n.tr("已复制 %@", label),
       kind: isSecret ? .warning : .success,
       channel: "age.copy"
     )
@@ -85,15 +86,15 @@ struct AgeKeyHelperSheet: View {
     VStack(spacing: 0) {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
-          Text("age 密钥助手")
+          Text(L10n.tr("age 密钥助手"))
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
-          Text("支持原生 X25519 与后量子 ML-KEM-768 + X25519")
+          Text(L10n.tr("支持原生 X25519 与后量子 ML-KEM-768 + X25519"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
         }
         Spacer()
-        Button("取消") {
+        Button(L10n.tr("取消")) {
           dismiss()
         }
         .buttonStyle(.secondary(.small))
@@ -115,11 +116,12 @@ struct AgeKeyHelperSheet: View {
           revealsSecretKey: $revealsSecretKey,
           mode: mode,
           showsBackfillHint: valueBinding != nil
-        ) { label, value in
+        ) { isSecret, label, value in
           ClipboardService.copy(value)
-          let isSecret = label.contains("私钥")
           notifications.show(
-            title: isSecret ? "已复制 age 私钥（请妥善清理剪贴板）" : "已复制 \(label)",
+            title: isSecret
+              ? L10n.tr("已复制 age 私钥（请妥善清理剪贴板）")
+              : L10n.tr("已复制 %@", label),
             kind: isSecret ? .warning : .success,
             channel: "age.copy"
           )
@@ -131,7 +133,7 @@ struct AgeKeyHelperSheet: View {
       if let valueBinding {
         FormBottomActionBar {
           Spacer()
-          Button("取消") {
+          Button(L10n.tr("取消")) {
             dismiss()
           }
           .buttonStyle(.secondary(.regular))
@@ -141,7 +143,7 @@ struct AgeKeyHelperSheet: View {
             dismiss()
           } label: {
             Label(
-              mode == .secretKey ? "回填私钥到表单" : "回填公钥到表单",
+              mode == .secretKey ? L10n.tr("回填私钥到表单") : L10n.tr("回填公钥到表单"),
               systemImage: "checkmark"
             )
           }
@@ -173,7 +175,7 @@ enum AgeKeyActionTab: String, CaseIterable, Identifiable {
   var id: Self { self }
 
   var title: String {
-    self == .generate ? "生成新密钥对" : "由私钥推导公钥"
+    self == .generate ? L10n.tr("生成新密钥对") : L10n.tr("由私钥推导公钥")
   }
 }
 
@@ -184,7 +186,7 @@ private struct AgeKeyToolBody: View {
   @Binding var revealsSecretKey: Bool
   let mode: AgeKeyApplyMode
   let showsBackfillHint: Bool
-  let onCopy: (String, String) -> Void
+  let onCopy: (Bool, String, String) -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
@@ -212,9 +214,9 @@ private struct AgeKeyToolBody: View {
         Text(
           showsBackfillHint
             ? (mode == .secretKey
-              ? "私钥仅在此页面展示，回填后需保存 GitHub / Gist 配置，请务必立即妥善离线备份私钥。"
-              : "请妥善离线保管生成的 age 私钥；回填资源定义时仅写入公钥，不会泄露私钥。")
-            : "age 私钥属于高敏感凭据，请离线妥善保管并避免粘贴至不可信渠道；加密分享/产物时仅向他人提供公钥。"
+              ? L10n.tr("私钥仅在此页面展示，回填后需保存 GitHub / Gist 配置，请务必立即妥善离线备份私钥。")
+              : L10n.tr("请妥善离线保管生成的 age 私钥；回填资源定义时仅写入公钥，不会泄露私钥。"))
+            : L10n.tr("age 私钥属于高敏感凭据，请离线妥善保管并避免粘贴至不可信渠道；加密分享/产物时仅向他人提供公钥。")
         )
       }
     }
@@ -224,10 +226,10 @@ private struct AgeKeyToolBody: View {
     VStack(alignment: .leading, spacing: 14) {
       HStack(spacing: 12) {
         VStack(alignment: .leading, spacing: 4) {
-          Text("密钥算法")
+          Text(L10n.tr("密钥算法"))
             .font(SubStoreTypography.section)
             .foregroundStyle(SubStorePalette.ink2)
-          Text("通过当前连接的 Sub-Store 后端实时生成标准 age 密钥对")
+          Text(L10n.tr("通过当前连接的 Sub-Store 后端实时生成标准 age 密钥对"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
         }
@@ -249,7 +251,7 @@ private struct AgeKeyToolBody: View {
           ProgressView()
             .controlSize(.small)
         } else {
-          Label("一键生成新密钥对", systemImage: "key.horizontal")
+          Label(L10n.tr("一键生成新密钥对"), systemImage: "key.horizontal")
         }
       }
       .buttonStyle(.primary(.regular))
@@ -259,22 +261,22 @@ private struct AgeKeyToolBody: View {
       Divider()
 
       keyField(
-        title: "age 解密私钥（敏感）",
+        title: L10n.tr("age 解密私钥（敏感）"),
         placeholder: "AGE-SECRET-KEY-1…",
         text: $store.secretKey,
         identifier: "age 解密私钥",
-        copyLabel: "私钥",
+        copyLabel: L10n.tr("私钥"),
         isSecret: true
       )
 
       Divider()
 
       keyField(
-        title: "age 加密公钥",
+        title: L10n.tr("age 加密公钥"),
         placeholder: "age1…",
         text: $store.publicKey,
         identifier: "age 加密公钥",
-        copyLabel: "公钥",
+        copyLabel: L10n.tr("公钥"),
         isSecret: false
       )
     }
@@ -284,11 +286,11 @@ private struct AgeKeyToolBody: View {
   private var deriveCard: some View {
     VStack(alignment: .leading, spacing: 14) {
       keyField(
-        title: "输入 age 解密私钥",
-        placeholder: "粘贴 AGE-SECRET-KEY-1…",
+        title: L10n.tr("输入 age 解密私钥"),
+        placeholder: L10n.tr("粘贴 AGE-SECRET-KEY-1…"),
         text: $store.secretKey,
         identifier: "age 解密私钥",
-        copyLabel: "私钥",
+        copyLabel: L10n.tr("私钥"),
         isSecret: true
       )
 
@@ -299,7 +301,7 @@ private struct AgeKeyToolBody: View {
           ProgressView()
             .controlSize(.small)
         } else {
-          Label("从私钥推导对应公钥", systemImage: "arrow.triangle.branch")
+          Label(L10n.tr("从私钥推导对应公钥"), systemImage: "arrow.triangle.branch")
         }
       }
       .buttonStyle(.primary(.regular))
@@ -311,11 +313,11 @@ private struct AgeKeyToolBody: View {
       Divider()
 
       keyField(
-        title: "推导得到的加密公钥",
+        title: L10n.tr("推导得到的加密公钥"),
         placeholder: "age1…",
         text: $store.publicKey,
         identifier: "age 加密公钥",
-        copyLabel: "公钥",
+        copyLabel: L10n.tr("公钥"),
         isSecret: false
       )
     }
@@ -343,7 +345,7 @@ private struct AgeKeyToolBody: View {
             revealsSecretKey.toggle()
           } label: {
             Label(
-              revealsSecretKey ? "隐藏" : "显示",
+              revealsSecretKey ? L10n.tr("隐藏") : L10n.tr("显示"),
               systemImage: revealsSecretKey ? "eye.slash" : "eye"
             )
           }
@@ -351,9 +353,9 @@ private struct AgeKeyToolBody: View {
         }
 
         Button {
-          onCopy(copyLabel, text.wrappedValue)
+          onCopy(isSecret, copyLabel, text.wrappedValue)
         } label: {
-          Label("复制\(copyLabel)", systemImage: "doc.on.doc")
+          Label(isSecret ? L10n.tr("复制私钥") : L10n.tr("复制公钥"), systemImage: "doc.on.doc")
         }
         .buttonStyle(.secondary(.small))
         .disabled(text.wrappedValue.isEmpty)

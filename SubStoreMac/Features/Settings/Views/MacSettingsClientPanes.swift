@@ -32,44 +32,28 @@ struct MacGeneralSettingsPane: View {
       )
 
       MacSettingsGroup(
-        "基础偏好",
-        footnote: AppPreferences.isSimplifiedChineseTransitionLocked
-          ? "当前版本界面固定使用简体中文；更多语言国际化正在完善中。"
-          : "界面语言切换后立即生效，无需重启应用。"
+        L10n.tr("基础偏好"),
+        footnote: L10n.tr("界面语言切换后立即生效，无需重启应用。")
       ) {
         MacSettingsRow(
           id: "general.language",
-          title: "应用语言",
-          description: AppPreferences.isSimplifiedChineseTransitionLocked
-            ? "当前仅支持简体中文，更多语言正在完善中"
-            : "支持跟随系统、简体中文、English 与 Русский",
+          title: L10n.tr("应用语言"),
+          description: L10n.tr("支持跟随系统、简体中文与 English"),
           highlighted: searchResult.matchesItem("general.language")
         ) {
-          if AppPreferences.isSimplifiedChineseTransitionLocked {
-            SubStoreMenuSelect(
-              selection: .constant(AppPreferences.Language.simplifiedChinese),
-              options: [AppPreferences.Language.simplifiedChinese],
-              minWidth: 150,
-              label: \.title
-            )
-            .disabled(true)
-            .help("当前仅支持简体中文，更多语言正在完善中")
-            .accessibilityIdentifier("设置语言选择")
-          } else {
-            SubStoreMenuSelect(
-              selection: languageBinding,
-              options: AppPreferences.Language.allCases,
-              minWidth: 150,
-              label: \.title
-            )
-            .accessibilityIdentifier("设置语言选择")
-          }
+          SubStoreMenuSelect(
+            selection: languageBinding,
+            options: AppPreferences.Language.allCases,
+            minWidth: 150,
+            label: \.title
+          )
+          .accessibilityIdentifier("设置语言选择")
         }
 
         MacSettingsRow(
           id: "general.defaultSection",
-          title: "默认启动页面",
-          description: "打开主窗口后自动呈现的默认工作区",
+          title: L10n.tr("默认启动页面"),
+          description: L10n.tr("打开主窗口后自动呈现的默认工作区"),
           highlighted: searchResult.matchesItem("general.defaultSection")
         ) {
           SubStoreMenuSelect(
@@ -83,13 +67,13 @@ struct MacGeneralSettingsPane: View {
       }
 
       MacSettingsGroup(
-        "剪贴板与导出默认开关",
-        footnote: "控制复制订阅链接或导出客户端配置时默认附带的查询参数。"
+        L10n.tr("剪贴板与导出默认开关"),
+        footnote: L10n.tr("控制复制订阅链接或导出客户端配置时默认附带的查询参数。")
       ) {
         MacSettingsRow(
           id: "general.exportNoCache",
-          title: "导出默认关闭缓存 (noCache)",
-          description: "每次导出强制后端重新拉取上游订阅内容",
+          title: L10n.tr("导出默认关闭缓存 (noCache)"),
+          description: L10n.tr("每次导出强制后端重新拉取上游订阅内容"),
           highlighted: searchResult.matchesItem("general.exportNoCache")
         ) {
           Toggle("", isOn: $bindablePreferences.exportNoCache)
@@ -99,8 +83,8 @@ struct MacGeneralSettingsPane: View {
 
         MacSettingsRow(
           id: "general.exportUnsupported",
-          title: "导出默认包含不支持协议",
-          description: "保留目标客户端暂不识别的协议节点（includeUnsupportedProxy）",
+          title: L10n.tr("导出默认包含不支持协议"),
+          description: L10n.tr("保留目标客户端暂不识别的协议节点（includeUnsupportedProxy）"),
           highlighted: searchResult.matchesItem("general.exportUnsupported")
         ) {
           Toggle("", isOn: $bindablePreferences.exportIncludeUnsupportedProxy)
@@ -110,8 +94,8 @@ struct MacGeneralSettingsPane: View {
 
         MacSettingsRow(
           id: "general.exportPrettyYaml",
-          title: "导出默认格式化 YAML",
-          description: "以更易读的缩进排版输出 YAML 配置",
+          title: L10n.tr("导出默认格式化 YAML"),
+          description: L10n.tr("以更易读的缩进排版输出 YAML 配置"),
           highlighted: searchResult.matchesItem("general.exportPrettyYaml")
         ) {
           Toggle("", isOn: $bindablePreferences.exportPrettyYaml)
@@ -121,8 +105,8 @@ struct MacGeneralSettingsPane: View {
 
         MacSettingsRow(
           id: "general.exportNoFlow",
-          title: "导出默认隐藏流量信息",
-          description: "订阅下载响应中不附带剩余流量与到期时间头（noFlow）",
+          title: L10n.tr("导出默认隐藏流量信息"),
+          description: L10n.tr("订阅下载响应中不附带剩余流量与到期时间头（noFlow）"),
           highlighted: searchResult.matchesItem("general.exportNoFlow")
         ) {
           Toggle("", isOn: $bindablePreferences.exportNoFlow)
@@ -131,14 +115,14 @@ struct MacGeneralSettingsPane: View {
         }
       }
 
-      MacSettingsGroup("偏好重置") {
+      MacSettingsGroup(L10n.tr("偏好重置")) {
         MacSettingsRow(
           id: "general.resetLocal",
-          title: "恢复本机默认偏好",
-          description: "重置外观、语言、默认启动页与图标显示设置，不影响已保存后端与钥匙串",
+          title: L10n.tr("恢复本机默认偏好"),
+          description: L10n.tr("重置外观、语言、默认启动页与图标显示设置，不影响已保存后端与钥匙串"),
           highlighted: searchResult.matchesItem("general.resetLocal")
         ) {
-          Button("恢复默认") {
+          Button(L10n.tr("恢复默认")) {
             showsResetConfirm = true
           }
           .buttonStyle(.secondary(.small))
@@ -147,22 +131,22 @@ struct MacGeneralSettingsPane: View {
     }
     .sheet(isPresented: $showsResetConfirm) {
       SubStoreConfirmSheet.destructive(
-        title: "恢复本机默认偏好",
+        title: L10n.tr("恢复本机默认偏好"),
         headingIcon: "arrow.counterclockwise",
         subject: SubStoreConfirmSheet.Subject(
           icon: "gearshape",
-          name: "本地界面偏好",
-          meta: "外观、语言、默认页与图标显示设置"
+          name: L10n.tr("本地界面偏好"),
+          meta: L10n.tr("外观、语言、默认页与图标显示设置")
         ),
-        reason: "将恢复系统默认偏好设置，不会删除已保存的后端连接、资源或钥匙串凭据。",
-        confirmTitle: "恢复默认",
+        reason: L10n.tr("将恢复系统默认偏好设置，不会删除已保存的后端连接、资源或钥匙串凭据。"),
+        confirmTitle: L10n.tr("恢复默认"),
         confirmIcon: "arrow.counterclockwise"
       ) {
         WindowCrossFade.perform {
           preferences.resetInterfacePreferences()
         }
         notifications.show(
-          title: "本地界面偏好已重置",
+          title: L10n.tr("本地界面偏好已重置"),
           kind: .success,
           channel: "settings.local.reset"
         )
@@ -215,11 +199,11 @@ struct MacAppearanceSettingsPane: View {
 
       MacAppIconSettingsSection(searchResult: searchResult)
 
-      MacSettingsGroup("订阅与流量展示") {
+      MacSettingsGroup(L10n.tr("订阅与流量展示")) {
         MacSettingsRow(
           id: "appearance.quotaDisplay",
-          title: "订阅流量显示样式",
-          description: "决定订阅卡片上流量余量与到期信息的视觉呈现方式",
+          title: L10n.tr("订阅流量显示样式"),
+          description: L10n.tr("决定订阅卡片上流量余量与到期信息的视觉呈现方式"),
           highlighted: searchResult.matchesItem("appearance.quotaDisplay")
         ) {
           SubStoreMenuSelect(
@@ -232,11 +216,11 @@ struct MacAppearanceSettingsPane: View {
         }
       }
 
-      MacSettingsGroup("卡片与图标风格") {
+      MacSettingsGroup(L10n.tr("卡片与图标风格")) {
         MacSettingsRow(
           id: "appearance.showIcons",
-          title: "显示资源自定义图标",
-          description: "在订阅、文件、产物与分享卡片左侧加载自定义图标",
+          title: L10n.tr("显示资源自定义图标"),
+          description: L10n.tr("在订阅、文件、产物与分享卡片左侧加载自定义图标"),
           highlighted: searchResult.matchesItem("appearance.showIcons")
         ) {
           Toggle(
@@ -255,8 +239,8 @@ struct MacAppearanceSettingsPane: View {
 
         MacSettingsRow(
           id: "appearance.iconColor",
-          title: "自定义图标保留原色",
-          description: "保留图标原始配色，关闭时按中性单色风格渲染",
+          title: L10n.tr("自定义图标保留原色"),
+          description: L10n.tr("保留图标原始配色，关闭时按中性单色风格渲染"),
           highlighted: searchResult.matchesItem("appearance.iconColor")
         ) {
           Toggle(
@@ -276,8 +260,8 @@ struct MacAppearanceSettingsPane: View {
 
         MacSettingsRow(
           id: "appearance.iconFit",
-          title: "默认图标填充模式",
-          description: "控制自定义图标在卡片图标框中的缩放与裁切策略",
+          title: L10n.tr("默认图标填充模式"),
+          description: L10n.tr("控制自定义图标在卡片图标框中的缩放与裁切策略"),
           highlighted: searchResult.matchesItem("appearance.iconFit")
         ) {
           HStack(spacing: 6) {
@@ -297,8 +281,8 @@ struct MacAppearanceSettingsPane: View {
 
             MacChromeIconButton(
               systemImage: "questionmark.circle",
-              help: "查看填充模式说明",
-              accessibilityLabel: "图标填充模式说明"
+              help: L10n.tr("查看填充模式说明"),
+              accessibilityLabel: L10n.tr("图标填充模式说明")
             ) {
               activeSheet = .imageFitHelp
             }
@@ -307,8 +291,8 @@ struct MacAppearanceSettingsPane: View {
 
         MacSettingsRow(
           id: "appearance.hideHomepage",
-          title: "隐藏订阅官网快捷入口",
-          description: "隐藏订阅卡片上的外部主页直达操作",
+          title: L10n.tr("隐藏订阅官网快捷入口"),
+          description: L10n.tr("隐藏订阅卡片上的外部主页直达操作"),
           highlighted: searchResult.matchesItem("appearance.hideHomepage")
         ) {
           Toggle(
@@ -331,19 +315,19 @@ struct MacAppearanceSettingsPane: View {
           MacSettingsSkeletonView(
             groupRowCounts: [2],
             showsFooter: true,
-            accessibilityLabelText: "正在加载跨端共享偏好"
+            accessibilityLabelText: L10n.tr("正在加载跨端共享偏好")
           )
           .transition(.opacity)
         } else {
           VStack(alignment: .leading, spacing: 20) {
             MacSettingsGroup(
-              "跨端与共享偏好",
-              footnote: "本机外观切换即时生效；如需同步图标与分享策略至远端后端，请点击下方同步按钮。"
+              L10n.tr("跨端与共享偏好"),
+              footnote: L10n.tr("本机外观切换即时生效；如需同步图标与分享策略至远端后端，请点击下方同步按钮。")
             ) {
               MacSettingsRow(
                 id: "appearance.invalidShareFakeNode",
-                title: "无效分享返回假节点",
-                description: "当分享链接过期或次数耗尽时返回占位提示节点",
+                title: L10n.tr("无效分享返回假节点"),
+                description: L10n.tr("当分享链接过期或次数耗尽时返回占位提示节点"),
                 highlighted: searchResult.matchesItem("appearance.invalidShareFakeNode")
               ) {
                 Toggle("", isOn: $draft.invalidShareFakeNode)
@@ -352,10 +336,10 @@ struct MacAppearanceSettingsPane: View {
               }
 
               MacSettingsRow(
-                title: "Web 前端同步偏好",
-                description: "管理与 Sub-Store Web 端共享的排版与行为字段"
+                title: L10n.tr("Web 前端同步偏好"),
+                description: L10n.tr("管理与 Sub-Store Web 端共享的排版与行为字段")
               ) {
-                Button("配置…") {
+                Button(L10n.tr("配置…")) {
                   activeSheet = .webPreferences
                 }
                 .buttonStyle(.secondary(.small))
@@ -364,8 +348,8 @@ struct MacAppearanceSettingsPane: View {
             }
 
             MacSettingsActionFooter(
-              statusText: "可将图标与分享策略同步写入当前后端设置",
-              buttonTitle: "同步至后端设置",
+              statusText: L10n.tr("可将图标与分享策略同步写入当前后端设置"),
+              buttonTitle: L10n.tr("同步至后端设置"),
               isSubmitting: isSubmitting,
               accessibilityIdentifier: "保存外观偏好"
             ) {
@@ -403,27 +387,29 @@ struct MacAppearanceSettingsPane: View {
 private struct MacImageFitHelpSheet: View {
   let onClose: () -> Void
 
-  private let items: [(String, String)] = [
-    ("完整显示（contain）", "保持原始宽高比完整展示，不裁切图标边缘"),
-    ("裁切填满（cover）", "保持比例填满容器，可能裁切超出部分"),
-    ("拉伸填满（fill）", "铺满容器区域，不强制保持原始宽高比"),
-    ("原始尺寸（none）", "按原图像素居中展示，不做缩放"),
-    ("仅缩小（scale-down）", "仅当原图超出容器尺寸时等比缩小"),
-  ]
+  private var items: [(String, String)] {
+    [
+      (L10n.tr("完整显示（contain）"), L10n.tr("保持原始宽高比完整展示，不裁切图标边缘")),
+      (L10n.tr("裁切填满（cover）"), L10n.tr("保持比例填满容器，可能裁切超出部分")),
+      (L10n.tr("拉伸填满（fill）"), L10n.tr("铺满容器区域，不强制保持原始宽高比")),
+      (L10n.tr("原始尺寸（none）"), L10n.tr("按原图像素居中展示，不做缩放")),
+      (L10n.tr("仅缩小（scale-down）"), L10n.tr("仅当原图超出容器尺寸时等比缩小")),
+    ]
+  }
 
   var body: some View {
     VStack(spacing: 0) {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
-          Text("图标填充模式说明")
+          Text(L10n.tr("图标填充模式说明"))
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
-          Text("决定自定义资源图标在列表容器中的缩放策略")
+          Text(L10n.tr("决定自定义资源图标在列表容器中的缩放策略"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
         }
         Spacer()
-        Button("完成", action: onClose)
+        Button(L10n.tr("完成"), action: onClose)
           .buttonStyle(.secondary(.small))
           .keyboardShortcut(.cancelAction)
       }
@@ -483,18 +469,18 @@ struct MacBackendsSettingsPane: View {
       )
 
       MacSettingsGroup(
-        "已保存的后端实例",
-        trailingHeader: "\(appState.profiles.count) 个实例",
-        footnote: "后端地址、Magic Path 与独立分享域名均加密存储在 macOS 系统钥匙串中；切换后端时自动隔离各业务模块缓存。"
+        L10n.tr("已保存的后端实例"),
+        trailingHeader: L10n.tr("%lld 个实例", appState.profiles.count),
+        footnote: L10n.tr("后端地址、Magic Path 与独立分享域名均加密存储在 macOS 系统钥匙串中；切换后端时自动隔离各业务模块缓存。")
       ) {
         if appState.profiles.isEmpty {
           MacSettingsRow(
             id: "backends.list",
-            title: "暂无已保存后端",
-            description: "添加官方或自建 Sub-Store 后端以开始管理订阅、文件与云端同步",
+            title: L10n.tr("暂无已保存后端"),
+            description: L10n.tr("添加官方或自建 Sub-Store 后端以开始管理订阅、文件与云端同步"),
             highlighted: searchResult.matchesItem("backends.list")
           ) {
-            Button("添加后端") {
+            Button(L10n.tr("添加后端")) {
               showsAddBackendSheet = true
             }
             .buttonStyle(.primary(.small))
@@ -506,18 +492,18 @@ struct MacBackendsSettingsPane: View {
         }
       }
 
-      MacSettingsGroup("连接操作") {
+      MacSettingsGroup(L10n.tr("连接操作")) {
         MacSettingsRow(
           id: "backends.add",
-          title: "新增后端连接",
-          description: "支持完整 API URL 与 Magic Path 自动识别，并可配置独立分享域名",
+          title: L10n.tr("新增后端连接"),
+          description: L10n.tr("支持完整 API URL 与 Magic Path 自动识别，并可配置独立分享域名"),
           highlighted: searchResult.matchesItem("backends.add")
         ) {
           HStack(spacing: 8) {
             Button {
               refreshCurrentBackendCache()
             } label: {
-              Label("刷新缓存", systemImage: "arrow.clockwise")
+              Label(L10n.tr("刷新缓存"), systemImage: "arrow.clockwise")
             }
             .buttonStyle(.secondary(.small))
             .disabled(appState.currentProfile == nil)
@@ -525,7 +511,7 @@ struct MacBackendsSettingsPane: View {
             Button {
               showsAddBackendSheet = true
             } label: {
-              Label("添加后端", systemImage: "plus")
+              Label(L10n.tr("添加后端"), systemImage: "plus")
             }
             .buttonStyle(.primary(.small))
           }
@@ -540,14 +526,14 @@ struct MacBackendsSettingsPane: View {
     }
     .sheet(item: $pendingDeletion) { profile in
       SubStoreConfirmSheet.destructive(
-        title: "删除后端",
+        title: L10n.tr("删除后端"),
         subject: SubStoreConfirmSheet.Subject(
           icon: profile.usesInsecureHTTP ? "network" : "server.rack",
           name: profile.name,
           meta: AppState.redactedHostSummary(for: profile.baseURL)
         ),
-        reason: "仅删除本机保存的连接与钥匙串凭据，不影响远端服务器数据。",
-        confirmTitle: "确认删除"
+        reason: L10n.tr("仅删除本机保存的连接与钥匙串凭据，不影响远端服务器数据。"),
+        confirmTitle: L10n.tr("确认删除")
       ) {
         appState.removeBackend(profile, notifications: notifications)
       }
@@ -590,9 +576,9 @@ struct MacBackendsSettingsPane: View {
                 .lineLimit(1)
 
               if isSwitchingTarget {
-                StatusPill("切换中", tone: .warn)
+                StatusPill(L10n.tr("切换中"), tone: .warn)
               } else if isCurrent {
-                StatusPill("当前", tone: .ok)
+                StatusPill(L10n.tr("当前"), tone: .ok)
               }
 
               KindTag(verbatim: profile.usesInsecureHTTP ? "HTTP" : "HTTPS")
@@ -618,8 +604,8 @@ struct MacBackendsSettingsPane: View {
       HStack(spacing: 4) {
         MacChromeIconButton(
           systemImage: "bolt.horizontal.circle",
-          help: "测试连通性",
-          accessibilityLabel: "测试 \(profile.name) 连通性",
+          help: L10n.tr("测试连通性"),
+          accessibilityLabel: L10n.tr("测试 %@ 连通性", profile.name),
           isLoading: isProbing
         ) {
           runProbe(for: profile)
@@ -628,12 +614,12 @@ struct MacBackendsSettingsPane: View {
 
         MacChromeIconButton(
           systemImage: "doc.on.doc",
-          help: "复制脱敏地址",
-          accessibilityLabel: "复制 \(profile.name) 脱敏地址"
+          help: L10n.tr("复制脱敏地址"),
+          accessibilityLabel: L10n.tr("复制 %@ 脱敏地址", profile.name)
         ) {
           ClipboardService.copy(redactedAddress)
           notifications.show(
-            title: "已复制脱敏地址（\(redactedAddress)）",
+            title: L10n.tr("已复制脱敏地址（%@）", redactedAddress),
             kind: .success,
             channel: "backend.copy"
           )
@@ -641,16 +627,16 @@ struct MacBackendsSettingsPane: View {
 
         MacChromeIconButton(
           systemImage: "slider.horizontal.3",
-          help: "编辑后端与 Magic Path",
-          accessibilityLabel: "编辑 \(profile.name)"
+          help: L10n.tr("编辑后端与 Magic Path"),
+          accessibilityLabel: L10n.tr("编辑 %@", profile.name)
         ) {
           editingProfile = profile
         }
 
         MacChromeIconButton(
           systemImage: "trash",
-          help: "删除后端",
-          accessibilityLabel: "删除 \(profile.name)",
+          help: L10n.tr("删除后端"),
+          accessibilityLabel: L10n.tr("删除 %@", profile.name),
           tint: SubStorePalette.danger
         ) {
           pendingDeletion = profile
@@ -680,7 +666,7 @@ struct MacBackendsSettingsPane: View {
         tone: report.latencyMilliseconds < 300 ? .ok : .warn
       )
     case .failed:
-      StatusPill("不可达", tone: .bad)
+      StatusPill(L10n.tr("不可达"), tone: .bad)
     }
   }
 
@@ -695,13 +681,19 @@ struct MacBackendsSettingsPane: View {
       case .succeeded(let env):
         let version = env.version.map { " v\($0)" } ?? ""
         notifications.show(
-          title: "\(profile.name) 连接正常（\(env.backend)\(version)，\(report.latencyMilliseconds) ms）",
+          title: L10n.tr(
+            "%@ 连接正常（%@%@，%lld ms）",
+            profile.name,
+            env.backend,
+            version,
+            report.latencyMilliseconds
+          ),
           kind: .success,
           channel: "backend.probe"
         )
       case .failed(let message):
         notifications.show(
-          title: "\(profile.name) 连接失败：\(message)",
+          title: L10n.tr("%@ 连接失败：%@", profile.name, message),
           kind: .error,
           channel: "backend.probe"
         )
@@ -711,7 +703,7 @@ struct MacBackendsSettingsPane: View {
 
   private func refreshCurrentBackendCache() {
     notifications.show(
-      title: "正在刷新后端缓存…",
+      title: L10n.tr("正在刷新后端缓存…"),
       kind: .progress,
       channel: "backend.cache"
     )
@@ -720,13 +712,13 @@ struct MacBackendsSettingsPane: View {
         try await appState.refreshBackendCache()
         syncBus.notifyAllChanged()
         notifications.show(
-          title: "后端缓存已刷新",
+          title: L10n.tr("后端缓存已刷新"),
           kind: .success,
           channel: "backend.cache"
         )
       } catch {
         notifications.show(
-          title: "刷新缓存失败：\(error.localizedDescription)",
+          title: L10n.tr("刷新缓存失败：%@", error.localizedDescription),
           kind: .error,
           channel: "backend.cache"
         )
@@ -746,7 +738,7 @@ struct MacAboutSettingsPane: View {
   let searchResult: MacSettingsSearchResult
 
   private var versionLineText: String {
-    "版本 \(updateService.currentVersion) · \(AppUpdateService.systemPlatformSummary)"
+    L10n.tr("版本 %@ · %@", updateService.currentVersion, AppUpdateService.systemPlatformSummary)
   }
 
   var body: some View {
@@ -773,7 +765,7 @@ struct MacAboutSettingsPane: View {
               .font(SubStoreTypography.scaled(16, .semibold, relativeTo: .headline))
               .foregroundStyle(SubStorePalette.ink)
 
-            Text("原生 macOS 订阅管理与节点分流桌面客户端")
+            Text(L10n.tr("原生 macOS 订阅管理与节点分流桌面客户端"))
               .font(SubStoreTypography.scaled(12.5, .regular, relativeTo: .footnote))
               .foregroundStyle(SubStorePalette.ink2)
 
@@ -796,7 +788,7 @@ struct MacAboutSettingsPane: View {
             Button {
               openExternal("https://github.com/sub-store-org/Sub-Store/wiki")
             } label: {
-              Label("部署指南", systemImage: "book")
+              Label(L10n.tr("部署指南"), systemImage: "book")
             }
             .buttonStyle(.secondary(.small))
           }
@@ -818,7 +810,7 @@ struct MacAboutSettingsPane: View {
       }
 
       // 2. 独立「更新」分组卡
-      MacSettingsGroup("更新") {
+      MacSettingsGroup(L10n.tr("更新")) {
         MacSettingsRow(
           id: "about.update",
           title: updateService.statusHeadline,
@@ -826,7 +818,7 @@ struct MacAboutSettingsPane: View {
           highlighted: searchResult.matchesItem("about.update")
         ) {
           HStack(spacing: 8) {
-            Button("更新内容") {
+            Button(L10n.tr("更新内容")) {
               updateService.presentUpdateSheet()
             }
             .buttonStyle(.secondary(.small))
@@ -836,15 +828,15 @@ struct MacAboutSettingsPane: View {
               Button {
                 updateService.presentUpdateSheet()
               } label: {
-                Label("立即更新", systemImage: "arrow.down.circle")
+                Label(L10n.tr("立即更新"), systemImage: "arrow.down.circle")
               }
               .buttonStyle(.primary(.small))
               .accessibilityIdentifier("立即更新按钮")
 
               MacChromeIconButton(
                 systemImage: "arrow.clockwise",
-                help: "重新检查更新",
-                accessibilityLabel: "重新检查更新",
+                help: L10n.tr("重新检查更新"),
+                accessibilityLabel: L10n.tr("重新检查更新"),
                 isLoading: updateService.isChecking
               ) {
                 Task { await updateService.checkForUpdates(manual: true) }
@@ -858,10 +850,10 @@ struct MacAboutSettingsPane: View {
                     ProgressView()
                       .controlSize(.small)
                       .scaleEffect(0.75)
-                    Text("检查中…")
+                    Text(L10n.tr("检查中…"))
                   }
                 } else {
-                  Text("检查更新")
+                  Text(L10n.tr("检查更新"))
                 }
               }
               .buttonStyle(.secondary(.small))
@@ -873,8 +865,8 @@ struct MacAboutSettingsPane: View {
 
         MacSettingsRow(
           id: "about.autoUpdate",
-          title: "自动更新",
-          description: "新版本何时检查并提示",
+          title: L10n.tr("自动更新"),
+          description: L10n.tr("新版本何时检查并提示"),
           highlighted: searchResult.matchesItem("about.autoUpdate")
         ) {
           SubStoreMenuSelect(
@@ -887,8 +879,8 @@ struct MacAboutSettingsPane: View {
         }
 
         MacSettingsRow(
-          title: "更新来源",
-          description: "从 GitHub Releases (\(AppUpdateService.repositorySlug)) 获取正式版本"
+          title: L10n.tr("更新来源"),
+          description: L10n.tr("从 GitHub Releases (%@) 获取正式版本", AppUpdateService.repositorySlug)
         ) {
           Button {
             openExternal(AppUpdateService.releasesPageURL.absoluteString)
@@ -900,12 +892,12 @@ struct MacAboutSettingsPane: View {
       }
 
       MacSettingsGroup(
-        "后端环境与诊断",
-        footnote: "诊断摘要自动剔除后端地址、Magic Path、Token、私钥、节点正文与设备标识。"
+        L10n.tr("后端环境与诊断"),
+        footnote: L10n.tr("诊断摘要自动剔除后端地址、Magic Path、Token、私钥、节点正文与设备标识。")
       ) {
         MacSettingsRow(
           id: "about.diagnostics",
-          title: "当前连接后端",
+          title: L10n.tr("当前连接后端"),
           description: appState.backendSummarySubtitle,
           highlighted: searchResult.matchesItem("about.diagnostics")
         ) {
@@ -915,8 +907,8 @@ struct MacAboutSettingsPane: View {
         }
 
         MacSettingsRow(
-          title: "运行环境与版本",
-          description: "后端运行时及探测到的服务端版本号"
+          title: L10n.tr("运行环境与版本"),
+          description: L10n.tr("后端运行时及探测到的服务端版本号")
         ) {
           Text(verbatim: appState.backendEnvironmentSummary)
             .font(SubStoreTypography.scaled(13, .regular, relativeTo: .subheadline))
@@ -924,42 +916,42 @@ struct MacAboutSettingsPane: View {
         }
 
         MacSettingsRow(
-          title: "后端特性探测",
-          description: "归档回收站与公开分享接口能力状态"
+          title: L10n.tr("后端特性探测"),
+          description: L10n.tr("归档回收站与公开分享接口能力状态")
         ) {
           HStack(spacing: 6) {
             StatusPill(
-              appState.environment?.supportsArchive == true ? "归档已支持" : "归档未探测",
+              appState.environment?.supportsArchive == true ? L10n.tr("归档已支持") : L10n.tr("归档未探测"),
               tone: appState.environment?.supportsArchive == true ? .ok : .neutral
             )
             StatusPill(
-              appState.environment?.supportsShare == true ? "分享已支持" : "分享未探测",
+              appState.environment?.supportsShare == true ? L10n.tr("分享已支持") : L10n.tr("分享未探测"),
               tone: appState.environment?.supportsShare == true ? .ok : .neutral
             )
           }
         }
 
         MacSettingsRow(
-          title: "脱敏诊断报告",
-          description: "排查问题时可一键复制或导出安全脱敏后的环境摘要"
+          title: L10n.tr("脱敏诊断报告"),
+          description: L10n.tr("排查问题时可一键复制或导出安全脱敏后的环境摘要")
         ) {
           HStack(spacing: 6) {
             Button {
               ClipboardService.copy(AppDiagnostics.report(appState: appState))
               notifications.show(
-                title: "已复制脱敏诊断摘要",
+                title: L10n.tr("已复制脱敏诊断摘要"),
                 kind: .success,
                 channel: "settings.diagnostics"
               )
             } label: {
-              Label("复制摘要", systemImage: "doc.on.doc")
+              Label(L10n.tr("复制摘要"), systemImage: "doc.on.doc")
             }
             .buttonStyle(.secondary(.small))
 
             Button {
               exportDiagnostics()
             } label: {
-              Label("导出文件…", systemImage: "square.and.arrow.down")
+              Label(L10n.tr("导出文件…"), systemImage: "square.and.arrow.down")
             }
             .buttonStyle(.secondary(.small))
           }
@@ -967,13 +959,14 @@ struct MacAboutSettingsPane: View {
       }
 
       MacSettingsGroup(
-        "项目与合规",
-        footnote:
+        L10n.tr("项目与合规"),
+        footnote: L10n.tr(
           "非官方社区客户端声明：所有网络请求仅直接发往用户自建的后端实例，敏感连接与凭据仅加密保存在本机 macOS 钥匙串，不含任何行为追踪或第三方分析 SDK。"
+        )
       ) {
         MacSettingsRow(
           id: "about.compliance",
-          title: "开源协议",
+          title: L10n.tr("开源协议"),
           description: "GNU General Public License v3.0 (GPL-3.0)",
           highlighted: searchResult.matchesItem("about.compliance")
         ) {
@@ -981,23 +974,23 @@ struct MacAboutSettingsPane: View {
         }
 
         MacSettingsRow(
-          title: "客户端架构与隐私",
-          description: "macOS 15.0+ · Swift 6.0 严格并发 · 纯 Apple 系统框架"
+          title: L10n.tr("客户端架构与隐私"),
+          description: L10n.tr("macOS 15.0+ · Swift 6.0 严格并发 · 纯 Apple 系统框架")
         ) {
-          Text("零追踪")
+          Text(L10n.tr("零追踪"))
             .font(SubStoreTypography.scaled(12.5, .medium, relativeTo: .footnote))
             .foregroundStyle(SubStorePalette.success)
         }
 
         aboutLinkRow(
-          title: "Sub-Store 前端源码",
+          title: L10n.tr("Sub-Store 前端源码"),
           description: "sub-store-org/Sub-Store-Front-End",
           url: "https://github.com/sub-store-org/Sub-Store-Front-End"
         )
 
         aboutLinkRow(
-          title: "Telegram 社区",
-          description: "加入上游社区获取最新使用技巧与版本动态",
+          title: L10n.tr("Telegram 社区"),
+          description: L10n.tr("加入上游社区获取最新使用技巧与版本动态"),
           url: "https://telegram.me/cool_scripts"
         )
       }
@@ -1009,7 +1002,7 @@ struct MacAboutSettingsPane: View {
       Button {
         openExternal(url)
       } label: {
-        Label("打开", systemImage: "arrow.up.right")
+        Label(L10n.tr("打开"), systemImage: "arrow.up.right")
       }
       .buttonStyle(.secondary(.small))
     }
@@ -1027,18 +1020,18 @@ struct MacAboutSettingsPane: View {
     panel.allowedContentTypes = [.plainText]
     panel.canCreateDirectories = true
     panel.nameFieldStringValue = "sub-store-mac-diagnostics.txt"
-    panel.title = "导出脱敏诊断摘要"
+    panel.title = L10n.tr("导出脱敏诊断摘要")
     guard panel.runModal() == .OK, let destination = panel.url else { return }
     do {
       try Data(report.utf8).write(to: destination, options: .atomic)
       notifications.show(
-        title: "已导出诊断摘要至 \(destination.lastPathComponent)",
+        title: L10n.tr("已导出诊断摘要至 %@", destination.lastPathComponent),
         kind: .success,
         channel: "settings.diagnostics"
       )
     } catch {
       notifications.show(
-        title: "导出诊断失败：\(error.localizedDescription)",
+        title: L10n.tr("导出诊断失败：%@", error.localizedDescription),
         kind: .error,
         channel: "settings.diagnostics"
       )

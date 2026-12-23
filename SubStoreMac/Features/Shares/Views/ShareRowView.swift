@@ -82,8 +82,10 @@ struct ShareRowView: View, Equatable {
       isDropTargeted: isDropTargeted,
       onPrimaryTap: onOpen,
       primaryTapAccessibilityLabel: isSelectionMode
-        ? (isSelected ? "取消选择 \(share.displayTitle)" : "选择 \(share.displayTitle)")
-        : "导出分享 \(share.displayTitle)",
+        ? (isSelected
+          ? L10n.tr("取消选择 %@", share.displayTitle)
+          : L10n.tr("选择 %@", share.displayTitle))
+        : L10n.tr("导出分享 %@", share.displayTitle),
       header: {
         HStack(alignment: .top, spacing: 9) {
           ResourceIconView(
@@ -145,7 +147,7 @@ struct ShareRowView: View, Equatable {
             Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
               .font(SubStoreTypography.icon(11.5, .medium))
               .foregroundStyle(isSelected ? SubStorePalette.control : SubStorePalette.ink3)
-            Text(isSelected ? "已加入批量清理队列" : "点击卡片选择此分享")
+            Text(isSelected ? L10n.tr("已加入批量清理队列") : L10n.tr("点击卡片选择此分享"))
               .font(SubStoreTypography.scaled(11.5, .regular, relativeTo: .caption))
               .foregroundStyle(isSelected ? SubStorePalette.control : SubStorePalette.ink3)
             Spacer(minLength: 0)
@@ -256,10 +258,10 @@ struct ShareRowView: View, Equatable {
 
   private var exportButton: some View {
     ResourceCardFooterButton(
-      "导出",
+      L10n.tr("导出"),
       systemImage: "square.and.arrow.up",
-      helpText: "导出客户端分享链接",
-      accessibilityLabelText: "导出客户端分享链接",
+      helpText: L10n.tr("导出客户端分享链接"),
+      accessibilityLabelText: L10n.tr("导出客户端分享链接"),
       accessibilityIdentifierValue: "导出分享-\(share.name)",
       action: onExport
     )
@@ -267,10 +269,10 @@ struct ShareRowView: View, Equatable {
 
   private var qrButton: some View {
     ResourceCardFooterButton(
-      "二维码",
+      L10n.tr("二维码"),
       systemImage: "qrcode",
-      helpText: "查看二维码与保存 PNG",
-      accessibilityLabelText: "查看二维码",
+      helpText: L10n.tr("查看二维码与保存 PNG"),
+      accessibilityLabelText: L10n.tr("查看二维码"),
       accessibilityIdentifierValue: "分享二维码-\(share.name)",
       action: onShowQR
     )
@@ -278,11 +280,11 @@ struct ShareRowView: View, Equatable {
 
   private var editButton: some View {
     ResourceCardFooterButton(
-      "编辑",
+      L10n.tr("编辑"),
       systemImage: "pencil",
       style: .primary,
-      helpText: share.token != nil ? "编辑分享策略" : "当前分享缺少 Token，暂不支持编辑",
-      accessibilityLabelText: "编辑分享策略",
+      helpText: share.token != nil ? L10n.tr("编辑分享策略") : L10n.tr("当前分享缺少 Token，暂不支持编辑"),
+      accessibilityLabelText: L10n.tr("编辑分享策略"),
       accessibilityIdentifierValue: "编辑分享-\(share.name)",
       action: onEdit
     )
@@ -291,10 +293,10 @@ struct ShareRowView: View, Equatable {
 
   private func copyButton(compact: Bool) -> some View {
     ResourceCardFooterButton(
-      compact ? nil : "复制",
+      compact ? nil : L10n.tr("复制"),
       systemImage: "doc.on.doc",
-      helpText: "复制公开分享链接",
-      accessibilityLabelText: "复制分享链接",
+      helpText: L10n.tr("复制公开分享链接"),
+      accessibilityLabelText: L10n.tr("复制分享链接"),
       accessibilityIdentifierValue: "复制分享链接-\(share.name)",
       action: onCopyLink
     )

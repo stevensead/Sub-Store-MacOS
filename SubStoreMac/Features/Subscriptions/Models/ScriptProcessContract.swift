@@ -5,7 +5,7 @@ enum ScriptProcessMode: String, CaseIterable, Identifiable, Sendable {
   case script
 
   var id: Self { self }
-  var title: String { self == .link ? "远程链接" : "本地脚本" }
+  var title: String { self == .link ? L10n.tr("远程链接") : L10n.tr("本地脚本") }
 }
 
 struct ScriptProcessParameter: Identifiable, Equatable, Sendable {
@@ -194,7 +194,7 @@ enum ScriptProcessContract {
   static func placeholder(for type: String, context: ProcessEditorContext) -> String {
     if type == "Response Transformer" {
       return """
-        // 修改响应
+        // \(L10n.tr("修改响应"))
         $res.status = 200
         $res.header['X-Custom'] = 'new'
         $res.body = $res.body
@@ -203,20 +203,20 @@ enum ScriptProcessContract {
     if case .file(let kind) = context {
       let prefix =
         kind == .mihomo
-        ? "// Mihomo 配置覆写：$content 是已生成的基础配置\n"
-        : "// 文件脚本：$content 是当前内容，$files 是来源文件数组\n"
+        ? "// \(L10n.tr("Mihomo 配置覆写：$content 是已生成的基础配置"))\n"
+        : "// \(L10n.tr("文件脚本：$content 是当前内容，$files 是来源文件数组"))\n"
       return prefix + "$content = JSON.stringify({}, null, 2)"
     }
     if type == "Script Operator" {
       return """
-        // 脚本操作
+        // \(L10n.tr("脚本操作"))
         async function operator(proxies, targetPlatform, context) {
           return proxies
         }
         """
     }
     return """
-      // 脚本过滤
+      // \(L10n.tr("脚本过滤"))
       async function filter(proxies, targetPlatform) {
         return proxies.map(() => true)
       }

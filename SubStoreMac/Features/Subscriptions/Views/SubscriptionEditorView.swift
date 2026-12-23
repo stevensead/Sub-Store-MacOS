@@ -71,9 +71,9 @@ struct SubscriptionEditorView: View {
 
   private var headerTitle: String {
     if draft.originalName == nil {
-      return "新建\(draft.kind.title)"
+      return L10n.tr("新建%@", draft.kind.title)
     }
-    return "编辑\(draft.kind.title) · \(previewDisplayTitle)"
+    return L10n.tr("编辑%@ · %@", draft.kind.title, previewDisplayTitle)
   }
 
   private var pipelineBadgeCount: Int {
@@ -92,7 +92,7 @@ struct SubscriptionEditorView: View {
           MacFormEditorSkeleton(
             showsSegmented: true,
             showsIconCard: true,
-            accessibilityLabelText: "正在加载订阅配置"
+            accessibilityLabelText: L10n.tr("正在加载订阅配置")
           )
           .transition(.opacity)
         } else if let loadError {
@@ -100,10 +100,10 @@ struct SubscriptionEditorView: View {
             Spacer()
             EmptyStateCard(
               systemImage: "exclamationmark.triangle",
-              title: "加载失败",
+              title: L10n.tr("加载失败"),
               message: "\(loadError)",
               tone: .bad,
-              actionTitle: "重试",
+              actionTitle: L10n.tr("重试"),
               actionSystemImage: "arrow.clockwise"
             ) {
               Task { await loadDraft() }
@@ -133,34 +133,34 @@ struct SubscriptionEditorView: View {
       await loadDraft()
     }
     .alert(
-      "预览失败",
+      L10n.tr("预览失败"),
       isPresented: Binding(
         get: { previewError != nil },
         set: { if !$0 { previewError = nil } }
       )
     ) {
-      Button("确定") {}
+      Button(L10n.tr("确定")) {}
     } message: {
       Text(previewError ?? "")
     }
     .alert(
-      "无法保存",
+      L10n.tr("无法保存"),
       isPresented: Binding(
         get: { validationMessage != nil },
         set: { if !$0 { validationMessage = nil } }
       )
     ) {
-      Button("确定") {}
+      Button(L10n.tr("确定")) {}
     } message: {
       Text(validationMessage ?? "")
     }
     .sheet(isPresented: $showsDiscardConfirmation) {
       SubStoreConfirmSheet.destructive(
-        title: "放弃未保存的更改",
+        title: L10n.tr("放弃未保存的更改"),
         headingIcon: "exclamationmark.triangle.fill",
-        reason: "当前订阅的修改尚未保存，放弃后无法恢复。",
-        confirmTitle: "放弃更改",
-        cancelTitle: "继续编辑"
+        reason: L10n.tr("当前订阅的修改尚未保存，放弃后无法恢复。"),
+        confirmTitle: L10n.tr("放弃更改"),
+        cancelTitle: L10n.tr("继续编辑")
       ) {
         draft = baselineDraft
         onClose()
@@ -177,18 +177,22 @@ struct SubscriptionEditorView: View {
       .environment(notifications)
     }
     .sheet(isPresented: $showsTagPicker) {
-      ResourceTagPickerSheet(tagsText: $draft.tags, suggestions: store.tags, title: "选择订阅标签")
+      ResourceTagPickerSheet(
+        tagsText: $draft.tags,
+        suggestions: store.tags,
+        title: L10n.tr("选择订阅标签")
+      )
     }
     .sheet(isPresented: $showsSubscriptionTagPicker) {
       ResourceTagPickerSheet(
         tagsText: $draft.subscriptionTags,
         suggestions: store.tags,
-        title: "选择按标签动态包含的订阅"
+        title: L10n.tr("选择按标签动态包含的订阅")
       )
     }
     .sheet(isPresented: $showsLocalContentEditor) {
       LocalSubscriptionContentEditorSheet(
-        title: draft.normalizedName.isEmpty ? "本地节点源码" : draft.normalizedName,
+        title: draft.normalizedName.isEmpty ? L10n.tr("本地节点源码") : draft.normalizedName,
         content: $draft.content
       )
     }
@@ -222,7 +226,7 @@ struct SubscriptionEditorView: View {
         )
       }
       .buttonStyle(.plain)
-      .help("从在线图标库选择图标")
+      .help(L10n.tr("从在线图标库选择图标"))
 
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 8) {
@@ -231,19 +235,20 @@ struct SubscriptionEditorView: View {
             .foregroundStyle(SubStorePalette.ink)
             .lineLimit(1)
           if hasUnsavedChanges {
-            StatusPill("未保存修改", tone: .attention)
+            StatusPill(L10n.tr("未保存修改"), tone: .attention)
           }
           if !draft.preservedFields.isEmpty {
             StatusPill(
-              Text(verbatim: "保留 \(draft.preservedFields.count) 项扩展字段"),
+              L10n.tr("保留 %lld 项扩展字段", draft.preservedFields.count),
               tone: .blue
             )
           }
         }
         Text(
           verbatim: draft.kind == .collection
-            ? "组合订阅 · 已选 \(draft.subscriptions.count) 条来源 · \(draft.processes.count) 步操作"
-            : "\(draft.source.title) · \(draft.processes.count) 步操作"
+            ? L10n.tr(
+              "组合订阅 · 已选 %lld 条来源 · %lld 步操作", draft.subscriptions.count, draft.processes.count)
+            : L10n.tr("%@ · %lld 步操作", draft.source.title, draft.processes.count)
         )
         .font(SubStoreTypography.facts)
         .monospacedDigit()
@@ -260,9 +265,9 @@ struct SubscriptionEditorView: View {
         ) { tab in
           switch tab {
           case .general:
-            Text("基础与来源")
+            Text(L10n.tr("基础与来源"))
           case .pipeline:
-            Text("快捷配置与操作管线 (\(pipelineBadgeCount))")
+            Text(L10n.tr("快捷配置与操作管线 (%lld)", pipelineBadgeCount))
           }
         }
         .frame(width: 320)
@@ -324,8 +329,8 @@ struct SubscriptionEditorView: View {
 
   private var identityAndAppearanceSection: some View {
     Section {
-      LabeledContent("唯一名称（必填）") {
-        TextField("例如 Airport-HK（不可含 /）", text: $draft.name)
+      LabeledContent(L10n.tr("唯一名称（必填）")) {
+        TextField(L10n.tr("例如 Airport-HK（不可含 /）"), text: $draft.name)
           .textFieldStyle(.roundedBorder)
           .autocorrectionDisabled()
           .frame(maxWidth: 420)
@@ -333,20 +338,20 @@ struct SubscriptionEditorView: View {
       }
 
       if draft.originalName != nil {
-        Text("提示：修改唯一名称会同步变更该订阅的外部下载链接路径。")
+        Text(L10n.tr("提示：修改唯一名称会同步变更该订阅的外部下载链接路径。"))
           .font(SubStoreTypography.pill)
           .foregroundStyle(SubStorePalette.ink3)
       }
 
-      LabeledContent("显示名称") {
-        TextField("可选，列表优先展示", text: $draft.displayName)
+      LabeledContent(L10n.tr("显示名称")) {
+        TextField(L10n.tr("可选，列表优先展示"), text: $draft.displayName)
           .textFieldStyle(.roundedBorder)
           .frame(maxWidth: 420)
           .accessibilityIdentifier("显示名称")
       }
 
-      LabeledContent("备注") {
-        TextField("可选备注说明", text: $draft.remark, axis: .vertical)
+      LabeledContent(L10n.tr("备注")) {
+        TextField(L10n.tr("可选备注说明"), text: $draft.remark, axis: .vertical)
           .textFieldStyle(.roundedBorder)
           .lineLimit(1...4)
           .frame(maxWidth: 420)
@@ -357,11 +362,11 @@ struct SubscriptionEditorView: View {
       } label: {
         FormChevronRow {
           HStack(spacing: 10) {
-            Text("标签")
+            Text(L10n.tr("标签"))
               .foregroundStyle(SubStorePalette.ink)
             Spacer()
             if draft.normalizedTags.isEmpty {
-              Text("点击选择或新建标签")
+              Text(L10n.tr("点击选择或新建标签"))
                 .font(SubStoreTypography.formValue)
                 .foregroundStyle(SubStorePalette.ink3)
             } else {
@@ -382,21 +387,21 @@ struct SubscriptionEditorView: View {
       .buttonStyle(.plain)
       .accessibilityIdentifier("选择标签")
 
-      LabeledContent("图标 URL") {
+      LabeledContent(L10n.tr("图标 URL")) {
         HStack(spacing: 8) {
-          TextField("https://...（可选）", text: $draft.icon)
+          TextField(L10n.tr("https://...（可选）"), text: $draft.icon)
             .textFieldStyle(.roundedBorder)
             .autocorrectionDisabled()
             .accessibilityIdentifier("图标链接")
           Button {
             showsIconLibrary = true
           } label: {
-            Label("图标库", systemImage: "square.grid.2x2")
+            Label(L10n.tr("图标库"), systemImage: "square.grid.2x2")
           }
           .buttonStyle(.secondary(.small))
           .accessibilityIdentifier("打开图标仓库")
           if !draft.icon.isEmpty {
-            Button("清除") {
+            Button(L10n.tr("清除")) {
               draft.icon = ""
             }
             .buttonStyle(.quiet(.small))
@@ -405,12 +410,12 @@ struct SubscriptionEditorView: View {
         .frame(maxWidth: 460)
       }
 
-      Toggle("原色显示图标", isOn: $draft.isIconColor)
+      Toggle(L10n.tr("原色显示图标"), isOn: $draft.isIconColor)
         .toggleStyle(.soft)
 
       ImageFitPicker(selection: $draft.iconFit)
     } header: {
-      Text("基本信息与外观")
+      Text(L10n.tr("基本信息与外观"))
     }
   }
 
@@ -431,11 +436,11 @@ struct SubscriptionEditorView: View {
         if draft.source == .remote {
           VStack(alignment: .leading, spacing: 6) {
             HStack {
-              Text("远程订阅地址（支持多行，每行一条 URL 或后端路径）")
+              Text(L10n.tr("远程订阅地址（支持多行，每行一条 URL 或后端路径）"))
                 .font(SubStoreTypography.facts)
                 .foregroundStyle(SubStorePalette.ink3)
               Spacer()
-              Text(verbatim: "\(remoteLinkCount) 条链接")
+              Text(L10n.tr("%lld 条链接", remoteLinkCount))
                 .font(SubStoreTypography.tag)
                 .monospacedDigit()
                 .foregroundStyle(SubStorePalette.faint)
@@ -461,7 +466,7 @@ struct SubscriptionEditorView: View {
             SubStoreCodePreviewCard(
               content: draft.content,
               language: SubStoreCodeLanguage.detect(content: draft.content),
-              placeholder: "点击使用原生代码编辑器编辑节点 URI / Base64 / YAML 源码",
+              placeholder: L10n.tr("点击使用原生代码编辑器编辑节点 URI / Base64 / YAML 源码"),
               previewLines: 8
             ) {
               showsLocalContentEditor = true
@@ -472,16 +477,17 @@ struct SubscriptionEditorView: View {
               Button {
                 showsLocalContentEditor = true
               } label: {
-                Label("打开宽屏代码编辑器", systemImage: "arrow.up.left.and.arrow.down.right")
+                Label(L10n.tr("打开宽屏代码编辑器"), systemImage: "arrow.up.left.and.arrow.down.right")
               }
               .buttonStyle(.secondary(.small))
 
               Spacer()
 
               if !draft.content.isEmpty {
-                Button("复制源码") {
+                Button(L10n.tr("复制源码")) {
                   ClipboardService.copy(draft.content)
-                  notifications.show(title: "已复制本地订阅源码", kind: .success, channel: "sub.editor")
+                  notifications.show(
+                    title: L10n.tr("已复制本地订阅源码"), kind: .success, channel: "sub.editor")
                 }
                 .buttonStyle(.quiet(.small))
               }
@@ -490,7 +496,7 @@ struct SubscriptionEditorView: View {
           .padding(.vertical, 4)
         }
       } header: {
-        Text("来源内容")
+        Text(L10n.tr("来源内容"))
       }
     } else {
       collectionSourceSection
@@ -504,11 +510,11 @@ struct SubscriptionEditorView: View {
       } label: {
         FormChevronRow {
           HStack(spacing: 10) {
-            Text("按标签动态包含")
+            Text(L10n.tr("按标签动态包含"))
               .foregroundStyle(SubStorePalette.ink)
             Spacer()
             if draft.normalizedSubscriptionTags.isEmpty {
-              Text("未选择")
+              Text(L10n.tr("未选择"))
                 .font(SubStoreTypography.formValue)
                 .foregroundStyle(SubStorePalette.ink3)
             } else {
@@ -524,17 +530,17 @@ struct SubscriptionEditorView: View {
       .buttonStyle(.plain)
       .accessibilityIdentifier("选择关联订阅标签")
 
-      Toggle("透传首条来源订阅的流量信息", isOn: $draft.firstSubFlow)
+      Toggle(L10n.tr("透传首条来源订阅的流量信息"), isOn: $draft.firstSubFlow)
         .toggleStyle(.soft)
 
       if !draft.subscriptions.isEmpty {
         VStack(alignment: .leading, spacing: 6) {
           HStack {
-            Text("已选来源合并顺序（已选 \(draft.subscriptions.count) 条 · 支持上下调整与拖拽）")
+            Text(L10n.tr("已选来源合并顺序（已选 %lld 条 · 支持上下调整与拖拽）", draft.subscriptions.count))
               .font(SubStoreTypography.facts)
               .foregroundStyle(SubStorePalette.ink3)
             Spacer()
-            Button("清空已选") {
+            Button(L10n.tr("清空已选")) {
               draft.subscriptions.removeAll()
             }
             .buttonStyle(.quiet(.small))
@@ -613,7 +619,7 @@ struct SubscriptionEditorView: View {
       }
 
       if store.subscriptions.isEmpty {
-        Text("当前后端还没有单条订阅，请先创建单条订阅或使用上方「按标签动态包含」。")
+        Text(L10n.tr("当前后端还没有单条订阅，请先创建单条订阅或使用上方「按标签动态包含」。"))
           .font(SubStoreTypography.facts)
           .foregroundStyle(SubStorePalette.ink3)
       } else {
@@ -626,7 +632,7 @@ struct SubscriptionEditorView: View {
         }
       }
     } header: {
-      Text("关联单条订阅")
+      Text(L10n.tr("关联单条订阅"))
     }
   }
 
@@ -635,22 +641,22 @@ struct SubscriptionEditorView: View {
   private var advancedSection: some View {
     Section {
       FormDisclosureRow(
-        title: "高级与安全配置（UA / 代理 / 合并 / 加密）",
+        title: L10n.tr("高级与安全配置（UA / 代理 / 合并 / 加密）"),
         isExpanded: $expandsAdvanced
       ) {
         if hasNonDefaultAdvancedValues(draft) {
-          KindTag("已配置")
+          KindTag(L10n.tr("已配置"))
         }
       }
       .accessibilityIdentifier("订阅高级配置折叠行")
 
       if expandsAdvanced {
         if draft.kind == .subscription, draft.source == .remote {
-          Toggle("透传客户端 User-Agent (passThroughUA)", isOn: $draft.passThroughUA)
+          Toggle(L10n.tr("透传客户端 User-Agent (passThroughUA)"), isOn: $draft.passThroughUA)
             .toggleStyle(.soft)
 
-          LabeledContent("自定义 User-Agent") {
-            TextField("默认跟随全局设置", text: $draft.userAgent)
+          LabeledContent(L10n.tr("自定义 User-Agent")) {
+            TextField(L10n.tr("默认跟随全局设置"), text: $draft.userAgent)
               .textFieldStyle(.roundedBorder)
               .disabled(draft.passThroughUA)
               .autocorrectionDisabled()
@@ -660,33 +666,33 @@ struct SubscriptionEditorView: View {
 
         if draft.kind == .subscription {
           SubStoreMenuSelectRow(
-            "合并来源 (mergeSources)",
+            L10n.tr("合并来源 (mergeSources)"),
             selection: $draft.mergeSources,
             options: ["", "localFirst", "remoteFirst"],
             optionLabel: { value in
               switch value {
-              case "localFirst": "本地优先 (localFirst)"
-              case "remoteFirst": "远程优先 (remoteFirst)"
-              default: "不合并"
+              case "localFirst": L10n.tr("本地优先 (localFirst)")
+              case "remoteFirst": L10n.tr("远程优先 (remoteFirst)")
+              default: L10n.tr("不合并")
               }
             }
           )
 
           SubStoreMenuSelectRow(
-            "远程失败策略",
+            L10n.tr("远程失败策略"),
             selection: $draft.ignoreFailedRemoteSub,
             options: ["disabled", "quiet", "cache"],
             optionLabel: { value in
               switch value {
-              case "quiet": "静默忽略"
-              case "cache": "使用缓存"
-              default: "严格报错"
+              case "quiet": L10n.tr("静默忽略")
+              case "cache": L10n.tr("使用缓存")
+              default: L10n.tr("严格报错")
               }
             }
           )
         }
 
-        LabeledContent("自定义流量信息 (subUserinfo)") {
+        LabeledContent(L10n.tr("自定义流量信息 (subUserinfo)")) {
           TextField("upload=0; download=0; total=...", text: $draft.subUserinfo)
             .textFieldStyle(.roundedBorder)
             .font(SubStoreTypography.code)
@@ -694,8 +700,8 @@ struct SubscriptionEditorView: View {
             .frame(maxWidth: 400)
         }
 
-        LabeledContent("代理 / 节点 / 策略 (proxy)") {
-          TextField("可选", text: $draft.proxy)
+        LabeledContent(L10n.tr("代理 / 节点 / 策略 (proxy)")) {
+          TextField(L10n.tr("可选"), text: $draft.proxy)
             .textFieldStyle(.roundedBorder)
             .autocorrectionDisabled()
             .frame(maxWidth: 400)
@@ -703,7 +709,7 @@ struct SubscriptionEditorView: View {
 
         VStack(alignment: .leading, spacing: 6) {
           HStack {
-            Text("age 输出加密公钥 (age-public-key)")
+            Text(L10n.tr("age 输出加密公钥 (age-public-key)"))
               .font(SubStoreTypography.facts)
               .foregroundStyle(SubStorePalette.ink2)
             Spacer()
@@ -714,7 +720,7 @@ struct SubscriptionEditorView: View {
                 ProgressView()
                   .controlSize(.small)
               } else {
-                Label("后端生成新密钥对", systemImage: "key.horizontal")
+                Label(L10n.tr("后端生成新密钥对"), systemImage: "key.horizontal")
               }
             }
             .buttonStyle(.secondary(.small))
@@ -732,7 +738,7 @@ struct SubscriptionEditorView: View {
         .padding(.vertical, 2)
       }
     } header: {
-      Text("高级与安全")
+      Text(L10n.tr("高级与安全"))
     }
   }
 
@@ -740,7 +746,7 @@ struct SubscriptionEditorView: View {
 
   private var bottomActionBar: some View {
     FormBottomActionBar {
-      Button("取消") {
+      Button(L10n.tr("取消")) {
         requestDismiss()
       }
       .buttonStyle(.secondary(.regular))
@@ -761,10 +767,10 @@ struct SubscriptionEditorView: View {
           HStack(spacing: 6) {
             ProgressView()
               .controlSize(.small)
-            Text("取消预览")
+            Text(L10n.tr("取消预览"))
           }
         } else {
-          Label("即时预览", systemImage: "eye")
+          Label(L10n.tr("即时预览"), systemImage: "eye")
         }
       }
       .buttonStyle(.secondary(.regular))
@@ -777,7 +783,7 @@ struct SubscriptionEditorView: View {
           ProgressView()
             .controlSize(.small)
         } else {
-          Label("保存订阅", systemImage: "checkmark")
+          Label(L10n.tr("保存订阅"), systemImage: "checkmark")
         }
       }
       .buttonStyle(.primary(.regular))
@@ -794,7 +800,7 @@ struct SubscriptionEditorView: View {
     if !display.isEmpty { return display }
     let name = draft.normalizedName
     if !name.isEmpty { return name }
-    return "未命名\(draft.kind.title)"
+    return L10n.tr("未命名%@", draft.kind.title)
   }
 
   private var remoteLinkCount: Int {
@@ -926,7 +932,7 @@ struct SubscriptionEditorView: View {
 
   private func generateAgePublicKey() async {
     guard let baseURL = appState.currentProfile?.baseURL else {
-      notifications.show(title: "尚未连接后端，无法生成密钥", kind: .error, channel: "age.key")
+      notifications.show(title: L10n.tr("尚未连接后端，无法生成密钥"), kind: .error, channel: "age.key")
       return
     }
     isGeneratingAgeKey = true
@@ -940,7 +946,7 @@ struct SubscriptionEditorView: View {
       draft.agePublicKey = ageStore.publicKey
       ClipboardService.copy(ageStore.secretKey)
       notifications.show(
-        title: "已填入新 age 公钥，对应私钥已复制到剪贴板，请妥善保存",
+        title: L10n.tr("已填入新 age 公钥，对应私钥已复制到剪贴板，请妥善保存"),
         kind: .success,
         duration: 5,
         channel: "age.key"
@@ -986,7 +992,7 @@ private struct LocalSubscriptionContentEditorSheet: View {
   private var metricsText: String {
     let stats = SubStoreSyntaxHighlighter.metrics(for: draftContent)
     let bytes = ByteCountFormatter.string(fromByteCount: Int64(stats.bytes), countStyle: .file)
-    return "\(language.title) · \(stats.lines) 行 · \(bytes)"
+    return L10n.tr("%@ · %lld 行 · %@", language.title, stats.lines, bytes)
   }
 
   var body: some View {
@@ -1041,11 +1047,11 @@ private struct LocalSubscriptionContentEditorSheet: View {
     .interactiveDismissDisabled(hasUnsavedChanges)
     .sheet(isPresented: $showsDiscardConfirmation) {
       SubStoreConfirmSheet.destructive(
-        title: "放弃未保存的源码修改",
+        title: L10n.tr("放弃未保存的源码修改"),
         headingIcon: "exclamationmark.triangle.fill",
-        reason: "本地订阅内容已有修改尚未应用，放弃后将丢失这些改动。",
-        confirmTitle: "放弃更改",
-        cancelTitle: "继续编辑"
+        reason: L10n.tr("本地订阅内容已有修改尚未应用，放弃后将丢失这些改动。"),
+        confirmTitle: L10n.tr("放弃更改"),
+        cancelTitle: L10n.tr("继续编辑")
       ) {
         dismiss()
       }
@@ -1076,7 +1082,7 @@ private struct LocalSubscriptionContentEditorSheet: View {
             .lineLimit(1)
             .truncationMode(.middle)
           if hasUnsavedChanges {
-            StatusPill("已修改", tone: .attention)
+            StatusPill(L10n.tr("已修改"), tone: .attention)
               .fixedSize()
           }
         }
@@ -1096,30 +1102,30 @@ private struct LocalSubscriptionContentEditorSheet: View {
           minWidth: 108,
           label: \.title
         )
-        .accessibilityLabel("代码语言")
+        .accessibilityLabel(L10n.tr("代码语言"))
 
         Button {
           formatContent()
         } label: {
-          Label("格式化", systemImage: "text.alignleft")
+          Label(L10n.tr("格式化"), systemImage: "text.alignleft")
         }
         .buttonStyle(.secondary(.small))
         .fixedSize()
         .keyboardShortcut("f", modifiers: [.shift, .option])
-        .help("一键格式化代码 (⇧⌥F)")
+        .help(L10n.tr("一键格式化代码 (⇧⌥F)"))
 
         Button {
           withAnimation(.snappy(duration: 0.18)) {
             showsFindBar.toggle()
           }
         } label: {
-          Label("查找", systemImage: "magnifyingglass")
+          Label(L10n.tr("查找"), systemImage: "magnifyingglass")
             .foregroundStyle(showsFindBar ? SubStorePalette.control : SubStorePalette.ink2)
         }
         .buttonStyle(.quiet(.small))
         .fixedSize()
         .keyboardShortcut("f", modifiers: .command)
-        .help("查找与替换 (⌘F)")
+        .help(L10n.tr("查找与替换 (⌘F)"))
 
         Button {
           wrapsLines.toggle()
@@ -1132,14 +1138,14 @@ private struct LocalSubscriptionContentEditorSheet: View {
         }
         .buttonStyle(.quiet(.small))
         .fixedSize()
-        .help(wrapsLines ? "当前已开启自动换行，点击切换为横向滚动" : "当前为横向滚动，点击切换为自动换行")
-        .accessibilityLabel(wrapsLines ? "切换为横向滚动" : "切换为自动换行")
+        .help(wrapsLines ? L10n.tr("当前已开启自动换行，点击切换为横向滚动") : L10n.tr("当前为横向滚动，点击切换为自动换行"))
+        .accessibilityLabel(wrapsLines ? L10n.tr("切换为横向滚动") : L10n.tr("切换为自动换行"))
 
         Button {
           ClipboardService.copy(draftContent)
-          statusBanner = ("已复制源码全文", .ok)
+          statusBanner = (L10n.tr("已复制源码全文"), .ok)
         } label: {
-          Label("复制", systemImage: "doc.on.doc")
+          Label(L10n.tr("复制"), systemImage: "doc.on.doc")
         }
         .buttonStyle(.quiet(.small))
         .fixedSize()
@@ -1147,7 +1153,7 @@ private struct LocalSubscriptionContentEditorSheet: View {
         Divider()
           .frame(height: 18)
 
-        Button("取消") {
+        Button(L10n.tr("取消")) {
           if hasUnsavedChanges {
             showsDiscardConfirmation = true
           } else {
@@ -1162,7 +1168,7 @@ private struct LocalSubscriptionContentEditorSheet: View {
           content = draftContent
           dismiss()
         } label: {
-          Label("保存应用", systemImage: "checkmark")
+          Label(L10n.tr("保存应用"), systemImage: "checkmark")
         }
         .buttonStyle(.primary(.small))
         .fixedSize()

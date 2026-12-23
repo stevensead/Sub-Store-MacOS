@@ -154,8 +154,8 @@ struct LimitRing: View {
       }
     }
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("流量配额")
-    .accessibilityValue("已使用 \(displayPercent)%")
+    .accessibilityLabel(L10n.tr("流量配额"))
+    .accessibilityValue(L10n.tr("已使用 %lld%%", displayPercent))
   }
 }
 
@@ -190,7 +190,7 @@ struct QuotaProgressBar: View {
     let total = SubStoreByteFormatter.string(fromByteCount: flow.total)
     let trailing: String? =
       if let days = flow.remainingDays {
-        "剩余 \(days) 天"
+        L10n.tr("剩余 %lld 天", days)
       } else {
         flow.planName
       }
@@ -241,14 +241,14 @@ struct QuotaProgressBar: View {
       }
     }
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("流量进度")
+    .accessibilityLabel(L10n.tr("流量进度"))
     .accessibilityValue(accessibilitySummary)
   }
 
   private var accessibilitySummary: String {
-    var parts = ["已使用 \(displayPercent)%"]
+    var parts = [L10n.tr("已使用 %lld%%", displayPercent)]
     if let leadingText { parts.append(leadingText) }
     if let trailingText { parts.append(trailingText) }
-    return parts.joined(separator: "，")
+    return parts.joined(separator: L10n.tr("，"))
   }
 }

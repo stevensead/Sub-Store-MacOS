@@ -250,10 +250,10 @@ struct MacPhase4FullParityTests {
 
     // Gist 上传与下载
     await store.syncGist(action: .upload)
-    #expect(store.writeState == .succeeded("Gist 备份上传成功"))
+    #expect(store.writeState == .succeeded(L10n.tr("Gist 备份上传成功")))
 
     await store.syncGist(action: .download, tokenStrategy: .keep)
-    #expect(store.writeState == .succeeded("Gist 备份下载成功"))
+    #expect(store.writeState == .succeeded(L10n.tr("Gist 备份下载成功")))
 
     // 本地全量备份导出负载（供 NSSavePanel 写出）与恢复校验
     let payload = try #require(await store.exportBackupPayload())
@@ -268,7 +268,7 @@ struct MacPhase4FullParityTests {
 
     // 清理缓存
     await store.refreshCache()
-    #expect(store.writeState == .succeeded("Artifact Store 已刷新，资源缓存已清理"))
+    #expect(store.writeState == .succeeded(L10n.tr("Artifact Store 已刷新，资源缓存已清理")))
   }
 
   // MARK: - 8. 全部 8 个侧边栏分区与快捷键路由完备性

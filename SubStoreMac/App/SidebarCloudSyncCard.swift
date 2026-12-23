@@ -31,15 +31,16 @@ nonisolated struct SidebarCloudSyncSummary: Equatable, Sendable {
       : "GitHub Gist"
 
     let trimmedUser = draft.githubUser.trimmingCharacters(in: .whitespacesAndNewlines)
-    let username = trimmedUser.isEmpty ? "已配置账号" : trimmedUser
+    let username = trimmedUser.isEmpty ? L10n.tr("已配置账号") : trimmedUser
     let lastSyncText = formatRelativeSyncDate(settings.syncDate, now: now, timeZone: timeZone)
     let lastSyncFullText = formatFullSyncDate(settings.syncDate, timeZone: timeZone)
 
     let isUploading: Bool
     let isDownloading: Bool
     if case .submitting(let message) = writeState {
-      isUploading = message.contains("上传")
-      isDownloading = message.contains("下载")
+      let lowered = message.lowercased()
+      isUploading = message.contains("上传") || lowered.contains("upload")
+      isDownloading = message.contains("下载") || lowered.contains("download")
     } else {
       isUploading = false
       isDownloading = false
@@ -56,46 +57,47 @@ nonisolated struct SidebarCloudSyncSummary: Equatable, Sendable {
     )
   }
 
-  /// 将上次同步时间戳格式化为友好相对中文文案（如 `刚刚`、`3 分钟前`、`1 小时前`、`1 个月前`），无记录时返回 `尚未同步`。
+  /// 将上次同步时间戳格式化为友好相对文案，无记录时返回「尚未同步」。
   static func formatRelativeSyncDate(
     _ date: Date?,
     now: Date = .now,
     timeZone: TimeZone = .current
   ) -> String {
-    guard let date else { return "尚未同步" }
+    guard let date else { return L10n.tr("尚未同步") }
     let elapsed = now.timeIntervalSince(date)
     if elapsed < 60 {
-      return "刚刚"
+      return L10n.tr("刚刚")
     }
     if elapsed < 3600 {
       let minutes = max(1, Int(elapsed / 60))
-      return "\(minutes) 分钟前"
+      return L10n.tr("%lld 分钟前", minutes)
     }
     if elapsed < 86_400 {
       let hours = max(1, Int(elapsed / 3600))
-      return "\(hours) 小时前"
+      return L10n.tr("%lld 小时前", hours)
     }
 
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = timeZone
     let components = calendar.dateComponents([.year, .month, .day], from: date, to: now)
     if let years = components.year, years >= 1 {
-      return "\(years) 年前"
+      return L10n.tr("%lld 年前", years)
     }
     if let months = components.month, months >= 1 {
-      return "\(months) 个月前"
+      return L10n.tr("%lld 个月前", months)
     }
     let days = max(1, components.day ?? Int(elapsed / 86_400))
-    return "\(days) 天前"
+    return L10n.tr("%lld 天前", days)
   }
 
-  /// 将上次同步时间戳格式化为完整中文日期时间（如 `2026年11月28日 17:20:00`），供悬浮 Popover 展示。
+  /// 将上次同步时间戳格式化为完整日期时间，供悬浮 Popover 展示。
   static func formatFullSyncDate(_ date: Date?, timeZone: TimeZone = .current) -> String? {
     guard let date else { return nil }
     let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "zh_CN")
+    formatter.locale = AppLocalization.currentLocale
     formatter.timeZone = timeZone
-    formatter.dateFormat = "yyyy年M月d日 HH:mm:ss"
+    formatter.dateFormat =
+      AppLocalization.isEnglish ? "MMM d, yyyy HH:mm:ss" : "yyyy年M月d日 HH:mm:ss"
     return formatter.string(from: date)
   }
 }
@@ -169,15 +171,15 @@ struct SidebarCloudSyncCard: View {
       switch confirm {
       case .upload:
         SubStoreConfirmSheet.attentionConfirm(
-          title: "上传备份至云端",
+          title: L10n.tr("上传备份至云端"),
           headingIcon: "icloud.and.arrow.up.fill",
           subject: SubStoreConfirmSheet.Subject(
             icon: "icloud.and.arrow.up",
             name: "\(summary.platformTitle) · \(store.draft.gistUpload.title)",
             meta: summary.username
           ),
-          reason: "将使用当前后端数据覆盖云端备份快照，请确认同步凭据与编码配置已保存。",
-          confirmTitle: "确认上传",
+          reason: L10n.tr("将使用当前后端数据覆盖云端备份快照，请确认同步凭据与编码配置已保存。"),
+          confirmTitle: L10n.tr("确认上传"),
           confirmIcon: "icloud.and.arrow.up"
         ) {
           Task {
@@ -186,15 +188,15 @@ struct SidebarCloudSyncCard: View {
         }
       case .download:
         SubStoreConfirmSheet.destructive(
-          title: "从云端下载并覆盖恢复",
+          title: L10n.tr("从云端下载并覆盖恢复"),
           headingIcon: "icloud.and.arrow.down.fill",
           subject: SubStoreConfirmSheet.Subject(
             icon: "icloud.and.arrow.down",
-            name: "\(summary.platformTitle) 云端快照",
-            meta: "策略：\(store.draft.gistDownloadTokenStrategy.title)"
+            name: L10n.tr("%@ 云端快照", summary.platformTitle),
+            meta: L10n.tr("策略：%@", store.draft.gistDownloadTokenStrategy.title)
           ),
-          reason: "将从云端拉取备份并覆盖当前后端的全部订阅、文件、产物、分享与设置。",
-          confirmTitle: "确认下载恢复",
+          reason: L10n.tr("将从云端拉取备份并覆盖当前后端的全部订阅、文件、产物、分享与设置。"),
+          confirmTitle: L10n.tr("确认下载恢复"),
           confirmIcon: "icloud.and.arrow.down"
         ) {
           Task {
@@ -204,19 +206,19 @@ struct SidebarCloudSyncCard: View {
       }
     }
     .confirmationDialog(
-      "选择下载备份时的 Token 合并策略",
+      L10n.tr("选择下载备份时的 Token 合并策略"),
       isPresented: $showsTokenStrategyDialog,
       titleVisibility: .visible
     ) {
-      Button("保留本地 Gist Token") {
+      Button(L10n.tr("保留本地 Gist Token")) {
         Task { await performDownload(strategy: .keep) }
       }
-      Button("使用远程备份中的 Token", role: .destructive) {
+      Button(L10n.tr("使用远程备份中的 Token"), role: .destructive) {
         Task { await performDownload(strategy: .overwrite) }
       }
-      Button("取消", role: .cancel) {}
+      Button(L10n.tr("取消"), role: .cancel) {}
     } message: {
-      Text("下载云端备份将覆盖本地资源配置，请选择如何处理本地与云端的 Gist Token。")
+      Text(L10n.tr("下载云端备份将覆盖本地资源配置，请选择如何处理本地与云端的 Gist Token。"))
     }
   }
 
@@ -293,7 +295,7 @@ struct SidebarCloudSyncCard: View {
         .popover(isPresented: $showsFullTimePopover, arrowEdge: .top) {
           if let fullTime = currentSummary.lastSyncFullText {
             VStack(alignment: .leading, spacing: 4) {
-              Text("上次云端同步")
+              Text(L10n.tr("上次云端同步"))
                 .font(SubStoreTypography.tag)
                 .foregroundStyle(SubStorePalette.ink3)
               Text(verbatim: fullTime)
@@ -312,8 +314,8 @@ struct SidebarCloudSyncCard: View {
         .accessibilityLabel(
           Text(
             verbatim: currentSummary.lastSyncFullText.map {
-              "上次同步：\(currentSummary.lastSyncText)（\($0)）"
-            } ?? "尚未同步"
+              L10n.tr("上次同步：%@（%@）", currentSummary.lastSyncText, $0)
+            } ?? L10n.tr("尚未同步")
           )
         )
       }
@@ -332,7 +334,7 @@ struct SidebarCloudSyncCard: View {
               Image(systemName: "icloud.and.arrow.up")
                 .font(SubStoreTypography.icon(11.5, .medium))
             }
-            Text("上传")
+            Text(L10n.tr("上传"))
               .font(SubStoreTypography.scaled(11.5, .medium, relativeTo: .caption))
           }
           .frame(maxWidth: .infinity)
@@ -340,7 +342,7 @@ struct SidebarCloudSyncCard: View {
         }
         .buttonStyle(SidebarSyncCardButtonStyle(isPrimary: true))
         .disabled(isSubmittingAnyWrite)
-        .help("将当前后端配置上传至云端备份")
+        .help(L10n.tr("将当前后端配置上传至云端备份"))
         .accessibilityIdentifier("侧边栏同步上传按钮")
 
         Button {
@@ -359,7 +361,7 @@ struct SidebarCloudSyncCard: View {
               Image(systemName: "icloud.and.arrow.down")
                 .font(SubStoreTypography.icon(11.5, .medium))
             }
-            Text("下载")
+            Text(L10n.tr("下载"))
               .font(SubStoreTypography.scaled(11.5, .medium, relativeTo: .caption))
           }
           .frame(maxWidth: .infinity)
@@ -367,7 +369,7 @@ struct SidebarCloudSyncCard: View {
         }
         .buttonStyle(SidebarSyncCardButtonStyle(isPrimary: false))
         .disabled(isSubmittingAnyWrite)
-        .help("从云端下载备份并覆盖当前后端")
+        .help(L10n.tr("从云端下载备份并覆盖当前后端"))
         .accessibilityIdentifier("侧边栏同步下载按钮")
       }
     }
@@ -379,7 +381,7 @@ struct SidebarCloudSyncCard: View {
         .font(SubStoreTypography.icon(12.5, .regular))
         .foregroundStyle(SubStorePalette.ink3)
 
-      Text("云端同步 · 未配置")
+      Text(L10n.tr("云端同步 · 未配置"))
         .font(SubStoreTypography.scaled(11.5, .medium, relativeTo: .caption))
         .foregroundStyle(SubStorePalette.ink2)
         .lineLimit(1)
@@ -387,7 +389,7 @@ struct SidebarCloudSyncCard: View {
 
       Spacer(minLength: 4)
 
-      Button("去配置") {
+      Button(L10n.tr("去配置")) {
         onOpenSyncSettings()
       }
       .font(SubStoreTypography.scaled(11, .medium, relativeTo: .caption2))

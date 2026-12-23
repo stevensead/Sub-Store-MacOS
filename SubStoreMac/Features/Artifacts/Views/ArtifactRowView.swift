@@ -37,7 +37,7 @@ struct ArtifactRowView: View, Equatable {
       isReordering: isReordering,
       isDropTargeted: isDropTargeted,
       onPrimaryTap: onOpen,
-      primaryTapAccessibilityLabel: "编辑同步产物 \(artifact.displayTitle)",
+      primaryTapAccessibilityLabel: L10n.tr("编辑同步产物 %@", artifact.displayTitle),
       header: {
         HStack(alignment: .top, spacing: 9) {
           ResourceIconView(
@@ -61,7 +61,7 @@ struct ArtifactRowView: View, Equatable {
 
               Spacer(minLength: 4)
 
-              KindTag(verbatim: artifact.platform?.title ?? "待补全")
+              KindTag(verbatim: artifact.platform?.title ?? L10n.tr("待补全"))
 
               SoftSwitch(
                 on: Binding(
@@ -69,8 +69,8 @@ struct ArtifactRowView: View, Equatable {
                   set: { onToggleSync($0) }
                 )
               )
-              .help("加入或退出一键全部同步")
-              .accessibilityLabel("加入全部同步")
+              .help(L10n.tr("加入或退出一键全部同步"))
+              .accessibilityLabel(L10n.tr("加入全部同步"))
               .accessibilityIdentifier("Artifact同步开关-\(artifact.name)")
             }
 
@@ -112,10 +112,10 @@ struct ArtifactRowView: View, Equatable {
 
   private func syncButton(compact: Bool) -> some View {
     ResourceCardFooterButton(
-      compact ? "同步" : "立即同步",
+      compact ? L10n.tr("同步") : L10n.tr("立即同步"),
       systemImage: "arrow.triangle.2.circlepath",
-      helpText: "立即同步此产物",
-      accessibilityLabelText: "立即同步",
+      helpText: L10n.tr("立即同步此产物"),
+      accessibilityLabelText: L10n.tr("立即同步"),
       isBusy: isSyncing,
       accessibilityIdentifierValue: "立即同步Artifact-\(artifact.name)",
       action: onSyncNow
@@ -125,11 +125,11 @@ struct ArtifactRowView: View, Equatable {
 
   private var editButton: some View {
     ResourceCardFooterButton(
-      "编辑",
+      L10n.tr("编辑"),
       systemImage: "pencil",
       style: .primary,
-      helpText: "编辑同步产物配置",
-      accessibilityLabelText: "编辑同步产物配置",
+      helpText: L10n.tr("编辑同步产物配置"),
+      accessibilityLabelText: L10n.tr("编辑同步产物配置"),
       accessibilityIdentifierValue: "编辑Artifact-\(artifact.name)",
       action: onOpen
     )
@@ -137,10 +137,10 @@ struct ArtifactRowView: View, Equatable {
 
   private func directLinkButton(compact: Bool) -> some View {
     ResourceCardFooterButton(
-      compact ? nil : "直链",
+      compact ? nil : L10n.tr("直链"),
       systemImage: "link",
-      helpText: "复制远程直链",
-      accessibilityLabelText: "复制远程直链",
+      helpText: L10n.tr("复制远程直链"),
+      accessibilityLabelText: L10n.tr("复制远程直链"),
       accessibilityIdentifierValue: "复制Artifact直链-\(artifact.name)",
       action: onCopyRemoteURL
     )
@@ -148,10 +148,10 @@ struct ArtifactRowView: View, Equatable {
 
   private var copyConfigButton: some View {
     ResourceCardFooterButton(
-      "复制",
+      L10n.tr("复制"),
       systemImage: "doc.on.doc",
-      helpText: "复制产物 JSON 配置",
-      accessibilityLabelText: "复制产物配置",
+      helpText: L10n.tr("复制产物 JSON 配置"),
+      accessibilityLabelText: L10n.tr("复制产物配置"),
       accessibilityIdentifierValue: "复制Artifact配置-\(artifact.name)",
       action: onCopyConfig
     )
@@ -170,7 +170,7 @@ struct ArtifactRowView: View, Equatable {
     if showsLocalOnly || !trimmedCron.isEmpty || !tags.isEmpty {
       HStack(spacing: 4) {
         if showsLocalOnly {
-          KindTag(verbatim: "仅本地")
+          KindTag(verbatim: L10n.tr("仅本地"))
         }
         if !trimmedCron.isEmpty {
           KindTag(verbatim: trimmedCron, systemImage: "clock")
@@ -190,14 +190,19 @@ struct ArtifactRowView: View, Equatable {
     let sourcePart: String
     if let type = artifact.type {
       let sourceName = artifact.source?.trimmingCharacters(in: .whitespacesAndNewlines)
-      sourcePart = "\(type.title)「\(sourceName?.isEmpty == false ? sourceName! : "未设置")」"
+      sourcePart = L10n.tr(
+        "%@「%@」",
+        type.title,
+        sourceName?.isEmpty == false ? sourceName! : L10n.tr("未设置")
+      )
     } else {
-      sourcePart = "从 Gist 恢复 · 待补全"
+      sourcePart = L10n.tr("从 Gist 恢复 · 待补全")
     }
 
     if let date = artifact.lastUpdated {
-      return "\(sourcePart) · \(date.formatted(.relative(presentation: .named)))"
+      return
+        "\(sourcePart) · \(date.formatted(.relative(presentation: .named).locale(L10n.currentLocale)))"
     }
-    return "\(sourcePart) · 尚未同步"
+    return L10n.tr("%@ · 尚未同步", sourcePart)
   }
 }

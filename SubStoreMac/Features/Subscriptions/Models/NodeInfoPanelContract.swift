@@ -27,13 +27,13 @@ enum NodeInfoPanelContract {
     var rows: [NodeInfoPanelRow] = []
     append(object["query"], key: "IP", to: &rows)
     if let region = region(country: object["country"], city: object["city"]) {
-      rows.append(NodeInfoPanelRow(key: "地区", value: .string(region)))
+      rows.append(NodeInfoPanelRow(key: L10n.tr("地区"), value: .string(region)))
     }
     append(object["isp"], key: "ISP", to: &rows)
-    append(object["org"], key: "组织", to: &rows)
-    append(object["timezone"], key: "时区", to: &rows)
+    append(object["org"], key: L10n.tr("组织"), to: &rows)
+    append(object["timezone"], key: L10n.tr("时区"), to: &rows)
     if let location = location(longitude: object["lon"], latitude: object["lat"]) {
-      rows.append(NodeInfoPanelRow(key: "经纬度", value: .string(location)))
+      rows.append(NodeInfoPanelRow(key: L10n.tr("经纬度"), value: .string(location)))
     }
 
     rows.append(

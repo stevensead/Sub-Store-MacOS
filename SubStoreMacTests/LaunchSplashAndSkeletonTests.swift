@@ -110,9 +110,26 @@ struct LaunchSplashAndSkeletonTests {
 
   @Test
   func 方案B几何变形曲线与文案格式化及双外观渲染() throws {
-    #expect(SubStoreLaunchSplashView.formattedStatusText(backendName: "家里软路由") == "正在连接 家里软路由…")
-    #expect(SubStoreLaunchSplashView.formattedStatusText(backendName: "   ") == "正在启动…")
-    #expect(SubStoreLaunchSplashView.formattedStatusText(backendName: nil) == "正在启动…")
+    #expect(
+      SubStoreLaunchSplashView.formattedStatusText(backendName: "家里软路由")
+        == L10n.tr("正在连接 %@…", "家里软路由")
+    )
+    #expect(SubStoreLaunchSplashView.formattedStatusText(backendName: "   ") == L10n.tr("正在启动…"))
+    #expect(SubStoreLaunchSplashView.formattedStatusText(backendName: nil) == L10n.tr("正在启动…"))
+
+    AppLocalization.withLanguage("zh-Hans") {
+      #expect(SubStoreLaunchSplashView.formattedStatusText(backendName: "家里软路由") == "正在连接 家里软路由…")
+      #expect(SubStoreLaunchSplashView.formattedStatusText(backendName: "   ") == "正在启动…")
+      #expect(SubStoreLaunchSplashView.formattedStatusText(backendName: nil) == "正在启动…")
+    }
+
+    AppLocalization.withLanguage("en") {
+      #expect(
+        SubStoreLaunchSplashView.formattedStatusText(backendName: "家里软路由") == "Connecting to 家里软路由…"
+      )
+      #expect(SubStoreLaunchSplashView.formattedStatusText(backendName: "   ") == "Starting…")
+      #expect(SubStoreLaunchSplashView.formattedStatusText(backendName: nil) == "Starting…")
+    }
 
     // reduceMotion 冻结相位
     #expect(SubStoreLaunchSplashView.animationPhase(for: Date(), reduceMotion: true) == 0)

@@ -39,10 +39,14 @@ struct ArtifactListView: View {
 
     VStack(spacing: 0) {
       MacPageHeaderBar(
-        "同步产物",
-        subtitle: "\(store.artifacts.count) 项同步产物 · \(enabledSyncCount) 项自动同步",
+        L10n.tr("同步产物"),
+        subtitle: L10n.tr(
+          "%lld 项同步产物 · %lld 项自动同步",
+          store.artifacts.count,
+          enabledSyncCount
+        ),
         searchText: $bindableStore.searchText,
-        searchPrompt: "搜索产物名称、备注或来源"
+        searchPrompt: L10n.tr("搜索产物名称、备注或来源")
       ) {
         headerActions
       }
@@ -55,7 +59,7 @@ struct ArtifactListView: View {
             cardCount: 6,
             showsFilterBar: false,
             showsMetricBand: false,
-            accessibilityLabelText: "正在加载同步产物"
+            accessibilityLabelText: L10n.tr("正在加载同步产物")
           )
           .transition(.opacity)
 
@@ -64,10 +68,10 @@ struct ArtifactListView: View {
             VStack(spacing: 16) {
               EmptyStateCard(
                 systemImage: "exclamationmark.triangle",
-                title: "同步产物加载失败",
+                title: L10n.tr("同步产物加载失败"),
                 message: "\(message)",
                 tone: .bad,
-                actionTitle: "重试",
+                actionTitle: L10n.tr("重试"),
                 actionSystemImage: "arrow.clockwise"
               ) {
                 Task { await store.load(force: true) }
@@ -115,13 +119,13 @@ struct ArtifactListView: View {
       switch sheet {
       case .delete(let item):
         SubStoreConfirmSheet.resourceDelete(
-          title: "删除同步产物",
+          title: L10n.tr("删除同步产物"),
           subject: SubStoreConfirmSheet.Subject(
             icon: item.systemImage,
             name: item.displayTitle,
             meta: item.meta
           ),
-          reason: "移到归档后可随时一键撤销或恢复；本地条目删除后，远程 Gist 清理状态会单独反馈。",
+          reason: L10n.tr("移到归档后可随时一键撤销或恢复；本地条目删除后，远程 Gist 清理状态会单独反馈。"),
           onArchive: {
             archiveWithUndo(item.name)
           },
@@ -131,15 +135,15 @@ struct ArtifactListView: View {
         )
       case .restoreGist:
         SubStoreConfirmSheet.attentionConfirm(
-          title: "从云端 Gist 恢复",
+          title: L10n.tr("从云端 Gist 恢复"),
           headingIcon: "icloud.and.arrow.down.fill",
           subject: SubStoreConfirmSheet.Subject(
             icon: "arrow.triangle.2.circlepath",
-            name: "Artifact 云端 Gist 列表",
-            meta: "补充或更新本地同步产物"
+            name: L10n.tr("Artifact 云端 Gist 列表"),
+            meta: L10n.tr("补充或更新本地同步产物")
           ),
-          reason: "将读取后端已配置的 Artifact Gist 文件列表，并补充或更新本地条目。",
-          confirmTitle: "确认恢复",
+          reason: L10n.tr("将读取后端已配置的 Artifact Gist 文件列表，并补充或更新本地条目。"),
+          confirmTitle: L10n.tr("确认恢复"),
           confirmIcon: "icloud.and.arrow.down"
         ) {
           Task { await store.restore() }
@@ -147,7 +151,9 @@ struct ArtifactListView: View {
       }
     }
     .onChange(of: store.writeState) { _, state in
-      if case .succeeded(let message) = state, message.hasPrefix("已移到归档") {
+      if case .succeeded(let message) = state,
+        store.lastWriteWasArchiveSuccess || message.hasPrefix(L10n.tr("已移到归档"))
+      {
         return
       }
       notifications.update(state, channel: "artifacts.write")
@@ -186,10 +192,10 @@ struct ArtifactListView: View {
   @ViewBuilder
   private var headerActions: some View {
     MacHeaderActionButton(
-      title: "全部同步",
+      title: L10n.tr("全部同步"),
       systemImage: "arrow.triangle.2.circlepath",
       isLoading: store.isSyncing,
-      help: "立即同步所有启用自动同步的产物",
+      help: L10n.tr("立即同步所有启用自动同步的产物"),
       accessibilityIdentifierValue: "全部立即同步"
     ) {
       startSyncAll()
@@ -197,45 +203,45 @@ struct ArtifactListView: View {
     .disabled(store.artifacts.isEmpty || store.isSyncing)
 
     MacHeaderActionMenu(
-      title: "更多",
+      title: L10n.tr("更多"),
       systemImage: "ellipsis",
       style: .secondary,
-      help: "同步高级操作",
+      help: L10n.tr("同步高级操作"),
       accessibilityIdentifierValue: "同步更多操作"
     ) {
-      Button("从云端 Gist 恢复", systemImage: "icloud.and.arrow.down") {
+      Button(L10n.tr("从云端 Gist 恢复"), systemImage: "icloud.and.arrow.down") {
         confirmSheet = .restoreGist
       }
       .disabled(store.isSyncing)
 
       if let repoURL = store.cloudRepositoryURL {
-        Button("打开云端仓库", systemImage: "safari") {
+        Button(L10n.tr("打开云端仓库"), systemImage: "safari") {
           openURL(repoURL)
         }
       }
 
       Divider()
 
-      Button("查看实时日志", systemImage: "doc.text.magnifyingglass") {
+      Button(L10n.tr("查看实时日志"), systemImage: "doc.text.magnifyingglass") {
         activeSheet = .logs
       }
     }
 
     MacHeaderActionButton(
-      title: "刷新",
+      title: L10n.tr("刷新"),
       systemImage: "arrow.clockwise",
       isLoading: store.loadState == .refreshing,
-      help: "刷新同步产物列表（⌘R）",
+      help: L10n.tr("刷新同步产物列表（⌘R）"),
       accessibilityIdentifierValue: "刷新产物列表"
     ) {
       Task { await store.load(force: true) }
     }
 
     MacHeaderActionButton(
-      title: "新建产物",
+      title: L10n.tr("新建产物"),
       systemImage: "plus",
       style: .primary,
-      help: "新建 Artifact（⌘N）",
+      help: L10n.tr("新建 Artifact（⌘N）"),
       accessibilityIdentifierValue: "新建 Artifact"
     ) {
       activeSheet = .editor(.create)
@@ -256,7 +262,7 @@ struct ArtifactListView: View {
 
           if appState.environment?.backend == "Node" {
             SubStoreBanner(tone: .blue, systemImage: "clock.badge.checkmark") {
-              Text("当前为 Node 后端，支持为每项同步产物配置独立 Cron 定时表达式；拖拽卡片可调整顺序。")
+              Text(L10n.tr("当前为 Node 后端，支持为每项同步产物配置独立 Cron 定时表达式；拖拽卡片可调整顺序。"))
             }
             .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
           }
@@ -274,10 +280,10 @@ struct ArtifactListView: View {
         ScrollView {
           EmptyStateCard(
             systemImage: "arrow.triangle.2.circlepath",
-            title: "还没有同步产物",
-            message: "新建 Artifact 将订阅、组合或文件自动同步至云端 Gist，或从已有 Gist 恢复。",
+            title: L10n.tr("还没有同步产物"),
+            message: L10n.tr("新建 Artifact 将订阅、组合或文件自动同步至云端 Gist，或从已有 Gist 恢复。"),
             tone: .blue,
-            actionTitle: "新建同步产物",
+            actionTitle: L10n.tr("新建同步产物"),
             actionSystemImage: "plus"
           ) {
             activeSheet = .editor(.create)
@@ -293,10 +299,10 @@ struct ArtifactListView: View {
         ScrollView {
           EmptyStateCard(
             systemImage: "magnifyingglass",
-            title: "没有匹配的同步产物",
-            message: "尝试更改搜索词或清除当前标签筛选条件。",
+            title: L10n.tr("没有匹配的同步产物"),
+            message: L10n.tr("尝试更改搜索词或清除当前标签筛选条件。"),
             tone: .neutral,
-            actionTitle: "清除筛选",
+            actionTitle: L10n.tr("清除筛选"),
             actionSystemImage: "xmark.circle"
           ) {
             store.clearFilters()
@@ -327,7 +333,7 @@ struct ArtifactListView: View {
     ScrollViewReader { scrollProxy in
       ScrollView(.horizontal) {
         HStack(spacing: 8) {
-          SubStoreFilterChip("全部", selected: store.listFilter == .all) {
+          SubStoreFilterChip(L10n.tr("全部"), selected: store.listFilter == .all) {
             selectFilter(.all, scrollProxy: scrollProxy)
           }
           .id(ArtifactsStore.ListFilter.all)
@@ -340,7 +346,7 @@ struct ArtifactListView: View {
             .id(filter)
           }
           if store.hasUntaggedArtifacts {
-            SubStoreFilterChip("未分组", selected: store.listFilter == .untagged) {
+            SubStoreFilterChip(L10n.tr("未分组"), selected: store.listFilter == .untagged) {
               selectFilter(.untagged, scrollProxy: scrollProxy)
             }
             .id(ArtifactsStore.ListFilter.untagged)
@@ -368,12 +374,12 @@ struct ArtifactListView: View {
     let trailingActive: Bool
     let trailingAccessibilityID: String?
     if store.isFiltering {
-      trailingTitle = "清除筛选"
+      trailingTitle = L10n.tr("清除筛选")
       trailingIcon = nil
       trailingActive = false
       trailingAccessibilityID = "清除同步产物筛选"
     } else if artifacts.count > 1 {
-      trailingTitle = isReordering ? "完成排序" : "排序"
+      trailingTitle = isReordering ? L10n.tr("完成排序") : L10n.tr("排序")
       trailingIcon = isReordering ? "checkmark" : "arrow.up.arrow.down"
       trailingActive = isReordering
       trailingAccessibilityID = "列表排序模式开关"
@@ -387,7 +393,7 @@ struct ArtifactListView: View {
     return [
       MacNativeGridSectionModel(
         id: "artifacts",
-        title: "同步产物",
+        title: L10n.tr("同步产物"),
         count: artifacts.count,
         topPadding: SubStoreMetrics.Spacing.sectionTopFirst,
         trailingActionTitle: trailingTitle,
@@ -408,7 +414,7 @@ struct ArtifactListView: View {
 
     var tags: [MacNativeCardTagModel] = []
     if showsLocalOnly {
-      tags.append(MacNativeCardTagModel(text: "仅本地"))
+      tags.append(MacNativeCardTagModel(text: L10n.tr("仅本地")))
     }
     if !trimmedCron.isEmpty {
       tags.append(MacNativeCardTagModel(text: trimmedCron, systemImage: "clock"))
@@ -424,33 +430,38 @@ struct ArtifactListView: View {
     let sourcePart: String
     if let type = artifact.type {
       let sourceName = artifact.source?.trimmingCharacters(in: .whitespacesAndNewlines)
-      sourcePart = "\(type.title)「\(sourceName?.isEmpty == false ? sourceName! : "未设置")」"
+      sourcePart = L10n.tr(
+        "%@「%@」",
+        type.title,
+        sourceName?.isEmpty == false ? sourceName! : L10n.tr("未设置")
+      )
     } else {
-      sourcePart = "从 Gist 恢复 · 待补全"
+      sourcePart = L10n.tr("从 Gist 恢复 · 待补全")
     }
     let subtitle: String
     if let date = artifact.lastUpdated {
-      subtitle = "\(sourcePart) · \(date.formatted(.relative(presentation: .named)))"
+      subtitle =
+        "\(sourcePart) · \(date.formatted(.relative(presentation: .named).locale(L10n.currentLocale)))"
     } else {
-      subtitle = "\(sourcePart) · 尚未同步"
+      subtitle = L10n.tr("%@ · 尚未同步", sourcePart)
     }
 
     var buttons: [MacNativeCardFooterButtonModel] = [
       MacNativeCardFooterButtonModel(
         id: "edit",
-        title: "编辑",
+        title: L10n.tr("编辑"),
         systemImage: "pencil",
         isPrimary: true,
-        helpText: "编辑同步产物配置",
+        helpText: L10n.tr("编辑同步产物配置"),
         accessibilityIdentifier: "编辑Artifact-\(artifact.name)"
       ),
       MacNativeCardFooterButtonModel(
         id: "sync",
-        title: "立即同步",
+        title: L10n.tr("立即同步"),
         systemImage: "arrow.triangle.2.circlepath",
         isBusy: store.isSyncing,
         isEnabled: !store.isSyncing,
-        helpText: "立即同步此产物",
+        helpText: L10n.tr("立即同步此产物"),
         accessibilityIdentifier: "立即同步Artifact-\(artifact.name)"
       ),
     ]
@@ -458,9 +469,9 @@ struct ArtifactListView: View {
       buttons.append(
         MacNativeCardFooterButtonModel(
           id: "directLink",
-          title: "直链",
+          title: L10n.tr("直链"),
           systemImage: "link",
-          helpText: "复制远程直链",
+          helpText: L10n.tr("复制远程直链"),
           accessibilityIdentifier: "复制Artifact直链-\(artifact.name)"
         )
       )
@@ -468,9 +479,9 @@ struct ArtifactListView: View {
     buttons.append(
       MacNativeCardFooterButtonModel(
         id: "copyConfig",
-        title: "复制",
+        title: L10n.tr("复制"),
         systemImage: "doc.on.doc",
-        helpText: "复制产物 JSON 配置",
+        helpText: L10n.tr("复制产物 JSON 配置"),
         accessibilityIdentifier: "复制Artifact配置-\(artifact.name)",
         alignsTrailing: true
       )
@@ -486,7 +497,7 @@ struct ArtifactListView: View {
       isIconColor: artifact.isIconColor ?? preferences.defaultResourceIconColor,
       iconFit: artifact.iconFit ?? preferences.defaultResourceIconFit,
       fallbackSystemImage: artifact.type?.systemImage ?? "arrow.triangle.2.circlepath",
-      trailingBadgeText: artifact.platform?.title ?? "待补全",
+      trailingBadgeText: artifact.platform?.title ?? L10n.tr("待补全"),
       trailingBadgeStyle: .tag,
       toggleState: artifact.sync == true,
       toggleAccessibilityIdentifier: "Artifact同步开关-\(artifact.name)",
@@ -550,7 +561,7 @@ struct ArtifactListView: View {
 
     menu.addItem(
       MacNativeClosureMenuItem(
-        title: "立即同步",
+        title: L10n.tr("立即同步"),
         systemImage: "icloud.and.arrow.up",
         isEnabled: !store.isSyncing
       ) {
@@ -559,24 +570,24 @@ struct ArtifactListView: View {
     )
     if let remote {
       menu.addItem(
-        MacNativeClosureMenuItem(title: "复制远程直链", systemImage: "doc.on.doc") {
+        MacNativeClosureMenuItem(title: L10n.tr("复制远程直链"), systemImage: "doc.on.doc") {
           copyRemoteURL(remote, title: artifact.displayTitle)
         }
       )
       menu.addItem(
-        MacNativeClosureMenuItem(title: "在浏览器打开远端", systemImage: "safari") {
+        MacNativeClosureMenuItem(title: L10n.tr("在浏览器打开远端"), systemImage: "safari") {
           openURL(remote)
         }
       )
     }
     menu.addItem(
-      MacNativeClosureMenuItem(title: "编辑配置…", systemImage: "pencil") {
+      MacNativeClosureMenuItem(title: L10n.tr("编辑配置…"), systemImage: "pencil") {
         activeSheet = .editor(.edit(artifact.name))
       }
     )
     menu.addItem(
       MacNativeClosureMenuItem(
-        title: artifact.sync == true ? "退出全部同步" : "加入全部同步",
+        title: artifact.sync == true ? L10n.tr("退出全部同步") : L10n.tr("加入全部同步"),
         systemImage: artifact.sync == true ? "pause.circle" : "play.circle"
       ) {
         Task {
@@ -588,19 +599,19 @@ struct ArtifactListView: View {
       menu.addItem(.separator())
       if index > 0 {
         menu.addItem(
-          MacNativeClosureMenuItem(title: "置顶", systemImage: "arrow.up.to.line") {
+          MacNativeClosureMenuItem(title: L10n.tr("置顶"), systemImage: "arrow.up.to.line") {
             Task { await store.move(from: IndexSet(integer: index), to: 0) }
           }
         )
         menu.addItem(
-          MacNativeClosureMenuItem(title: "上移一位", systemImage: "arrow.up") {
+          MacNativeClosureMenuItem(title: L10n.tr("上移一位"), systemImage: "arrow.up") {
             Task { await store.move(from: IndexSet(integer: index), to: index - 1) }
           }
         )
       }
       if index < total - 1 {
         menu.addItem(
-          MacNativeClosureMenuItem(title: "下移一位", systemImage: "arrow.down") {
+          MacNativeClosureMenuItem(title: L10n.tr("下移一位"), systemImage: "arrow.down") {
             Task { await store.move(from: IndexSet(integer: index), to: index + 2) }
           }
         )
@@ -608,12 +619,12 @@ struct ArtifactListView: View {
     }
     menu.addItem(.separator())
     menu.addItem(
-      MacNativeClosureMenuItem(title: "移到归档", systemImage: "archivebox") {
+      MacNativeClosureMenuItem(title: L10n.tr("移到归档"), systemImage: "archivebox") {
         archiveWithUndo(artifact.name)
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "删除…", systemImage: "trash", isDestructive: true) {
+      MacNativeClosureMenuItem(title: L10n.tr("删除…"), systemImage: "trash", isDestructive: true) {
         confirmSheet = .delete(ArtifactDeletion(artifact: artifact))
       }
     )
@@ -633,16 +644,20 @@ struct ArtifactListView: View {
           ProgressView()
             .controlSize(.small)
           VStack(alignment: .leading, spacing: 2) {
-            Text(name.map { "正在同步「\($0)」" } ?? "正在同步全部产物")
+            Text(name.map { L10n.tr("正在同步「%@」", $0) } ?? L10n.tr("正在同步全部产物"))
               .font(SubStoreTypography.button)
               .foregroundStyle(SubStorePalette.ink)
-            Text(total > 0 ? "进度 \(completed) / \(total)" : "等待后端生成与上传…")
-              .font(SubStoreTypography.facts)
-              .monospacedDigit()
-              .foregroundStyle(SubStorePalette.ink2)
+            Text(
+              total > 0
+                ? L10n.tr("进度 %lld / %lld", completed, total)
+                : L10n.tr("等待后端生成与上传…")
+            )
+            .font(SubStoreTypography.facts)
+            .monospacedDigit()
+            .foregroundStyle(SubStorePalette.ink2)
           }
           Spacer(minLength: 4)
-          Button("取消") {
+          Button(L10n.tr("取消")) {
             syncTask?.cancel()
           }
           .buttonStyle(.secondary(.small))
@@ -671,11 +686,11 @@ struct ArtifactListView: View {
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink)
           Spacer(minLength: 4)
-          Button("查看日志") {
+          Button(L10n.tr("查看日志")) {
             activeSheet = .logs
           }
           .buttonStyle(.secondary(.small))
-          Button("关闭") {
+          Button(L10n.tr("关闭")) {
             store.clearSyncState()
           }
           .buttonStyle(.quiet(.small))
@@ -698,7 +713,7 @@ struct ArtifactListView: View {
   private func copyRemoteURL(_ url: URL, title: String) {
     ClipboardService.copy(url.absoluteString)
     notifications.show(
-      title: "已复制「\(title)」远程直链",
+      title: L10n.tr("已复制「%@」远程直链", title),
       kind: .success,
       channel: "artifacts.copy"
     )
@@ -710,12 +725,12 @@ struct ArtifactListView: View {
     guard let data = try? encoder.encode(artifact),
       let json = String(data: data, encoding: .utf8)
     else {
-      notifications.show(title: "无法序列化产物配置", kind: .error, channel: "artifacts.copyConfig")
+      notifications.show(title: L10n.tr("无法序列化产物配置"), kind: .error, channel: "artifacts.copyConfig")
       return
     }
     ClipboardService.copy(json)
     notifications.show(
-      title: "已复制「\(artifact.displayTitle)」配置 JSON",
+      title: L10n.tr("已复制「%@」配置 JSON", artifact.displayTitle),
       kind: .success,
       channel: "artifacts.copyConfig"
     )
@@ -737,11 +752,11 @@ struct ArtifactListView: View {
       if let token {
         syncBus.notifyArtifactsChanged(source: .artifacts)
         notifications.show(
-          title: "已归档「\(name)」",
+          title: L10n.tr("已归档「%@」", name),
           kind: .success,
           duration: 4.5,
           channel: "artifacts.archive",
-          actionTitle: "撤销"
+          actionTitle: L10n.tr("撤销")
         ) {
           Task { @MainActor in
             if await store.restoreArchived(token) {
@@ -817,7 +832,7 @@ private struct ArtifactDeletion: Identifiable {
   init(artifact: Artifact) {
     self.name = artifact.name
     self.displayTitle = artifact.displayTitle
-    let platform = artifact.platform?.title ?? "同步产物"
+    let platform = artifact.platform?.title ?? L10n.tr("同步产物")
     let source = artifact.source ?? artifact.name
     self.meta = "\(platform) · \(source)"
     self.systemImage = artifact.type?.systemImage ?? "arrow.triangle.2.circlepath"

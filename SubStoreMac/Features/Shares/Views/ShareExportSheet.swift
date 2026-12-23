@@ -91,7 +91,7 @@ struct ShareExportSheet: View {
       Button {
         onEdit()
       } label: {
-        Label("编辑", systemImage: "pencil")
+        Label(L10n.tr("编辑"), systemImage: "pencil")
       }
       .buttonStyle(.secondary(.small))
       .accessibilityIdentifier("导出面板编辑分享")
@@ -103,7 +103,7 @@ struct ShareExportSheet: View {
           }
         } label: {
           Label(
-            showsQRCode ? "客户端列表" : "二维码",
+            showsQRCode ? L10n.tr("客户端列表") : L10n.tr("二维码"),
             systemImage: showsQRCode ? "list.bullet" : "qrcode"
           )
         }
@@ -111,7 +111,7 @@ struct ShareExportSheet: View {
         .accessibilityIdentifier("切换分享导出二维码")
       }
 
-      Button("完成") {
+      Button(L10n.tr("完成")) {
         dismiss()
       }
       .buttonStyle(.primary(.small))
@@ -133,7 +133,7 @@ struct ShareExportSheet: View {
     @Bindable var bindablePreferences = preferences
     return HStack(spacing: 8) {
       SubStoreFilterChip(
-        "含不支持协议",
+        L10n.tr("含不支持协议"),
         selected: bindablePreferences.exportIncludeUnsupportedProxy,
         desk: true
       ) {
@@ -141,7 +141,7 @@ struct ShareExportSheet: View {
       }
 
       SubStoreFilterChip(
-        "格式化 YAML",
+        L10n.tr("格式化 YAML"),
         selected: bindablePreferences.exportPrettyYaml,
         desk: true
       ) {
@@ -149,7 +149,7 @@ struct ShareExportSheet: View {
       }
 
       SubStoreFilterChip(
-        "隐藏流量",
+        L10n.tr("隐藏流量"),
         selected: bindablePreferences.exportNoFlow,
         desk: true
       ) {
@@ -207,7 +207,7 @@ struct ShareExportSheet: View {
           .frame(width: 28, height: 28)
       }
       .buttonStyle(.quiet(.small))
-      .help("复制 \(target.displayName) 分享链接")
+      .help(L10n.tr("复制 %@ 分享链接", target.displayName))
 
       if target.supportsAppImport {
         Button {
@@ -220,7 +220,7 @@ struct ShareExportSheet: View {
             .background(SubStorePalette.primaryBg, in: Circle())
         }
         .buttonStyle(.plain)
-        .help("在 \(target.displayName) 中打开")
+        .help(L10n.tr("在 %@ 中打开", target.displayName))
       }
     }
     .padding(.horizontal, 12)
@@ -254,7 +254,7 @@ struct ShareExportSheet: View {
           QRCodeImage(
             value: qrURL.absoluteString,
             maximumDimension: 220,
-            accessibilityLabel: "分享二维码"
+            accessibilityLabel: L10n.tr("分享二维码")
           )
 
           Text(verbatim: qrURL.absoluteString)
@@ -266,22 +266,22 @@ struct ShareExportSheet: View {
 
           HStack(spacing: 10) {
             Button {
-              copyURL(qrURL, label: share.type == .file ? "文件分享" : qrTarget.displayName)
+              copyURL(qrURL, label: share.type == .file ? L10n.tr("文件分享") : qrTarget.displayName)
             } label: {
-              Label("复制链接", systemImage: "doc.on.doc")
+              Label(L10n.tr("复制链接"), systemImage: "doc.on.doc")
             }
             .buttonStyle(.secondary(.regular))
 
             Button {
               if ShareQRCodeExporter.copyImageToPasteboard(for: qrURL.absoluteString) {
                 notifications.show(
-                  title: "二维码图片已复制",
+                  title: L10n.tr("二维码图片已复制"),
                   kind: .success,
                   channel: "shares.export"
                 )
               }
             } label: {
-              Label("复制二维码图片", systemImage: "photo.on.rectangle")
+              Label(L10n.tr("复制二维码图片"), systemImage: "photo.on.rectangle")
             }
             .buttonStyle(.secondary(.regular))
 
@@ -291,13 +291,13 @@ struct ShareExportSheet: View {
                 suggestedName: "\(share.displayTitle)-\(qrTarget.displayName)"
               ) {
                 notifications.show(
-                  title: "已保存二维码至 \(savedURL.lastPathComponent)",
+                  title: L10n.tr("已保存二维码至 %@", savedURL.lastPathComponent),
                   kind: .success,
                   channel: "shares.export"
                 )
               }
             } label: {
-              Label("保存 PNG…", systemImage: "square.and.arrow.down")
+              Label(L10n.tr("保存 PNG…"), systemImage: "square.and.arrow.down")
             }
             .buttonStyle(.primary(.regular))
           }
@@ -309,8 +309,8 @@ struct ShareExportSheet: View {
       } else {
         EmptyStateCard(
           systemImage: "exclamationmark.triangle",
-          title: "无法生成分享链接",
-          message: "该分享缺少有效的 Token 或后端基础地址。",
+          title: L10n.tr("无法生成分享链接"),
+          message: L10n.tr("该分享缺少有效的 Token 或后端基础地址。"),
           tone: .warn
         )
       }
@@ -321,7 +321,7 @@ struct ShareExportSheet: View {
 
   private func copyTargetURL(_ target: ExportTarget) {
     guard let url = store.exportURL(for: share, target: target, options: downloadOptions) else {
-      notifications.show(title: "无法生成分享链接", kind: .error, channel: "shares.export")
+      notifications.show(title: L10n.tr("无法生成分享链接"), kind: .error, channel: "shares.export")
       return
     }
     copyURL(url, label: target.displayName)
@@ -330,7 +330,7 @@ struct ShareExportSheet: View {
   private func copyURL(_ url: URL, label: String) {
     ClipboardService.copy(url.absoluteString)
     notifications.show(
-      title: "已复制 \(label) 分享链接",
+      title: L10n.tr("已复制 %@ 分享链接", label),
       kind: .success,
       channel: "shares.export"
     )

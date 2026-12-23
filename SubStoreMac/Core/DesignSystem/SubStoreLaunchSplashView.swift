@@ -167,9 +167,9 @@ struct SubStoreLaunchSplashView: View {
   nonisolated static func formattedStatusText(backendName: String?) -> String {
     if let trimmed = backendName?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty
     {
-      return "正在连接 \(trimmed)…"
+      return L10n.tr("正在连接 %@…", trimmed)
     }
-    return "正在启动…"
+    return L10n.tr("正在启动…")
   }
 
   private var brandGradient: LinearGradient {

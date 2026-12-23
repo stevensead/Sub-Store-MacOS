@@ -10,8 +10,8 @@ enum GistUploadMode: String, Codable, CaseIterable, Identifiable, Sendable {
   var title: String {
     switch self {
     case .base64: "Base64"
-    case .plaintext: "明文"
-    case .age: "age 加密"
+    case .plaintext: L10n.tr("明文")
+    case .age: L10n.tr("age 加密")
     }
   }
 }
@@ -25,9 +25,9 @@ enum GistDownloadTokenStrategy: String, Codable, CaseIterable, Identifiable, Sen
 
   var title: String {
     switch self {
-    case .ask: "每次询问"
-    case .overwrite: "使用远程 Token"
-    case .keep: "保留本地 Token"
+    case .ask: L10n.tr("每次询问")
+    case .overwrite: L10n.tr("使用远程 Token")
+    case .keep: L10n.tr("保留本地 Token")
     }
   }
 }
@@ -45,7 +45,7 @@ enum SubscriptionProgressStyle: String, AppearanceSettingOption {
   case hidden
   case background
 
-  var title: String { self == .hidden ? "隐藏" : "卡片背景" }
+  var title: String { self == .hidden ? L10n.tr("隐藏") : L10n.tr("卡片背景") }
 }
 
 enum EditorGroupingMode: String, AppearanceSettingOption {
@@ -55,9 +55,9 @@ enum EditorGroupingMode: String, AppearanceSettingOption {
 
   var title: String {
     switch self {
-    case .editOnly: "仅编辑时分组"
-    case .disabled: "不分组"
-    case .always: "始终分组"
+    case .editOnly: L10n.tr("仅编辑时分组")
+    case .disabled: L10n.tr("不分组")
+    case .always: L10n.tr("始终分组")
     }
   }
 }
@@ -69,9 +69,9 @@ enum EditorCommonDisplayMode: String, AppearanceSettingOption {
 
   var title: String {
     switch self {
-    case .expanded: "展开"
-    case .collapsed: "折叠"
-    case .hidden: "隐藏"
+    case .expanded: L10n.tr("展开")
+    case .collapsed: L10n.tr("折叠")
+    case .hidden: L10n.tr("隐藏")
     }
   }
 }
@@ -83,9 +83,9 @@ enum ActionButtonsDisplayMode: String, AppearanceSettingOption {
 
   var title: String {
     switch self {
-    case .responsive: "自适应"
-    case .compact: "紧凑"
-    case .loose: "宽松"
+    case .responsive: L10n.tr("自适应")
+    case .compact: L10n.tr("紧凑")
+    case .loose: L10n.tr("宽松")
     }
   }
 }
@@ -94,21 +94,21 @@ enum EditorSectionFoldMode: String, AppearanceSettingOption {
   case expanded
   case collapsed
 
-  var title: String { self == .expanded ? "展开" : "折叠" }
+  var title: String { self == .expanded ? L10n.tr("展开") : L10n.tr("折叠") }
 }
 
 enum CreateItemPosition: String, AppearanceSettingOption {
   case top
   case bottom
 
-  var title: String { self == .top ? "顶部" : "底部" }
+  var title: String { self == .top ? L10n.tr("顶部") : L10n.tr("底部") }
 }
 
 enum ListPageViewMode: String, AppearanceSettingOption {
   case singleColumn = "single-column"
   case dualColumn = "dual-column"
 
-  var title: String { self == .singleColumn ? "单列" : "双列" }
+  var title: String { self == .singleColumn ? L10n.tr("单列") : L10n.tr("双列") }
 }
 
 struct RemoteSettings: Codable, Equatable, Sendable {

@@ -24,10 +24,10 @@ struct ShareExpirationDatePickerSheet: View {
     VStack(spacing: 0) {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
-          Text("选择失效时间")
+          Text(L10n.tr("选择失效时间"))
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
-          Text("后端按毫秒 Unix 时间戳保存，选择过去时间会使分享立即失效")
+          Text(L10n.tr("后端按毫秒 Unix 时间戳保存，选择过去时间会使分享立即失效"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
         }
@@ -45,14 +45,14 @@ struct ShareExpirationDatePickerSheet: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
           HStack(spacing: 8) {
-            quickOffsetButton("1 天后", days: 1)
-            quickOffsetButton("7 天后", days: 7)
-            quickOffsetButton("30 天后", days: 30)
-            quickOffsetButton("90 天后", days: 90)
+            quickOffsetButton(L10n.tr("1 天后"), days: 1)
+            quickOffsetButton(L10n.tr("7 天后"), days: 7)
+            quickOffsetButton(L10n.tr("30 天后"), days: 30)
+            quickOffsetButton(L10n.tr("90 天后"), days: 90)
           }
 
           DatePicker(
-            "失效日期与时间",
+            L10n.tr("失效日期与时间"),
             selection: $selectedDate,
             displayedComponents: [.date, .hourAndMinute]
           )
@@ -64,7 +64,7 @@ struct ShareExpirationDatePickerSheet: View {
           .accessibilityIdentifier("分享 日期时间控件")
 
           HStack {
-            Text("当前选择（本地时间）")
+            Text(L10n.tr("当前选择（本地时间）"))
               .font(SubStoreTypography.facts)
               .foregroundStyle(SubStorePalette.ink2)
             Spacer()
@@ -83,13 +83,13 @@ struct ShareExpirationDatePickerSheet: View {
 
       FormBottomActionBar {
         Spacer()
-        Button("取消") {
+        Button(L10n.tr("取消")) {
           dismiss()
         }
         .buttonStyle(.secondary(.regular))
         .keyboardShortcut(.cancelAction)
 
-        Button("应用") {
+        Button(L10n.tr("应用")) {
           onApply(selectedDate)
           dismiss()
         }

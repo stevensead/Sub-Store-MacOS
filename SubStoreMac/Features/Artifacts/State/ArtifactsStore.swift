@@ -40,6 +40,7 @@ final class ArtifactsStore {
 
   private(set) var loadState: LoadState = .idle
   private(set) var writeState: WriteState = .ready
+  private(set) var lastWriteWasArchiveSuccess = false
   private(set) var syncState: SyncState = .idle
   private(set) var artifacts: [Artifact] = [] {
     didSet { dataRevision &+= 1 }
@@ -164,6 +165,7 @@ final class ArtifactsStore {
     files = []
     loadState = .idle
     writeState = .ready
+    lastWriteWasArchiveSuccess = false
     syncState = .idle
     loadedContextID = nil
     currentContextID = nil
@@ -221,7 +223,7 @@ final class ArtifactsStore {
       let collectionService,
       let fileService
     else {
-      loadState = .failed("尚未连接后端")
+      loadState = .failed(L10n.tr("尚未连接后端"))
       return
     }
     if !silent && !hadLoadedBefore && artifacts.isEmpty {
@@ -270,13 +272,14 @@ final class ArtifactsStore {
   }
 
   func save(_ draft: ArtifactDraft) async -> Bool {
+    lastWriteWasArchiveSuccess = false
     guard draft.isValid, isUnique(draft) else {
-      writeState = .failed("名称只能包含字母、数字、点、下划线和连字符，且来源不能留空")
+      writeState = .failed(L10n.tr("名称只能包含字母、数字、点、下划线和连字符，且来源不能留空"))
       return false
     }
     writeState = .submitting
     guard let baseURL, let artifactService else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return false
     }
     do {
@@ -285,7 +288,7 @@ final class ArtifactsStore {
         ? try await artifactService.create(draft, baseURL: baseURL)
         : try await artifactService.update(draft, baseURL: baseURL)
       replace(originalName: draft.originalName, with: result)
-      writeState = .succeeded("Artifact 已保存")
+      writeState = .succeeded(L10n.tr("Artifact 已保存"))
       updateEmptyState()
       return true
     } catch {
@@ -309,9 +312,10 @@ final class ArtifactsStore {
 
   @discardableResult
   func delete(name: String, mode: DeleteMode) async -> ArchivedUndoToken? {
+    lastWriteWasArchiveSuccess = false
     writeState = .submitting
     guard let baseURL, let artifactService else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return nil
     }
     do {
@@ -324,7 +328,11 @@ final class ArtifactsStore {
         artifacts.removeAll { $0.name == name }
       }
       updateEmptyState()
-      writeState = remoteDeleteState(result.remote, mode: mode)
+      let nextState = remoteDeleteState(result.remote, mode: mode)
+      if mode == .archive, case .succeeded = nextState {
+        lastWriteWasArchiveSuccess = true
+      }
+      writeState = nextState
       guard mode == .archive else { return nil }
       var latestArchiveID: String?
       if let archiveService, let entries = try? await archiveService.list(baseURL: baseURL) {
@@ -343,18 +351,19 @@ final class ArtifactsStore {
 
   @discardableResult
   func restoreArchived(_ token: ArchivedUndoToken) async -> Bool {
+    lastWriteWasArchiveSuccess = false
     guard let baseURL, let archiveService, let archiveID = token.archiveID else {
-      writeState = .failed("未找到对应归档条目，请前往归档回收站手动恢复")
+      writeState = .failed(L10n.tr("未找到对应归档条目，请前往归档回收站手动恢复"))
       return false
     }
     writeState = .submitting
     do {
       _ = try await archiveService.restore(id: archiveID, baseURL: baseURL)
       await load(force: true)
-      writeState = .succeeded("已恢复「\(token.name)」")
+      writeState = .succeeded(L10n.tr("已恢复「%@」", token.name))
       return true
     } catch {
-      writeState = .failed("恢复归档失败：\(error.localizedDescription)")
+      writeState = .failed(L10n.tr("恢复归档失败：%@", error.localizedDescription))
       return false
     }
   }
@@ -369,7 +378,8 @@ final class ArtifactsStore {
         baseURL: baseURL
       )
     } catch {
-      writeState = .failed("Artifact 排序失败：\(error.localizedDescription)")
+      lastWriteWasArchiveSuccess = false
+      writeState = .failed(L10n.tr("Artifact 排序失败：%@", error.localizedDescription))
       await load(force: true)
     }
   }
@@ -415,25 +425,28 @@ final class ArtifactsStore {
   }
 
   func restore() async {
+    lastWriteWasArchiveSuccess = false
     writeState = .submitting
     guard let baseURL, let artifactService else {
-      writeState = .failed("尚未连接后端")
+      writeState = .failed(L10n.tr("尚未连接后端"))
       return
     }
     do {
       try await artifactService.restore(baseURL: baseURL)
       await load(force: true)
-      writeState = .succeeded("已从 Gist 恢复 Artifact")
+      writeState = .succeeded(L10n.tr("已从 Gist 恢复 Artifact"))
     } catch {
       writeState = .failed(error.localizedDescription)
     }
   }
 
   func clearWriteState() {
+    lastWriteWasArchiveSuccess = false
     writeState = .ready
   }
 
   func reportSuccess(_ message: String) {
+    lastWriteWasArchiveSuccess = false
     writeState = .succeeded(message)
   }
 
@@ -467,20 +480,24 @@ final class ArtifactsStore {
     _ remote: ArtifactRemoteDeletion,
     mode: DeleteMode
   ) -> WriteState {
-    let localMessage = mode == .archive ? "已移到归档" : "已永久删除"
+    let localMessage = mode == .archive ? L10n.tr("已移到归档") : L10n.tr("已永久删除")
     switch remote.status {
     case .failed:
       return .failed(
-        "\(localMessage)，但远程文件清理失败：\(remote.message ?? "请检查后端日志")"
+        L10n.tr(
+          "%@，但远程文件清理失败：%@",
+          localMessage,
+          remote.message ?? L10n.tr("请检查后端日志")
+        )
       )
     case .placeholderRetained:
-      return .succeeded("\(localMessage)，Gist 已保留占位文件")
+      return .succeeded(L10n.tr("%@，Gist 已保留占位文件", localMessage))
     case .deleted:
-      return .succeeded("\(localMessage)，远程文件已清理")
+      return .succeeded(L10n.tr("%@，远程文件已清理", localMessage))
     case .notAttempted:
-      return .succeeded("\(localMessage)，无需清理远程文件")
+      return .succeeded(L10n.tr("%@，无需清理远程文件", localMessage))
     case .unknown(let status):
-      return .succeeded("\(localMessage)，远程状态：\(status)")
+      return .succeeded(L10n.tr("%@，远程状态：%@", localMessage, status))
     }
   }
 }

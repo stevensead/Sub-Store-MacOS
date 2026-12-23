@@ -60,7 +60,7 @@ struct FileRowView: View, Equatable {
     {
       return language.title
     }
-    return "文件"
+    return L10n.tr("文件")
   }
 
   var body: some View {
@@ -69,7 +69,7 @@ struct FileRowView: View, Equatable {
       isReordering: isReordering,
       isDropTargeted: isDropTargeted,
       onPrimaryTap: onPreview,
-      primaryTapAccessibilityLabel: "预览 \(file.displayTitle)",
+      primaryTapAccessibilityLabel: L10n.tr("预览 %@", file.displayTitle),
       header: {
         HStack(alignment: .top, spacing: 9) {
           ResourceIconView(
@@ -106,7 +106,7 @@ struct FileRowView: View, Equatable {
                 .truncationMode(.tail)
 
               if processStepCount > 0 {
-                KindTag(verbatim: "\(processStepCount) 步")
+                KindTag(verbatim: L10n.tr("%lld 步", processStepCount))
               }
 
               if !visibleTags.isEmpty {
@@ -148,11 +148,11 @@ struct FileRowView: View, Equatable {
 
   private var editButton: some View {
     ResourceCardFooterButton(
-      "编辑",
+      L10n.tr("编辑"),
       systemImage: "pencil",
       style: .primary,
-      helpText: "编辑文件与来源配置",
-      accessibilityLabelText: "编辑文件与来源配置",
+      helpText: L10n.tr("编辑文件与来源配置"),
+      accessibilityLabelText: L10n.tr("编辑文件与来源配置"),
       accessibilityIdentifierValue: "编辑文件-\(file.name)",
       action: onEdit
     )
@@ -160,10 +160,10 @@ struct FileRowView: View, Equatable {
 
   private var codeButton: some View {
     ResourceCardFooterButton(
-      "代码",
+      L10n.tr("代码"),
       systemImage: "chevron.left.forwardslash.chevron.right",
-      helpText: "直接打开宽屏代码编辑器",
-      accessibilityLabelText: "代码编辑器打开",
+      helpText: L10n.tr("直接打开宽屏代码编辑器"),
+      accessibilityLabelText: L10n.tr("代码编辑器打开"),
       accessibilityIdentifierValue: "代码编辑文件-\(file.name)",
       action: onCodeEdit
     )
@@ -171,10 +171,10 @@ struct FileRowView: View, Equatable {
 
   private var previewButton: some View {
     ResourceCardFooterButton(
-      "预览",
+      L10n.tr("预览"),
       systemImage: "eye",
-      helpText: "预览处理后的文件内容",
-      accessibilityLabelText: "预览处理后的文件内容",
+      helpText: L10n.tr("预览处理后的文件内容"),
+      accessibilityLabelText: L10n.tr("预览处理后的文件内容"),
       isBusy: isPreviewing,
       accessibilityIdentifierValue: "预览文件-\(file.name)",
       action: onPreview
@@ -184,10 +184,10 @@ struct FileRowView: View, Equatable {
 
   private var shareButton: some View {
     ResourceCardFooterButton(
-      "分享",
+      L10n.tr("分享"),
       systemImage: "paperplane",
-      helpText: "创建公开分享链接",
-      accessibilityLabelText: "创建公开分享",
+      helpText: L10n.tr("创建公开分享链接"),
+      accessibilityLabelText: L10n.tr("创建公开分享"),
       accessibilityIdentifierValue: "分享文件-\(file.name)",
       action: onShare
     )
@@ -195,10 +195,10 @@ struct FileRowView: View, Equatable {
 
   private func copyButton(compact: Bool) -> some View {
     ResourceCardFooterButton(
-      compact ? nil : "复制",
+      compact ? nil : L10n.tr("复制"),
       systemImage: "doc.on.doc",
-      helpText: "复制原始下载直链",
-      accessibilityLabelText: "复制原始下载直链",
+      helpText: L10n.tr("复制原始下载直链"),
+      accessibilityLabelText: L10n.tr("复制原始下载直链"),
       accessibilityIdentifierValue: "复制文件链接-\(file.name)",
       action: onCopyLink
     )
@@ -216,28 +216,28 @@ struct FileRowView: View, Equatable {
       switch sourceType {
       case .subscription:
         if let name = file.sourceName, !name.isEmpty {
-          parts.append("单条「\(name)」")
+          parts.append(L10n.tr("单条「%@」", name))
         } else {
-          parts.append("单条订阅")
+          parts.append(L10n.tr("单条订阅"))
         }
       case .collection:
         if let name = file.sourceName, !name.isEmpty {
-          parts.append("组合「\(name)」")
+          parts.append(L10n.tr("组合「%@」", name))
         } else {
-          parts.append("组合订阅")
+          parts.append(L10n.tr("组合订阅"))
         }
       case .remote:
-        parts.append("远程模板")
+        parts.append(L10n.tr("远程模板"))
       case .local:
-        parts.append("本地模板")
+        parts.append(L10n.tr("本地模板"))
       case .none:
-        parts.append("无外部来源")
+        parts.append(L10n.tr("无外部来源"))
       }
     } else {
-      parts.append(file.source == "remote" ? "远程文件" : "本地文件")
+      parts.append(file.source == "remote" ? L10n.tr("远程文件") : L10n.tr("本地文件"))
     }
     if file.download?.boolValue == true {
-      parts.append("附件下载")
+      parts.append(L10n.tr("附件下载"))
     }
     return parts.joined(separator: " · ")
   }

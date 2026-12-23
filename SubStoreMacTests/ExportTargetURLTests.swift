@@ -9,7 +9,7 @@ struct ExportTargetURLTests {
     #expect(ExportTarget.allCases.count == 14)
 
     let expected: [(ExportTarget, String, String?)] = [
-      (.universal, "通用", nil),
+      (.universal, L10n.tr("通用"), nil),
       (.stash, "Stash", "Stash"),
       (.clashMeta, "mihomo", "ClashMeta"),
       (.egern, "Egern", "Egern"),

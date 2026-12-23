@@ -17,15 +17,15 @@ struct WebPreferencesSettingsView: View {
     VStack(spacing: 0) {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
-          Text("Web 端同步偏好")
+          Text(L10n.tr("Web 端同步偏好"))
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
-          Text("仅同步至后端供浏览器 Web 前端使用，保持跨端设置 100% 兼容")
+          Text(L10n.tr("仅同步至后端供浏览器 Web 前端使用，保持跨端设置 100% 兼容"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
         }
         Spacer()
-        Button("关闭") {
+        Button(L10n.tr("关闭")) {
           dismiss()
         }
         .buttonStyle(.secondary(.small))
@@ -46,7 +46,7 @@ struct WebPreferencesSettingsView: View {
             MacSettingsSkeletonView(
               groupRowCounts: [4, 4],
               showsFooter: false,
-              accessibilityLabelText: "正在加载 Web 端同步偏好"
+              accessibilityLabelText: L10n.tr("正在加载 Web 端同步偏好")
             )
             .padding(20)
           }
@@ -55,94 +55,94 @@ struct WebPreferencesSettingsView: View {
           .transition(.opacity)
         } else {
           Form {
-            Section("Web 简洁模式") {
-              Toggle("简洁模式", isOn: $draft.isSimpleMode)
+            Section(L10n.tr("Web 简洁模式")) {
+              Toggle(L10n.tr("简洁模式"), isOn: $draft.isSimpleMode)
                 .toggleStyle(.soft)
-              Toggle("简洁模式显示刷新图标", isOn: $draft.isSimpleReicon)
+              Toggle(L10n.tr("简洁模式显示刷新图标"), isOn: $draft.isSimpleReicon)
                 .toggleStyle(.soft)
-              Toggle("简洁模式显示备注", isOn: $draft.isSimpleShowRemark)
+              Toggle(L10n.tr("简洁模式显示备注"), isOn: $draft.isSimpleShowRemark)
                 .toggleStyle(.soft)
-              Toggle("恢复默认图标", isOn: $draft.isDefaultIcon)
+              Toggle(L10n.tr("恢复默认图标"), isOn: $draft.isDefaultIcon)
                 .toggleStyle(.soft)
             }
 
-            Section("Web 列表与布局") {
-              Toggle("右滑呼出操作", isOn: $draft.isLeftRight)
+            Section(L10n.tr("Web 列表与布局")) {
+              Toggle(L10n.tr("右滑呼出操作"), isOn: $draft.isLeftRight)
                 .toggleStyle(.soft)
-              Toggle("折叠订阅项菜单", isOn: $draft.isSubItemMenuFold)
+              Toggle(L10n.tr("折叠订阅项菜单"), isOn: $draft.isSubItemMenuFold)
                 .toggleStyle(.soft)
               SubStoreMenuSelectRow(
-                "Web 订阅流量进度样式",
+                L10n.tr("Web 订阅流量进度样式"),
                 selection: $draft.subProgressStyle,
                 options: SubscriptionProgressStyle.allCases,
                 optionLabel: \.title
               )
               SubStoreMenuSelectRow(
-                "窄屏 Web 列表布局",
+                L10n.tr("窄屏 Web 列表布局"),
                 selection: $draft.listPageViewMode,
                 options: ListPageViewMode.allCases,
                 optionLabel: \.title
               )
               SubStoreMenuSelectRow(
-                "宽屏窄导航列表布局",
+                L10n.tr("宽屏窄导航列表布局"),
                 selection: $draft.listPageViewModeInWideScreenNarrowMode,
                 options: ListPageViewMode.allCases,
                 optionLabel: \.title
               )
-              Toggle("宽屏使用窄导航", isOn: $draft.useNarrowModeOnWideScreen)
+              Toggle(L10n.tr("宽屏使用窄导航"), isOn: $draft.useNarrowModeOnWideScreen)
                 .toggleStyle(.soft)
             }
 
-            Section("Web 预览与编辑器") {
-              Toggle("在页面内预览", isOn: $draft.displayPreviewInWebPage)
+            Section(L10n.tr("Web 预览与编辑器")) {
+              Toggle(L10n.tr("在页面内预览"), isOn: $draft.displayPreviewInWebPage)
                 .toggleStyle(.soft)
               SubStoreMenuSelectRow(
-                "详情页分组",
+                L10n.tr("详情页分组"),
                 selection: $draft.editorGroupingMode,
                 options: EditorGroupingMode.allCases,
                 optionLabel: \.title
               )
               .accessibilityIdentifier("详情页分组选择")
               SubStoreMenuSelectRow(
-                "常用配置显示",
+                L10n.tr("常用配置显示"),
                 selection: $draft.editorCommonDisplayMode,
                 options: EditorCommonDisplayMode.allCases,
                 optionLabel: \.title
               )
               SubStoreMenuSelectRow(
-                "操作按钮密度",
+                L10n.tr("操作按钮密度"),
                 selection: $draft.actionButtonsDisplayMode,
                 options: ActionButtonsDisplayMode.allCases,
                 optionLabel: \.title
               )
               SubStoreMenuSelectRow(
-                "手动订阅区域",
+                L10n.tr("手动订阅区域"),
                 selection: $draft.manualSubscriptionsDisplayMode,
                 options: EditorSectionFoldMode.allCases,
                 optionLabel: \.title
               )
             }
 
-            Section("Web 新建与悬浮按钮") {
+            Section(L10n.tr("Web 新建与悬浮按钮")) {
               SubStoreMenuSelectRow(
-                "新条目插入位置",
+                L10n.tr("新条目插入位置"),
                 selection: $draft.createItemPosition,
                 options: CreateItemPosition.allCases,
                 optionLabel: \.title
               )
               .accessibilityIdentifier("新条目插入位置选择")
-              Toggle("显示悬浮刷新按钮", isOn: $draft.showFloatingRefreshButton)
+              Toggle(L10n.tr("显示悬浮刷新按钮"), isOn: $draft.showFloatingRefreshButton)
                 .toggleStyle(.soft)
-              Toggle("显示悬浮添加按钮", isOn: $draft.showFloatingAddButton)
+              Toggle(L10n.tr("显示悬浮添加按钮"), isOn: $draft.showFloatingAddButton)
                 .toggleStyle(.soft)
             }
 
-            Section("Web 底部导航栏显隐") {
-              Toggle("隐藏 Gist 同步入口", isOn: $draft.hidesGistEntry)
+            Section(L10n.tr("Web 底部导航栏显隐")) {
+              Toggle(L10n.tr("隐藏 Gist 同步入口"), isOn: $draft.hidesGistEntry)
                 .toggleStyle(.soft)
-              Toggle("隐藏文件入口", isOn: $draft.hidesFilesEntry)
+              Toggle(L10n.tr("隐藏文件入口"), isOn: $draft.hidesFilesEntry)
                 .toggleStyle(.soft)
-              Toggle("隐藏分享入口", isOn: $draft.hidesShareEntry)
+              Toggle(L10n.tr("隐藏分享入口"), isOn: $draft.hidesShareEntry)
                 .toggleStyle(.soft)
             }
           }
@@ -154,7 +154,7 @@ struct WebPreferencesSettingsView: View {
 
       FormBottomActionBar {
         Spacer()
-        Button("取消") {
+        Button(L10n.tr("取消")) {
           dismiss()
         }
         .buttonStyle(.secondary(.regular))
@@ -170,7 +170,7 @@ struct WebPreferencesSettingsView: View {
             ProgressView()
               .controlSize(.small)
           } else {
-            Label("保存并同步至后端", systemImage: "checkmark")
+            Label(L10n.tr("保存并同步至后端"), systemImage: "checkmark")
           }
         }
         .buttonStyle(.primary(.regular))
@@ -179,6 +179,6 @@ struct WebPreferencesSettingsView: View {
       }
     }
     .frame(minWidth: 560, idealWidth: 620, minHeight: 540, idealHeight: 620)
-    .environment(\.locale, preferences?.effectiveLocale ?? AppPreferences.simplifiedChineseLocale)
+    .environment(\.locale, preferences?.effectiveLocale ?? AppLocalization.currentLocale)
   }
 }

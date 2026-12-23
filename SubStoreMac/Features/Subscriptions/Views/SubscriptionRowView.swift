@@ -87,11 +87,11 @@ struct SubscriptionRowView: View, Equatable {
     if let trimmedRemark, !trimmedRemark.isEmpty {
       resolvedCaption = trimmedRemark
     } else if subscription.source == .local {
-      resolvedCaption = "本地订阅"
+      resolvedCaption = L10n.tr("本地订阅")
     } else if resolvedTitle != subscription.name {
       resolvedCaption = subscription.name
     } else {
-      resolvedCaption = "远程订阅"
+      resolvedCaption = L10n.tr("远程订阅")
     }
     self.props = Props(
       displayTitle: resolvedTitle,
@@ -101,7 +101,7 @@ struct SubscriptionRowView: View, Equatable {
       isIconColor: subscription.isIconColor ?? defaultIconColor,
       iconFit: subscription.iconFit ?? defaultIconFit,
       fallbackSystemImage: subscription.source == .remote ? "link" : "doc.plaintext",
-      kindBadge: subscription.source == .remote ? "远程" : "本地",
+      kindBadge: subscription.source == .remote ? L10n.tr("远程") : L10n.tr("本地"),
       fallbackCaption: resolvedCaption,
       flowKey: subscription.source == .remote ? subscription.name : nil,
       isPreviewing: isPreviewing,
@@ -146,7 +146,7 @@ struct SubscriptionRowView: View, Equatable {
     let trimmedRemark = collection.remark?.trimmingCharacters(in: .whitespacesAndNewlines)
     let resolvedCaption =
       (trimmedRemark?.isEmpty == false ? trimmedRemark : nil)
-      ?? "\(collection.subscriptions.count) 条关联订阅"
+      ?? L10n.tr("%lld 条关联订阅", collection.subscriptions.count)
     self.props = Props(
       displayTitle: resolvedTitle,
       rawName: collection.name,
@@ -155,7 +155,7 @@ struct SubscriptionRowView: View, Equatable {
       isIconColor: collection.isIconColor ?? defaultIconColor,
       iconFit: collection.iconFit ?? defaultIconFit,
       fallbackSystemImage: "square.stack.3d.up",
-      kindBadge: "组合·\(collection.subscriptions.count)",
+      kindBadge: L10n.tr("组合·%lld", collection.subscriptions.count),
       fallbackCaption: resolvedCaption,
       flowKey: collection.firstSubFlow != false ? collection.subscriptions.first : nil,
       isPreviewing: isPreviewing,
@@ -190,7 +190,7 @@ struct SubscriptionRowView: View, Equatable {
       isReordering: isReordering,
       isDropTargeted: isDropTargeted,
       onPrimaryTap: onExport,
-      primaryTapAccessibilityLabel: "导出 \(displayTitle)",
+      primaryTapAccessibilityLabel: L10n.tr("导出 %@", displayTitle),
       cardBackground: {
         if usesProgressBackground {
           SubscriptionFlowProgressBackground(
@@ -256,7 +256,7 @@ struct SubscriptionRowView: View, Equatable {
             showsFailureNotice: usesProgressBackground
           )
         } else {
-          Text(verbatim: flowKey == nil ? "本地静态订阅 · 点击一键导出" : "已隐藏流量配额显示")
+          Text(verbatim: flowKey == nil ? L10n.tr("本地静态订阅 · 点击一键导出") : L10n.tr("已隐藏流量配额显示"))
             .font(SubStoreTypography.scaled(11, .regular, relativeTo: .caption2))
             .foregroundStyle(SubStorePalette.faint)
             .lineLimit(1)
@@ -289,10 +289,10 @@ struct SubscriptionRowView: View, Equatable {
 
   private var exportButton: some View {
     ResourceCardFooterButton(
-      "导出",
+      L10n.tr("导出"),
       systemImage: "square.and.arrow.up",
-      helpText: "导出 14 客户端链接",
-      accessibilityLabelText: "导出客户端链接",
+      helpText: L10n.tr("导出 14 客户端链接"),
+      accessibilityLabelText: L10n.tr("导出客户端链接"),
       accessibilityIdentifierValue: "导出订阅-\(rawName)",
       action: onExport
     )
@@ -300,11 +300,11 @@ struct SubscriptionRowView: View, Equatable {
 
   private var editButton: some View {
     ResourceCardFooterButton(
-      "编辑",
+      L10n.tr("编辑"),
       systemImage: "pencil",
       style: .primary,
-      helpText: "编辑订阅配置",
-      accessibilityLabelText: "编辑订阅配置",
+      helpText: L10n.tr("编辑订阅配置"),
+      accessibilityLabelText: L10n.tr("编辑订阅配置"),
       accessibilityIdentifierValue: "编辑订阅-\(rawName)",
       action: onEdit
     )
@@ -312,10 +312,10 @@ struct SubscriptionRowView: View, Equatable {
 
   private var previewButton: some View {
     ResourceCardFooterButton(
-      "预览",
+      L10n.tr("预览"),
       systemImage: "eye",
-      helpText: "节点对比预览",
-      accessibilityLabelText: "节点对比预览",
+      helpText: L10n.tr("节点对比预览"),
+      accessibilityLabelText: L10n.tr("节点对比预览"),
       isBusy: isPreviewing,
       accessibilityIdentifierValue: "预览订阅-\(rawName)",
       action: onPreview
@@ -325,10 +325,10 @@ struct SubscriptionRowView: View, Equatable {
 
   private var shareButton: some View {
     ResourceCardFooterButton(
-      "分享",
+      L10n.tr("分享"),
       systemImage: "paperplane",
-      helpText: "创建公开分享链接",
-      accessibilityLabelText: "创建公开分享",
+      helpText: L10n.tr("创建公开分享链接"),
+      accessibilityLabelText: L10n.tr("创建公开分享"),
       accessibilityIdentifierValue: "分享订阅-\(rawName)",
       action: onShare
     )
@@ -336,10 +336,10 @@ struct SubscriptionRowView: View, Equatable {
 
   private var cloneButton: some View {
     ResourceCardFooterButton(
-      "克隆",
+      L10n.tr("克隆"),
       systemImage: "plus.square.on.square",
-      helpText: "克隆当前配置",
-      accessibilityLabelText: "克隆订阅配置",
+      helpText: L10n.tr("克隆当前配置"),
+      accessibilityLabelText: L10n.tr("克隆订阅配置"),
       accessibilityIdentifierValue: "克隆订阅-\(rawName)",
       action: onClone
     )
@@ -347,10 +347,10 @@ struct SubscriptionRowView: View, Equatable {
 
   private func copyButton(compact: Bool) -> some View {
     ResourceCardFooterButton(
-      compact ? nil : "复制",
+      compact ? nil : L10n.tr("复制"),
       systemImage: "doc.on.doc",
-      helpText: "复制通用订阅链接",
-      accessibilityLabelText: "复制通用订阅链接",
+      helpText: L10n.tr("复制通用订阅链接"),
+      accessibilityLabelText: L10n.tr("复制通用订阅链接"),
       accessibilityIdentifierValue: "复制订阅链接-\(rawName)",
       action: onCopyLink
     )
@@ -408,7 +408,7 @@ private struct SubscriptionFlowMetricBand: View {
         ProgressView()
           .controlSize(.mini)
           .scaleEffect(0.75)
-        Text("正在获取流量…")
+        Text(L10n.tr("正在获取流量…"))
           .font(SubStoreTypography.scaled(11, .regular, relativeTo: .caption2))
           .foregroundStyle(SubStorePalette.ink3)
       }
@@ -416,14 +416,14 @@ private struct SubscriptionFlowMetricBand: View {
       .frame(height: 22, alignment: .center)
 
     case .failed where showsFailureNotice:
-      Text("流量信息获取失败")
+      Text(L10n.tr("流量信息获取失败"))
         .font(SubStoreTypography.scaled(11, .regular, relativeTo: .caption2))
         .foregroundStyle(SubStorePalette.warning)
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: 22, alignment: .center)
 
     case .failed, .unavailable, nil:
-      Text("暂无远程流量配额信息")
+      Text(L10n.tr("暂无远程流量配额信息"))
         .font(SubStoreTypography.scaled(11, .regular, relativeTo: .caption2))
         .foregroundStyle(SubStorePalette.faint)
         .lineLimit(1)
@@ -447,7 +447,7 @@ private struct SubscriptionFlowMetricBand: View {
       return Self.dateFormatter.string(from: date)
     }
     if let days = flow.remainingDays {
-      return "剩 \(days) 天"
+      return L10n.tr("剩 %lld 天", days)
     }
     return nil
   }

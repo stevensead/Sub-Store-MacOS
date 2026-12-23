@@ -8,26 +8,26 @@ enum ResourceImportHelpKind: String, Identifiable, Sendable {
 
   var title: String {
     switch self {
-    case .subscriptions: "导入订阅说明"
-    case .files: "导入文件说明"
+    case .subscriptions: L10n.tr("导入订阅说明")
+    case .files: L10n.tr("导入文件说明")
     }
   }
 
   var sourceDescription: String {
     switch self {
     case .subscriptions:
-      "支持 Sub-Store 导出的单条订阅、组合订阅，或由它们组成的 JSON 数组。"
+      L10n.tr("支持 Sub-Store 导出的单条订阅、组合订阅，或由它们组成的 JSON 数组。")
     case .files:
-      "支持 Sub-Store 导出的普通文件、Mihomo 配置，或由它们组成的 JSON 数组。"
+      L10n.tr("支持 Sub-Store 导出的普通文件、Mihomo 配置，或由它们组成的 JSON 数组。")
     }
   }
 
   var exportStep: String {
     switch self {
     case .subscriptions:
-      "在订阅列表右键点击目标资源，选择「保存原始 JSON 定义…」。"
+      L10n.tr("在订阅列表右键点击目标资源，选择「保存原始 JSON 定义…」。")
     case .files:
-      "在文件列表右键点击目标资源，选择「导出原始 JSON 定义…」。"
+      L10n.tr("在文件列表右键点击目标资源，选择「导出原始 JSON 定义…」。")
     }
   }
 }
@@ -45,12 +45,12 @@ struct ResourceImportHelpSheet: View {
           Text(verbatim: kind.title)
             .font(SubStoreTypography.navTitle)
             .foregroundStyle(SubStorePalette.ink)
-          Text("使用标准 Sub-Store JSON 定义快速迁移配置")
+          Text(L10n.tr("使用标准 Sub-Store JSON 定义快速迁移配置"))
             .font(SubStoreTypography.facts)
             .foregroundStyle(SubStorePalette.ink3)
         }
         Spacer()
-        Button("完成") { dismiss() }
+        Button(L10n.tr("完成")) { dismiss() }
           .buttonStyle(.secondary(.small))
           .keyboardShortcut(.cancelAction)
           .accessibilityIdentifier("关闭导入说明")
@@ -71,14 +71,16 @@ struct ResourceImportHelpSheet: View {
           }
 
           VStack(alignment: .leading, spacing: 14) {
-            step(1, title: "导出定义", content: kind.exportStep)
-            step(2, title: "选择 JSON 文件", content: "回到新建面板，点击「从 JSON 文件导入」并选择导出的定义文件。")
-            step(3, title: "检查结果", content: "导入完成后会提示成功数量；重名或格式异常的项目不会覆盖现有资源。")
+            step(1, title: L10n.tr("导出定义"), content: kind.exportStep)
+            step(
+              2, title: L10n.tr("选择 JSON 文件"), content: L10n.tr("回到新建面板，点击「从 JSON 文件导入」并选择导出的定义文件。")
+            )
+            step(3, title: L10n.tr("检查结果"), content: L10n.tr("导入完成后会提示成功数量；重名或格式异常的项目不会覆盖现有资源。"))
           }
           .subStoreCard(padding: 16)
 
           SubStoreBanner(tone: .warn, systemImage: "lock.shield") {
-            Text("仅选择来自可信来源的 JSON。导入前会校验数据结构；处理后的订阅文本、配置下载结果与全量备份不能在此处导入。")
+            Text(L10n.tr("仅选择来自可信来源的 JSON。导入前会校验数据结构；处理后的订阅文本、配置下载结果与全量备份不能在此处导入。"))
           }
         }
         .padding(20)

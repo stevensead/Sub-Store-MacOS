@@ -145,7 +145,7 @@ struct MacCardGridSkeleton: View {
   var cardCount: Int = 9
   var showsFilterBar: Bool = true
   var showsMetricBand: Bool = true
-  var accessibilityLabelText: String = "正在加载资源列表"
+  var accessibilityLabelText: String = L10n.tr("正在加载资源列表")
 
   private let titleWidths: [CGFloat] = [128, 108, 146, 118, 136, 98, 140, 122, 132]
   private let subtitleWidths: [CGFloat] = [174, 152, 186, 160, 168, 144, 178, 158, 164]
@@ -265,7 +265,7 @@ struct MacCardGridSkeleton: View {
 struct MacSettingsSkeletonView: View {
   var groupRowCounts: [Int] = [2, 3, 2]
   var showsFooter: Bool = true
-  var accessibilityLabelText: String = "正在加载设置配置"
+  var accessibilityLabelText: String = L10n.tr("正在加载设置配置")
 
   private let groupTitleWidths: [CGFloat] = [88, 108, 76, 96]
   private let rowTitleWidths: [CGFloat] = [132, 158, 118, 146, 124]
@@ -351,7 +351,7 @@ struct MacSettingsSkeletonView: View {
 /// 归档列表页骨架屏（顶部类型筛选芯片 + 宽屏横向归档卡片行）。
 struct MacArchiveListSkeleton: View {
   var rowCount: Int = 6
-  var accessibilityLabelText: String = "正在加载归档回收站"
+  var accessibilityLabelText: String = L10n.tr("正在加载归档回收站")
 
   private let titleWidths: [CGFloat] = [154, 126, 178, 138, 162, 118]
   private let metaWidths: [CGFloat] = [232, 196, 248, 212, 184, 220]
@@ -422,7 +422,7 @@ struct MacArchiveListSkeleton: View {
 struct MacCodeLinesSkeleton: View {
   var lineCount: Int = 12
   var cardStyle: Bool = false
-  var accessibilityLabelText: String = "正在加载内容"
+  var accessibilityLabelText: String = L10n.tr("正在加载内容")
 
   private let fractions: [CGFloat] = [
     0.74, 0.88, 0.56, 0.92, 0.64, 0.80, 0.48, 0.86, 0.68, 0.78, 0.60, 0.84,
@@ -475,7 +475,7 @@ struct MacCodeLinesSkeleton: View {
 struct MacFormEditorSkeleton: View {
   var showsSegmented: Bool = true
   var showsIconCard: Bool = true
-  var accessibilityLabelText: String = "正在加载配置表单"
+  var accessibilityLabelText: String = L10n.tr("正在加载配置表单")
 
   var body: some View {
     ScrollView(.vertical) {
@@ -529,7 +529,7 @@ struct MacFormEditorSkeleton: View {
 /// 图标仓库宽屏多列图标网格骨架屏。
 struct MacIconGridSkeleton: View {
   var itemCount: Int = 18
-  var accessibilityLabelText: String = "正在加载图标仓库"
+  var accessibilityLabelText: String = L10n.tr("正在加载图标仓库")
 
   private let columns = [
     GridItem(.adaptive(minimum: 96, maximum: 124), spacing: 10)
@@ -569,7 +569,7 @@ struct MacIconGridSkeleton: View {
 /// 弹窗卡片内的键值列表骨架屏（如节点 GeoIP 信息查询加载态）。
 struct MacCardRowsSkeleton: View {
   var rowCount: Int = 5
-  var accessibilityLabelText: String = "正在加载详情信息"
+  var accessibilityLabelText: String = L10n.tr("正在加载详情信息")
 
   private let labelWidths: [CGFloat] = [74, 86, 68, 92, 80]
   private let valueWidths: [CGFloat] = [148, 196, 124, 172, 138]

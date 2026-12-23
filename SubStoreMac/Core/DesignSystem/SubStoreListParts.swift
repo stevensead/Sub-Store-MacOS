@@ -82,11 +82,11 @@ struct SubStoreSectionTitle<Trail: View>: View {
 
 extension SubStoreSectionTitle where Trail == EmptyView {
   init(
-    _ key: LocalizedStringKey,
+    _ title: String,
     count: Int? = nil,
     topPadding: CGFloat = SubStoreMetrics.Spacing.sectionTopFirst
   ) {
-    self.init(text: Text(key), count: count, topPadding: topPadding) { EmptyView() }
+    self.init(text: Text(verbatim: title), count: count, topPadding: topPadding) { EmptyView() }
   }
 
   init(

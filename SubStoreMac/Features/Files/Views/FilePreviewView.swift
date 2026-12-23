@@ -58,7 +58,7 @@ struct FilePreviewView: View {
   private var metricsSummary: String {
     let stats = SubStoreSyntaxHighlighter.metrics(for: displayedContent)
     let bytes = ByteCountFormatter.string(fromByteCount: Int64(stats.bytes), countStyle: .file)
-    return "\(codeLanguage.title) · \(stats.lines) 行 · \(bytes)"
+    return L10n.tr("%@ · %lld 行 · %@", codeLanguage.title, stats.lines, bytes)
   }
 
   var body: some View {
@@ -77,10 +77,10 @@ struct FilePreviewView: View {
         ScrollView {
           EmptyStateCard(
             systemImage: "exclamationmark.triangle.fill",
-            title: "预览返回失败",
+            title: L10n.tr("预览返回失败"),
             message: "\(failureDetail)",
             tone: .bad,
-            actionTitle: onRefresh != nil ? "重新拉取预览" : nil,
+            actionTitle: onRefresh != nil ? L10n.tr("重新拉取预览") : nil,
             actionSystemImage: "arrow.clockwise"
           ) {
             Task { await refresh() }
@@ -116,7 +116,7 @@ struct FilePreviewView: View {
       SubStoreTile(systemImage: "doc.text.magnifyingglass", tone: .blue, size: .small)
 
       VStack(alignment: .leading, spacing: 1) {
-        Text(verbatim: "\(fileName ?? "文件") · 预览")
+        Text(verbatim: L10n.tr("%@ · 预览", fileName ?? L10n.tr("文件")))
           .font(SubStoreTypography.navTitle)
           .foregroundStyle(SubStorePalette.ink)
           .lineLimit(1)
@@ -131,12 +131,12 @@ struct FilePreviewView: View {
       Button {
         ClipboardService.copy(displayedContent)
         notifications.show(
-          title: "已复制预览全文",
+          title: L10n.tr("已复制预览全文"),
           kind: .success,
           channel: "files.preview.copy"
         )
       } label: {
-        Label("复制原文", systemImage: "doc.on.doc")
+        Label(L10n.tr("复制原文"), systemImage: "doc.on.doc")
       }
       .buttonStyle(.secondary(.small))
       .disabled(failureDetail != nil)
@@ -146,12 +146,12 @@ struct FilePreviewView: View {
         Button {
           ClipboardService.copy(downloadURL.absoluteString)
           notifications.show(
-            title: "已复制原始下载链接",
+            title: L10n.tr("已复制原始下载链接"),
             kind: .success,
             channel: "files.preview.link"
           )
         } label: {
-          Label("复制下载链接", systemImage: "link")
+          Label(L10n.tr("复制下载链接"), systemImage: "link")
         }
         .buttonStyle(.secondary(.small))
         .accessibilityIdentifier("复制文件原始下载链接")
@@ -160,7 +160,7 @@ struct FilePreviewView: View {
       Button {
         saveToDisk()
       } label: {
-        Label("另存为…", systemImage: "square.and.arrow.down")
+        Label(L10n.tr("另存为…"), systemImage: "square.and.arrow.down")
       }
       .buttonStyle(.quiet(.small))
       .disabled(failureDetail != nil)
@@ -173,7 +173,7 @@ struct FilePreviewView: View {
             ProgressView()
               .controlSize(.small)
           } else {
-            Label("刷新", systemImage: "arrow.clockwise")
+            Label(L10n.tr("刷新"), systemImage: "arrow.clockwise")
           }
         }
         .buttonStyle(.quiet(.small))
@@ -182,7 +182,7 @@ struct FilePreviewView: View {
         .accessibilityIdentifier("刷新文件预览")
       }
 
-      Button("完成") {
+      Button(L10n.tr("完成")) {
         dismiss()
       }
       .buttonStyle(.secondary(.small))
@@ -205,7 +205,7 @@ struct FilePreviewView: View {
       .frame(width: 240)
       .accessibilityIdentifier("文件预览侧")
 
-      SubStoreSearchField("按行过滤或高亮关键词", text: $searchText, desk: true)
+      SubStoreSearchField(L10n.tr("按行过滤或高亮关键词"), text: $searchText, desk: true)
         .frame(maxWidth: 340)
         .accessibilityIdentifier("文件预览搜索")
 
@@ -225,8 +225,12 @@ struct FilePreviewView: View {
         }
       } label: {
         HStack(spacing: 5) {
-          Text(verbatim: selectedLanguage == .auto ? "语言：自动" : "语言：\(selectedLanguage.title)")
-            .font(SubStoreTypography.pill)
+          Text(
+            verbatim: selectedLanguage == .auto
+              ? L10n.tr("语言：自动")
+              : L10n.tr("语言：%@", selectedLanguage.title)
+          )
+          .font(SubStoreTypography.pill)
           Image(systemName: "chevron.up.chevron.down")
             .font(SubStoreTypography.icon(10, .semibold))
         }
@@ -246,7 +250,7 @@ struct FilePreviewView: View {
         wrapsLines.toggle()
       } label: {
         Label(
-          wrapsLines ? "自动换行" : "横向滚动",
+          wrapsLines ? L10n.tr("自动换行") : L10n.tr("横向滚动"),
           systemImage: wrapsLines ? "text.word.spacing" : "arrow.left.and.right.text.vertical"
         )
       }
@@ -267,8 +271,8 @@ struct FilePreviewView: View {
       let persisted = await onLanguageChange(language)
       notifications.show(
         title: persisted
-          ? "已切换为 \(language.title) 并保存偏好"
-          : "已临时切换高亮为 \(language.title)",
+          ? L10n.tr("已切换为 %@ 并保存偏好", language.title)
+          : L10n.tr("已临时切换高亮为 %@", language.title),
         kind: persisted ? .success : .information,
         channel: "files.preview.language"
       )
@@ -283,7 +287,7 @@ struct FilePreviewView: View {
       result = try await onRefresh()
       failureDetail = nil
       notifications.show(
-        title: "预览内容已刷新",
+        title: L10n.tr("预览内容已刷新"),
         kind: .success,
         channel: "files.preview.refresh"
       )
@@ -305,13 +309,13 @@ struct FilePreviewView: View {
     do {
       try Data(displayedContent.utf8).write(to: destination, options: .atomic)
       notifications.show(
-        title: "已保存至 \(destination.lastPathComponent)",
+        title: L10n.tr("已保存至 %@", destination.lastPathComponent),
         kind: .success,
         channel: "files.preview.save"
       )
     } catch {
       notifications.show(
-        title: "保存失败：\(error.localizedDescription)",
+        title: L10n.tr("保存失败：%@", error.localizedDescription),
         kind: .error,
         channel: "files.preview.save"
       )

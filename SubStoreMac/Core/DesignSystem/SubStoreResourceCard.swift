@@ -228,7 +228,7 @@ struct SubStoreResourceCard<
           Image(systemName: "line.3.horizontal")
             .font(SubStoreTypography.icon(10, .semibold))
             .foregroundStyle(SubStorePalette.control)
-          Text("按住拖动排序")
+          Text(L10n.tr("按住拖动排序"))
             .font(SubStoreTypography.scaled(10.5, .medium, relativeTo: .caption2))
             .foregroundStyle(SubStorePalette.control)
           Spacer(minLength: 0)
@@ -514,7 +514,7 @@ struct MacReorderToggleButton: View {
       HStack(spacing: 4) {
         Image(systemName: isReordering ? "checkmark" : "arrow.up.arrow.down")
           .font(SubStoreTypography.icon(11.5, .medium))
-        Text(isReordering ? "完成排序" : "排序")
+        Text(isReordering ? L10n.tr("完成排序") : L10n.tr("排序"))
           .font(SubStoreTypography.scaled(12, .medium, relativeTo: .caption))
           .lineLimit(1)
       }
@@ -555,7 +555,7 @@ struct MacReorderToggleButton: View {
     .buttonStyle(.plain)
     .fixedSize()
     .disabled(isDisabled)
-    .help(isReordering ? "退出拖拽排序模式" : "开启卡片拖拽排序模式")
+    .help(isReordering ? L10n.tr("退出拖拽排序模式") : L10n.tr("开启卡片拖拽排序模式"))
     .accessibilityIdentifier("列表排序模式开关")
   }
 }
@@ -563,7 +563,7 @@ struct MacReorderToggleButton: View {
 /// 资源卡片微型快捷按钮（保留给次级界面兼容）。
 struct ResourceCardIconButton: View {
   let systemImage: String
-  let accessibilityLabelText: LocalizedStringKey
+  let accessibilityLabelText: String
   var helpText: String
   var isBusy: Bool = false
   var accessibilityIdentifierValue: String?
@@ -582,7 +582,7 @@ struct ResourceCardIconButton: View {
     }
     .buttonStyle(ResourceCardIconButtonStyle())
     .help(helpText)
-    .accessibilityLabel(accessibilityLabelText)
+    .accessibilityLabel(Text(verbatim: accessibilityLabelText))
     .accessibilityIdentifier(accessibilityIdentifierValue ?? "")
   }
 }

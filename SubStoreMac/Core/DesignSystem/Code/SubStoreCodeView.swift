@@ -112,7 +112,7 @@ struct SubStoreCodeView: View {
     HStack(spacing: 6) {
       Image(systemName: "bolt.shield")
         .font(SubStoreTypography.icon(12, .medium))
-      Text("大文件保护模式：已切换轻量渲染以保持流畅滚动")
+      Text(L10n.tr("大文件保护模式：已切换轻量渲染以保持流畅滚动"))
         .font(SubStoreTypography.pill)
       Spacer(minLength: 0)
     }
@@ -181,7 +181,7 @@ struct SubStoreCodeView: View {
 struct SubStoreCodePreviewCard: View {
   let content: String
   let language: SubStoreCodeLanguage
-  var placeholder: String = "点击进入全屏代码编辑器"
+  var placeholder: String = L10n.tr("点击进入全屏代码编辑器")
   var previewLines: Int = 6
   var onOpenEditor: () -> Void
 
@@ -247,12 +247,12 @@ struct SubStoreCodePreviewCard: View {
 
         HStack(spacing: 8) {
           KindTag(verbatim: language.shortTitle)
-          Text(verbatim: "\(stats.lines) 行 · \(byteText)")
+          Text(L10n.tr("%lld 行 · %@", stats.lines, byteText))
             .font(SubStoreTypography.facts)
             .monospacedDigit()
             .foregroundStyle(SubStorePalette.ink3)
           Spacer()
-          Label("全屏编辑", systemImage: "arrow.up.left.and.arrow.down.right")
+          Label(L10n.tr("全屏编辑"), systemImage: "arrow.up.left.and.arrow.down.right")
             .font(SubStoreTypography.buttonSmall)
             .foregroundStyle(SubStorePalette.primaryInk)
         }

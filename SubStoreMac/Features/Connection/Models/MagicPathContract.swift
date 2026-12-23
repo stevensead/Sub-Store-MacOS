@@ -7,9 +7,9 @@ enum MagicPathInputType: Equatable, Sendable {
 
   var title: String {
     switch self {
-    case .path: "路径前缀"
-    case .host: "主机与路径"
-    case .fullURL: "完整 URL"
+    case .path: L10n.tr("路径前缀")
+    case .host: L10n.tr("主机与路径")
+    case .fullURL: L10n.tr("完整 URL")
     }
   }
 }
@@ -119,11 +119,11 @@ enum MagicPathError: LocalizedError, Equatable, Sendable {
   var errorDescription: String? {
     switch self {
     case .empty:
-      "请输入后端路径或地址"
+      L10n.tr("请输入后端路径或地址")
     case .invalid:
-      "请输入有效的路径、主机与端口或 HTTP／HTTPS URL"
+      L10n.tr("请输入有效的路径、主机与端口或 HTTP／HTTPS URL")
     case .portRequired:
-      "IP 地址和 localhost 必须指定端口"
+      L10n.tr("IP 地址和 localhost 必须指定端口")
     }
   }
 }

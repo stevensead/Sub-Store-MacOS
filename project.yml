@@ -61,3 +61,4 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.substore.SubStoreMacTests
         GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Sub Store.app/Contents/MacOS/Sub Store"

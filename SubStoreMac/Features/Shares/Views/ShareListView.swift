@@ -36,9 +36,9 @@ struct ShareListView: View {
 
   private var subtitleText: String {
     if expiredTotalCount > 0 {
-      return "\(store.shares.count) 条公开分享 · \(expiredTotalCount) 条已过期"
+      return L10n.tr("%lld 条公开分享 · %lld 条已过期", store.shares.count, expiredTotalCount)
     }
-    return "\(store.shares.count) 条公开分享链接"
+    return L10n.tr("%lld 条公开分享链接", store.shares.count)
   }
 
   var body: some View {
@@ -46,10 +46,10 @@ struct ShareListView: View {
 
     VStack(spacing: 0) {
       MacPageHeaderBar(
-        "分享",
+        L10n.tr("分享"),
         subtitle: subtitleText,
         searchText: $bindableStore.searchText,
-        searchPrompt: "搜索分享名称、备注或 Token"
+        searchPrompt: L10n.tr("搜索分享名称、备注或 Token")
       ) {
         headerActions
       }
@@ -62,7 +62,7 @@ struct ShareListView: View {
             cardCount: 6,
             showsFilterBar: true,
             showsMetricBand: false,
-            accessibilityLabelText: "正在加载公开分享"
+            accessibilityLabelText: L10n.tr("正在加载公开分享")
           )
           .transition(.opacity)
 
@@ -71,10 +71,10 @@ struct ShareListView: View {
             VStack(spacing: 16) {
               EmptyStateCard(
                 systemImage: "exclamationmark.triangle",
-                title: "分享加载失败",
+                title: L10n.tr("分享加载失败"),
                 message: "\(message)",
                 tone: .bad,
-                actionTitle: "重试",
+                actionTitle: L10n.tr("重试"),
                 actionSystemImage: "arrow.clockwise"
               ) {
                 Task { await store.load(force: true) }
@@ -140,13 +140,13 @@ struct ShareListView: View {
       switch item {
       case .single(let share):
         SubStoreConfirmSheet.resourceDelete(
-          title: "删除分享",
+          title: L10n.tr("删除分享"),
           subject: SubStoreConfirmSheet.Subject(
             icon: "square.and.arrow.up",
             name: share.displayTitle,
             meta: shareDeletionMeta(share)
           ),
-          reason: "移到归档后可随时一键撤销或恢复；永久删除无法撤销，原分享链接将立即失效。",
+          reason: L10n.tr("移到归档后可随时一键撤销或恢复；永久删除无法撤销，原分享链接将立即失效。"),
           onArchive: {
             archiveWithUndo(share)
           },
@@ -156,13 +156,13 @@ struct ShareListView: View {
         )
       case .batch(let count):
         SubStoreConfirmSheet.resourceDelete(
-          title: "批量删除分享",
+          title: L10n.tr("批量删除分享"),
           subject: SubStoreConfirmSheet.Subject(
             icon: "square.and.arrow.up.on.square",
-            name: "已选 \(count) 条分享",
-            meta: "公开分享链接"
+            name: L10n.tr("已选 %lld 条分享", count),
+            meta: L10n.tr("公开分享链接")
           ),
-          reason: "移到归档后可随时恢复；永久删除将使这 \(count) 条分享链接立即失效且无法撤销。",
+          reason: L10n.tr("移到归档后可随时恢复；永久删除将使这 %lld 条分享链接立即失效且无法撤销。", count),
           onArchive: {
             Task {
               await store.deleteSelected(mode: .archive)
@@ -179,7 +179,9 @@ struct ShareListView: View {
       }
     }
     .onChange(of: store.writeState) { _, state in
-      if case .succeeded(let message) = state, message == "已移到归档" {
+      if case .succeeded(let message) = state,
+        store.lastWriteWasArchiveSuccess || message == L10n.tr("已移到归档")
+      {
         return
       }
       notifications.update(state, channel: "shares.write")
@@ -219,10 +221,10 @@ struct ShareListView: View {
   private var headerActions: some View {
     if store.isSelectionMode {
       MacHeaderActionButton(
-        title: "完成",
+        title: L10n.tr("完成"),
         systemImage: "checklist",
         isActive: true,
-        help: "退出多选批量清理模式",
+        help: L10n.tr("退出多选批量清理模式"),
         accessibilityIdentifierValue: "完成分享多选"
       ) {
         withAnimation(.snappy) {
@@ -232,9 +234,9 @@ struct ShareListView: View {
     } else {
       if !store.shares.isEmpty {
         MacHeaderActionButton(
-          title: "多选",
+          title: L10n.tr("多选"),
           systemImage: "checklist",
-          help: "进入多选批量清理模式",
+          help: L10n.tr("进入多选批量清理模式"),
           accessibilityIdentifierValue: "进入分享多选"
         ) {
           withAnimation(.snappy) {
@@ -244,20 +246,20 @@ struct ShareListView: View {
       }
 
       MacHeaderActionButton(
-        title: "刷新",
+        title: L10n.tr("刷新"),
         systemImage: "arrow.clockwise",
         isLoading: store.loadState == .refreshing,
-        help: "刷新分享列表（⌘R）",
+        help: L10n.tr("刷新分享列表（⌘R）"),
         accessibilityIdentifierValue: "刷新分享列表"
       ) {
         Task { await store.load(force: true) }
       }
 
       MacHeaderActionButton(
-        title: "新建分享",
+        title: L10n.tr("新建分享"),
         systemImage: "plus",
         style: .primary,
-        help: "新建公开分享（⌘N）",
+        help: L10n.tr("新建公开分享（⌘N）"),
         accessibilityIdentifierValue: "新建分享"
       ) {
         activeSheet = .editor(.create)
@@ -286,10 +288,10 @@ struct ShareListView: View {
         ScrollView {
           EmptyStateCard(
             systemImage: "square.and.arrow.up",
-            title: "还没有公开分享",
-            message: "为单条订阅、组合订阅或文件生成带过期时间、精确日期或访问次数限制的独立分享链接。",
+            title: L10n.tr("还没有公开分享"),
+            message: L10n.tr("为单条订阅、组合订阅或文件生成带过期时间、精确日期或访问次数限制的独立分享链接。"),
             tone: .blue,
-            actionTitle: "新建分享",
+            actionTitle: L10n.tr("新建分享"),
             actionSystemImage: "plus"
           ) {
             activeSheet = .editor(.create)
@@ -305,10 +307,10 @@ struct ShareListView: View {
         ScrollView {
           EmptyStateCard(
             systemImage: "magnifyingglass",
-            title: "没有匹配的分享",
-            message: "尝试更改搜索词或清除当前标签筛选条件。",
+            title: L10n.tr("没有匹配的分享"),
+            message: L10n.tr("尝试更改搜索词或清除当前标签筛选条件。"),
             tone: .neutral,
-            actionTitle: "清除筛选",
+            actionTitle: L10n.tr("清除筛选"),
             actionSystemImage: "xmark.circle"
           ) {
             store.clearFilters()
@@ -339,7 +341,7 @@ struct ShareListView: View {
     ScrollViewReader { scrollProxy in
       ScrollView(.horizontal) {
         HStack(spacing: 8) {
-          SubStoreFilterChip("全部", selected: store.listFilter == .all) {
+          SubStoreFilterChip(L10n.tr("全部"), selected: store.listFilter == .all) {
             selectFilter(.all, scrollProxy: scrollProxy)
           }
           .id(SharesStore.ListFilter.all)
@@ -352,7 +354,7 @@ struct ShareListView: View {
             .id(filter)
           }
           if store.hasUntaggedShares {
-            SubStoreFilterChip("未分组", selected: store.listFilter == .untagged) {
+            SubStoreFilterChip(L10n.tr("未分组"), selected: store.listFilter == .untagged) {
               selectFilter(.untagged, scrollProxy: scrollProxy)
             }
             .id(SharesStore.ListFilter.untagged)
@@ -392,7 +394,8 @@ struct ShareListView: View {
           topPadding: type == firstKnownType
             ? SubStoreMetrics.Spacing.sectionTopFirst
             : SubStoreMetrics.Spacing.sectionTopSubsequent,
-          trailingActionTitle: showsReorder ? (isReordering ? "完成排序" : "排序") : nil,
+          trailingActionTitle: showsReorder
+            ? (isReordering ? L10n.tr("完成排序") : L10n.tr("排序")) : nil,
           trailingActionSystemImage: showsReorder
             ? (isReordering ? "checkmark" : "arrow.up.arrow.down") : nil,
           trailingActionIsActive: showsReorder && isReordering,
@@ -411,7 +414,7 @@ struct ShareListView: View {
       sections.append(
         MacNativeGridSectionModel(
           id: "share-group:unknown",
-          title: "未知类型",
+          title: L10n.tr("未知类型"),
           count: unknown.count,
           topPadding: visibleKnownTypes.isEmpty
             ? SubStoreMetrics.Spacing.sectionTopFirst
@@ -471,18 +474,18 @@ struct ShareListView: View {
     var buttons: [MacNativeCardFooterButtonModel] = [
       MacNativeCardFooterButtonModel(
         id: "edit",
-        title: "编辑",
+        title: L10n.tr("编辑"),
         systemImage: "pencil",
         isPrimary: true,
         isEnabled: share.token != nil,
-        helpText: share.token != nil ? "编辑分享策略" : "当前分享缺少 Token，暂不支持编辑",
+        helpText: share.token != nil ? L10n.tr("编辑分享策略") : L10n.tr("当前分享缺少 Token，暂不支持编辑"),
         accessibilityIdentifier: "编辑分享-\(share.name)"
       ),
       MacNativeCardFooterButtonModel(
         id: "export",
-        title: "导出",
+        title: L10n.tr("导出"),
         systemImage: "square.and.arrow.up",
-        helpText: "导出客户端分享链接",
+        helpText: L10n.tr("导出客户端分享链接"),
         accessibilityIdentifier: "导出分享-\(share.name)"
       ),
     ]
@@ -490,9 +493,9 @@ struct ShareListView: View {
       buttons.append(
         MacNativeCardFooterButtonModel(
           id: "qr",
-          title: "二维码",
+          title: L10n.tr("二维码"),
           systemImage: "qrcode",
-          helpText: "查看二维码与保存 PNG",
+          helpText: L10n.tr("查看二维码与保存 PNG"),
           accessibilityIdentifier: "分享二维码-\(share.name)"
         )
       )
@@ -501,9 +504,9 @@ struct ShareListView: View {
       buttons.append(
         MacNativeCardFooterButtonModel(
           id: "copy",
-          title: "复制",
+          title: L10n.tr("复制"),
           systemImage: "doc.on.doc",
-          helpText: "复制公开分享链接",
+          helpText: L10n.tr("复制公开分享链接"),
           accessibilityIdentifier: "复制分享链接-\(share.name)",
           alignsTrailing: true
         )
@@ -527,7 +530,7 @@ struct ShareListView: View {
       trailingBadgeStyle: .pill(statusTone),
       selectionIndicator: store.isSelectionMode ? isSelected : nil,
       selectionFooterHint: store.isSelectionMode
-        ? (isSelected ? "已加入批量清理队列" : "点击卡片选择此分享") : nil,
+        ? (isSelected ? L10n.tr("已加入批量清理队列") : L10n.tr("点击卡片选择此分享")) : nil,
       metricBand: MacNativeCardMetricBand(
         primaryText: share.expirationSummary,
         primaryTone: metricTone,
@@ -631,37 +634,39 @@ struct ShareListView: View {
     let total = groupShares.count
 
     menu.addItem(
-      MacNativeClosureMenuItem(title: "导出客户端链接…", systemImage: "square.and.arrow.up.on.square") {
+      MacNativeClosureMenuItem(
+        title: L10n.tr("导出客户端链接…"), systemImage: "square.and.arrow.up.on.square"
+      ) {
         activeSheet = .export(share)
       }
     )
     if let url = store.publicURL(for: share) {
       menu.addItem(
-        MacNativeClosureMenuItem(title: "显示二维码与保存 PNG…", systemImage: "qrcode") {
+        MacNativeClosureMenuItem(title: L10n.tr("显示二维码与保存 PNG…"), systemImage: "qrcode") {
           activeSheet = .qr(ShareQRPresentation(title: share.displayTitle, url: url))
         }
       )
       menu.addItem(
-        MacNativeClosureMenuItem(title: "复制分享链接", systemImage: "doc.on.doc") {
+        MacNativeClosureMenuItem(title: L10n.tr("复制分享链接"), systemImage: "doc.on.doc") {
           copyLink(url, title: share.displayTitle)
         }
       )
       menu.addItem(
-        MacNativeClosureMenuItem(title: "在浏览器打开", systemImage: "safari") {
+        MacNativeClosureMenuItem(title: L10n.tr("在浏览器打开"), systemImage: "safari") {
           openURL(url)
         }
       )
     }
     if let token = share.token {
       menu.addItem(
-        MacNativeClosureMenuItem(title: "编辑分享…", systemImage: "pencil") {
+        MacNativeClosureMenuItem(title: L10n.tr("编辑分享…"), systemImage: "pencil") {
           activeSheet = .editor(.edit(type: share.type, name: share.name, token: token))
         }
       )
     }
     if ShareResourceType.knownCases.contains(share.type) {
       menu.addItem(
-        MacNativeClosureMenuItem(title: "定位并打开原资源", systemImage: "arrow.up.forward.app") {
+        MacNativeClosureMenuItem(title: L10n.tr("定位并打开原资源"), systemImage: "arrow.up.forward.app") {
           locateOriginalResource(share)
         }
       )
@@ -670,12 +675,12 @@ struct ShareListView: View {
       menu.addItem(.separator())
       if index > 0 {
         menu.addItem(
-          MacNativeClosureMenuItem(title: "置顶", systemImage: "arrow.up.to.line") {
+          MacNativeClosureMenuItem(title: L10n.tr("置顶"), systemImage: "arrow.up.to.line") {
             Task { await store.move(type: groupType, from: IndexSet(integer: index), to: 0) }
           }
         )
         menu.addItem(
-          MacNativeClosureMenuItem(title: "上移一位", systemImage: "arrow.up") {
+          MacNativeClosureMenuItem(title: L10n.tr("上移一位"), systemImage: "arrow.up") {
             Task {
               await store.move(type: groupType, from: IndexSet(integer: index), to: index - 1)
             }
@@ -684,7 +689,7 @@ struct ShareListView: View {
       }
       if index < total - 1 {
         menu.addItem(
-          MacNativeClosureMenuItem(title: "下移一位", systemImage: "arrow.down") {
+          MacNativeClosureMenuItem(title: L10n.tr("下移一位"), systemImage: "arrow.down") {
             Task {
               await store.move(type: groupType, from: IndexSet(integer: index), to: index + 2)
             }
@@ -694,12 +699,12 @@ struct ShareListView: View {
     }
     menu.addItem(.separator())
     menu.addItem(
-      MacNativeClosureMenuItem(title: "移到归档", systemImage: "archivebox") {
+      MacNativeClosureMenuItem(title: L10n.tr("移到归档"), systemImage: "archivebox") {
         archiveWithUndo(share)
       }
     )
     menu.addItem(
-      MacNativeClosureMenuItem(title: "删除…", systemImage: "trash", isDestructive: true) {
+      MacNativeClosureMenuItem(title: L10n.tr("删除…"), systemImage: "trash", isDestructive: true) {
         deletion = .single(share)
       }
     )
@@ -712,12 +717,16 @@ struct ShareListView: View {
   private var selectionTray: some View {
     if store.isSelectionMode {
       FormBottomActionBar {
-        Button("全选") {
+        Button(L10n.tr("全选")) {
           store.toggleSelectAll()
         }
         .buttonStyle(.secondary(.regular))
 
-        Button("选已过期\(store.expiredCount > 0 ? " (\(store.expiredCount))" : "")") {
+        Button(
+          store.expiredCount > 0
+            ? L10n.tr("选已过期 (%lld)", store.expiredCount)
+            : L10n.tr("选已过期")
+        ) {
           store.selectExpired()
         }
         .buttonStyle(.secondary(.regular))
@@ -726,7 +735,7 @@ struct ShareListView: View {
 
         Spacer()
 
-        Button("取消") {
+        Button(L10n.tr("取消")) {
           withAnimation(.snappy) {
             store.exitSelectionMode()
           }
@@ -736,7 +745,7 @@ struct ShareListView: View {
         Button {
           deletion = .batch(count: store.selectedCount)
         } label: {
-          Label("删除所选 (\(store.selectedCount))", systemImage: "trash")
+          Label(L10n.tr("删除所选 (%lld)", store.selectedCount), systemImage: "trash")
         }
         .buttonStyle(.danger(.regular))
         .disabled(store.selectedCount == 0)
@@ -749,7 +758,7 @@ struct ShareListView: View {
   private func copyLink(_ url: URL, title: String) {
     ClipboardService.copy(url.absoluteString)
     notifications.show(
-      title: "已复制「\(title)」分享链接",
+      title: L10n.tr("已复制「%@」分享链接", title),
       kind: .success,
       channel: "shares.copy"
     )
@@ -782,11 +791,11 @@ struct ShareListView: View {
       if let token {
         syncBus.notifySharesChanged(source: .shares)
         notifications.show(
-          title: "已归档「\(share.displayTitle)」",
+          title: L10n.tr("已归档「%@」", share.displayTitle),
           kind: .success,
           duration: 4.5,
           channel: "shares.archive",
-          actionTitle: "撤销"
+          actionTitle: L10n.tr("撤销")
         ) {
           Task { @MainActor in
             if await store.restoreArchived(token) {

@@ -64,17 +64,27 @@ struct Phase4FinalRegressionTests {
   func 文件克隆名称自动保留扩展名并递增编号() {
     let existing: Set<String> = [
       "clash.conf",
-      "clash 副本.conf",
-      "clash 副本 2.conf",
+      L10n.tr("%@ 副本%@", "clash", ".conf"),
+      L10n.tr("%@ 副本 %lld%@", "clash", 2, ".conf"),
       "rules",
-      "rules 副本",
+      L10n.tr("%@ 副本%@", "rules", ""),
     ]
     #expect(
-      FilesStore.uniqueCloneName(for: "clash.conf", existingNames: existing) == "clash 副本 3.conf")
+      FilesStore.uniqueCloneName(for: "clash.conf", existingNames: existing)
+        == L10n.tr("%@ 副本 %lld%@", "clash", 3, ".conf")
+    )
     #expect(
-      FilesStore.uniqueCloneName(for: "surge.conf", existingNames: existing) == "surge 副本.conf")
-    #expect(FilesStore.uniqueCloneName(for: "rules", existingNames: existing) == "rules 副本 2")
-    #expect(FilesStore.uniqueCloneName(for: ".hidden", existingNames: existing) == ".hidden 副本")
+      FilesStore.uniqueCloneName(for: "surge.conf", existingNames: existing)
+        == L10n.tr("%@ 副本%@", "surge", ".conf")
+    )
+    #expect(
+      FilesStore.uniqueCloneName(for: "rules", existingNames: existing)
+        == L10n.tr("%@ 副本 %lld%@", "rules", 2, "")
+    )
+    #expect(
+      FilesStore.uniqueCloneName(for: ".hidden", existingNames: existing)
+        == L10n.tr("%@ 副本%@", ".hidden", "")
+    )
   }
 
   @Test
@@ -88,8 +98,8 @@ struct Phase4FinalRegressionTests {
     let clone1 = try #require(await store.cloneFile(target))
     let clone2 = try #require(await store.cloneFile(target))
 
-    #expect(clone1.name == "clash_temp 副本.conf")
-    #expect(clone2.name == "clash_temp 副本 2.conf")
+    #expect(clone1.name == L10n.tr("%@ 副本%@", "clash_temp", ".conf"))
+    #expect(clone2.name == L10n.tr("%@ 副本 %lld%@", "clash_temp", 2, ".conf"))
     #expect(clone1.normalizedType == .mihomo)
     #expect(clone1.content == target.content)
   }
