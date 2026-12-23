@@ -6,7 +6,7 @@
 
 原生 SwiftUI + AppKit 打造的 Sub-Store 桌面客户端，零第三方依赖，极简轻快，精致顺手。
 
-[![Release v1.0.0](https://img.shields.io/badge/Release-v1.0.0-007AFF.svg)](https://github.com/stevensead/Sub-Store-MacOS/releases/tag/v1.0.0)
+[![Release v1.0.1](https://img.shields.io/badge/Release-v1.0.1-007AFF.svg)](https://github.com/stevensead/Sub-Store-MacOS/releases/tag/v1.0.1)
 [![Platform: macOS 15.0+](https://img.shields.io/badge/macOS-15.0%2B-18181B.svg)](#download)
 [![Swift: 6.0](https://img.shields.io/badge/Swift-6.0%20Strict-F05138.svg)](#build)
 [![Dependencies: 0 Third-Party](https://img.shields.io/badge/Dependencies-0%20Third--Party-2EA44F.svg)](#build)
@@ -44,7 +44,7 @@
 - **文件与 Mihomo 配置工作台**：统一管理普通文件与 Mihomo 配置模板，内置基于 AppKit `NSTextView` 的宽屏语法高亮代码编辑器（YAML / JSON / Conf / JavaScript / Plain）、独立行号槽、`⌘F` 查找栏、代码格式化与实时预览。
 - **分发中心（云端同步 · 公开分享 · 归档回收站）**：支持 Artifact 标签筛选、拖拽排序、独立 Cron 调度与一键全量同步；支持按永不过期 / 按时长 / 按精确日期时间 / 按访问次数管理公开分享链接；内置归档回收站、语法高亮 JSON 快照预览、一键恢复与全局 Undo 撤销。
 - **运维工具箱（实时日志 · Age 密钥 · 在线图标库）**：提供关键词/正则/级别筛选与 `.log` 导出的实时后端日志；内置 X25519 及后量子 ML-KEM-768 + X25519 Age 密钥生成与推导助手；内置 18 套社区在线图标集与自定义图标源，全面打通各类编辑器选用。
-- **独立原生 `Settings` 窗口与多主题定制**：提供 15 套双色主题配色、3 档画布背景（纯色 / 静谧渐变 / 缓流渐变）、4 档卡片材质、12 款应用图标与简中 / English / Русский 三语实时切换；支持 GitHub Gist / GitLab Snippet 加密同步（Base64 / 明文 / age）与本地全量 JSON 备份恢复。
+- **独立原生 `Settings` 窗口与多主题定制**：提供 15 套双色主题配色、3 档画布背景（纯色 / 静谧渐变 / 缓流渐变）、4 档卡片材质、12 款应用图标与简体中文 / English 双语实时切换；支持 GitHub Gist / GitLab Snippet 加密同步（Base64 / 明文 / age）与本地全量 JSON 备份恢复。
 
 <div id="download"></div>
 
@@ -52,11 +52,11 @@
 
 ### 直接下载 DMG（推荐）
 
-前往 [**GitHub Releases**](https://github.com/stevensead/Sub-Store-MacOS/releases) 或直接下载当前正式版 `v1.0.0`：
+前往 [**GitHub Releases**](https://github.com/stevensead/Sub-Store-MacOS/releases) 或直接下载当前正式版 `v1.0.1`：
 
 | 平台与架构 | 安装包（DMG） | SHA-256 校验文件 | 适用设备 |
 | :--- | :--- | :--- | :--- |
-| **macOS · Apple Silicon (`arm64`)** | [`Sub-Store-1.0.0-macos-arm64.dmg`](https://github.com/stevensead/Sub-Store-MacOS/releases/download/v1.0.0/Sub-Store-1.0.0-macos-arm64.dmg) | [`Sub-Store-1.0.0-macos-arm64.dmg.sha256`](https://github.com/stevensead/Sub-Store-MacOS/releases/download/v1.0.0/Sub-Store-1.0.0-macos-arm64.dmg.sha256) | M1 / M2 / M3 / M4 系列 Mac（macOS 15.0+） |
+| **macOS · Apple Silicon (`arm64`)** | [`Sub-Store-1.0.1-macos-arm64.dmg`](https://github.com/stevensead/Sub-Store-MacOS/releases/download/v1.0.1/Sub-Store-1.0.1-macos-arm64.dmg) | [`Sub-Store-1.0.1-macos-arm64.dmg.sha256`](https://github.com/stevensead/Sub-Store-MacOS/releases/download/v1.0.1/Sub-Store-1.0.1-macos-arm64.dmg.sha256) | M1 / M2 / M3 / M4 系列 Mac（macOS 15.0+） |
 
 > Intel Mac 用户可参考下方 [从源码构建](#build) 执行 `ARCH=x86_64 ./Scripts/package-dmg.sh` 或 `ARCH=universal ./Scripts/package-dmg.sh` 本地打包。
 
@@ -64,7 +64,7 @@
 
 1. **校验安装包完整性**（可选推荐）：
    ```bash
-   shasum -a 256 -c Sub-Store-1.0.0-macos-arm64.dmg.sha256
+   shasum -a 256 -c Sub-Store-1.0.1-macos-arm64.dmg.sha256
    ```
 2. **拖拽安装**：双击打开 `.dmg` 镜像，将 `Sub Store.app` 拖入 `Applications`（应用程序）文件夹，再从「应用程序」中启动（请勿在 DMG 内直接运行）。
 3. **首次打开未公证（ad-hoc 签名）应用放行说明**：由于安装包采用本地 ad-hoc 签名构建、未经 Apple 付费开发者公证，首次打开时 macOS Gatekeeper 可能会拦截并提示无法验证开发者或文件已损坏。任选以下方式放行即可：
@@ -143,7 +143,7 @@ xcodebuild -project SubStoreMac.xcodeproj \
 Sub-Store-MacOS/
 ├── project.yml                  # XcodeGen 工程描述文件（Swift 6.0 严格并发）
 ├── Config/                      # Shared / Debug / Release xcconfig
-├── Scripts/                     # lint.sh（swift-format 严格检查）、package-dmg.sh 与 make-dmg-bg.swift（DMG 打包）
+├── Scripts/                     # lint.sh（swift-format 严格检查）、check-localization.py（双语防漏校验）、package-dmg.sh 与 make-dmg-bg.swift（DMG 打包）
 ├── assets/                      # README 应用图标、Hero 总览图与界面预览图
 ├── SubStoreMac/
 │   ├── App/                     # 应用入口、菜单快捷键、双栏主窗口、独立 Settings 窗口与跨模块同步总线
@@ -157,7 +157,7 @@ Sub-Store-MacOS/
 │   │   └── Transfer/            # JSON 定义导入导出分类器
 │   ├── Domain/                  # 领域模型与后端 API Services
 │   ├── Features/                # Connection / Subscriptions / Files / Artifacts / Shares / Archives / Logs / AgeKeys / IconLibrary / Settings
-│   └── Resources/               # Assets、14 客户端图标、Info.plist、Entitlements、三语本地化与隐私清单
+│   └── Resources/               # Assets、14 客户端图标、Info.plist、Entitlements、中英双语本地化与隐私清单
 ├── SubStoreMacTests/            # 单元测试与各阶段回归套件
 ├── LICENSE                      # GNU GPL v3.0 协议全文
 └── NOTICE                       # 上游致谢与第三方商标归属声明
