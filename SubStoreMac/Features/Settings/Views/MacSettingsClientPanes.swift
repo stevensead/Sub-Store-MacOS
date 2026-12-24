@@ -732,10 +732,16 @@ struct MacBackendsSettingsPane: View {
 struct MacAboutSettingsPane: View {
   @Environment(\.openURL) private var openURL
   @Environment(AppState.self) private var appState
+  @Environment(AppPreferences.self) private var preferences
+  @Environment(NavigationCoordinator.self) private var coordinator
   @Environment(AppNotificationCenter.self) private var notifications
+  @Environment(AppTabStores.self) private var tabStores
   @Environment(AppUpdateService.self) private var updateService
 
   let searchResult: MacSettingsSearchResult
+  var onSelectSection: ((MacSettingsSection) -> Void)?
+
+  @State private var showsGitHubTokenSheet = false
 
   private var versionLineText: String {
     L10n.tr("版本 %@ · %@", updateService.currentVersion, AppUpdateService.systemPlatformSummary)
@@ -839,11 +845,11 @@ struct MacAboutSettingsPane: View {
                 accessibilityLabel: L10n.tr("重新检查更新"),
                 isLoading: updateService.isChecking
               ) {
-                Task { await updateService.checkForUpdates(manual: true) }
+                triggerManualUpdateCheck()
               }
             } else {
               Button {
-                Task { await updateService.checkForUpdates(manual: true) }
+                triggerManualUpdateCheck()
               } label: {
                 if updateService.isChecking {
                   HStack(spacing: 5) {
@@ -876,6 +882,19 @@ struct MacAboutSettingsPane: View {
             label: \.title
           )
           .accessibilityIdentifier("自动更新模式选择")
+        }
+
+        MacSettingsRow(
+          id: "about.githubToken",
+          title: L10n.tr("GitHub API 令牌"),
+          description: updateService.tokenStatusSummary,
+          highlighted: searchResult.matchesItem("about.githubToken")
+        ) {
+          Button(L10n.tr("配置…")) {
+            showsGitHubTokenSheet = true
+          }
+          .buttonStyle(.secondary(.small))
+          .accessibilityIdentifier("配置GitHub令牌按钮")
         }
 
         MacSettingsRow(
@@ -993,6 +1012,35 @@ struct MacAboutSettingsPane: View {
           description: L10n.tr("加入上游社区获取最新使用技巧与版本动态"),
           url: "https://telegram.me/cool_scripts"
         )
+      }
+    }
+    .sheet(isPresented: $showsGitHubTokenSheet) {
+      AppGitHubTokenSettingsSheet(
+        onOpenSyncSettings: {
+          if let onSelectSection {
+            onSelectSection(.syncBackup)
+          } else {
+            coordinator.openSettings(sectionID: MacSettingsSection.syncBackup.rawValue)
+          }
+        }
+      )
+      .environment(appState)
+      .environment(preferences)
+      .environment(coordinator)
+      .environment(notifications)
+      .environment(tabStores)
+      .environment(updateService)
+      .environment(\.locale, preferences.effectiveLocale)
+    }
+  }
+
+  private func triggerManualUpdateCheck() {
+    Task { @MainActor in
+      let state = await updateService.checkForUpdates(manual: true)
+      if case .failed = state,
+        updateService.lastFailureDetail?.isActionableAuthOrRateLimit == true
+      {
+        updateService.presentUpdateSheet()
       }
     }
   }

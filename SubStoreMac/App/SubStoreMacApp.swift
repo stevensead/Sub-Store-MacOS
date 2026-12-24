@@ -18,28 +18,45 @@ struct SubStoreMacApp: App {
     if Self.isRunningUnitTests {
       let suiteName = "org.substore.SubStoreMac.testHost.\(UUID().uuidString)"
       let defaults = UserDefaults(suiteName: suiteName) ?? .standard
-      let store = BackendProfileStore(defaults: defaults, secureStore: TestHostMemorySecureStore())
-      _appState = State(initialValue: AppState(profileStore: store))
+      let memorySecureStore = TestHostMemorySecureStore()
+      let store = BackendProfileStore(defaults: defaults, secureStore: memorySecureStore)
+      let initialAppState = AppState(profileStore: store)
+      let initialTabStores = AppTabStores()
+      let initialUpdateService = AppUpdateService(
+        defaults: defaults,
+        secureStore: memorySecureStore,
+        isRunningUnitTests: true
+      )
+      initialUpdateService.bindGistTokenContext(
+        appState: initialAppState,
+        settingsStore: initialTabStores.settings
+      )
+      _appState = State(initialValue: initialAppState)
       _preferences = State(
         initialValue: AppPreferences(defaults: defaults, syncsGlobalLocalization: false)
       )
       _coordinator = State(initialValue: NavigationCoordinator())
       _notifications = State(initialValue: AppNotificationCenter())
       _syncBus = State(initialValue: ResourceSyncBus())
-      _tabStores = State(initialValue: AppTabStores())
-      _updateService = State(
-        initialValue: AppUpdateService(defaults: defaults, isRunningUnitTests: true)
-      )
+      _tabStores = State(initialValue: initialTabStores)
+      _updateService = State(initialValue: initialUpdateService)
     } else {
       // 必须在任何读取 UserDefaults.standard 或 vault.bin 的对象初始化前同步完成旧沙盒容器迁移。
       SandboxContainerMigrator.migrateIfNeeded()
-      _appState = State(initialValue: AppState())
+      let initialAppState = AppState()
+      let initialTabStores = AppTabStores()
+      let initialUpdateService = AppUpdateService()
+      initialUpdateService.bindGistTokenContext(
+        appState: initialAppState,
+        settingsStore: initialTabStores.settings
+      )
+      _appState = State(initialValue: initialAppState)
       _preferences = State(initialValue: AppPreferences())
       _coordinator = State(initialValue: NavigationCoordinator())
       _notifications = State(initialValue: AppNotificationCenter())
       _syncBus = State(initialValue: ResourceSyncBus())
-      _tabStores = State(initialValue: AppTabStores())
-      _updateService = State(initialValue: AppUpdateService())
+      _tabStores = State(initialValue: initialTabStores)
+      _updateService = State(initialValue: initialUpdateService)
     }
   }
 

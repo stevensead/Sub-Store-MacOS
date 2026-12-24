@@ -35,13 +35,57 @@ final class SettingsStore {
   @ObservationIgnored private var baseURL: URL?
   @ObservationIgnored private var profileID: UUID?
   @ObservationIgnored private var secureStore: any SecureStoring = KeychainStore()
+  @ObservationIgnored private var defaults: UserDefaults = .standard
   @ObservationIgnored private var currentContextID: String?
+
+  nonisolated static func gistTokenVaultKey(for profileID: UUID) -> String {
+    "settings.\(profileID).gist-token"
+  }
+
+  nonisolated static func ageSecretKeyVaultKey(for profileID: UUID) -> String {
+    "settings.\(profileID).age-secret-key"
+  }
+
+  nonisolated static func syncPlatformDefaultsKey(for profileID: UUID) -> String {
+    "settings.\(profileID).sync-platform"
+  }
+
+  nonisolated static func cachedSyncPlatform(
+    for profileID: UUID,
+    defaults: UserDefaults = .standard
+  ) -> String? {
+    let raw = defaults.string(forKey: syncPlatformDefaultsKey(for: profileID))?
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+      .lowercased()
+    return raw?.isEmpty == false ? raw : nil
+  }
+
+  nonisolated static func cachedGistToken(
+    for profileID: UUID,
+    secureStore: any SecureStoring
+  ) -> String? {
+    guard let data = try? secureStore.data(for: gistTokenVaultKey(for: profileID)),
+      let token = String(data: data, encoding: .utf8)?
+        .trimmingCharacters(in: .whitespacesAndNewlines),
+      !token.isEmpty
+    else {
+      return nil
+    }
+    return token
+  }
+
+  var boundProfileID: UUID? { profileID }
+
+  var hasLoadedRemoteSettings: Bool {
+    loadState == .loaded || loadState == .refreshing
+  }
 
   func configure(
     client: any APIClient,
     baseURL: URL?,
     profileID: UUID?,
-    secureStore: (any SecureStoring)? = nil
+    secureStore: (any SecureStoring)? = nil,
+    defaults: UserDefaults? = nil
   ) {
     settings = RemoteSettings()
     draft = SettingsDraft()
@@ -61,6 +105,9 @@ final class SettingsStore {
     if let secureStore {
       self.secureStore = secureStore
     }
+    if let defaults {
+      self.defaults = defaults
+    }
   }
 
   func bindContext(
@@ -68,7 +115,8 @@ final class SettingsStore {
     client: any APIClient,
     baseURL: URL?,
     profileID: UUID?,
-    secureStore: (any SecureStoring)? = nil
+    secureStore: (any SecureStoring)? = nil,
+    defaults: UserDefaults? = nil
   ) {
     if currentContextID == contextID {
       self.baseURL = baseURL
@@ -79,13 +127,17 @@ final class SettingsStore {
       if let secureStore {
         self.secureStore = secureStore
       }
+      if let defaults {
+        self.defaults = defaults
+      }
       return
     }
     configure(
       client: client,
       baseURL: baseURL,
       profileID: profileID,
-      secureStore: secureStore
+      secureStore: secureStore,
+      defaults: defaults
     )
     currentContextID = contextID
   }
@@ -402,8 +454,13 @@ final class SettingsStore {
 
   private func persistSecrets() throws {
     guard let profileID else { return }
-    try persist(draft.gistToken, key: "settings.\(profileID).gist-token")
-    try persist(draft.ageSecretKey, key: "settings.\(profileID).age-secret-key")
+    try persist(draft.gistToken, key: Self.gistTokenVaultKey(for: profileID))
+    try persist(draft.ageSecretKey, key: Self.ageSecretKeyVaultKey(for: profileID))
+    let normalizedPlatform = draft.syncPlatform
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+      .lowercased()
+    let resolvedPlatform = normalizedPlatform.isEmpty ? "github" : normalizedPlatform
+    defaults.set(resolvedPlatform, forKey: Self.syncPlatformDefaultsKey(for: profileID))
   }
 
   private func persist(_ value: String, key: String) throws {

@@ -271,10 +271,22 @@ struct AppUpdateServiceTests {
     #expect(state404 == .noReleasePublished)
     #expect(svc404.statusHeadline == L10n.tr("已是最新版本"))
 
-    // 4. 限流（403）：静默检查保持安静，手动检查展示明确提示
+    // 4. 限流（403 + X-RateLimit-Remaining: 0）：静默检查保持安静，手动检查展示明确提示
+    let rateLimitResetTimestamp = 1_770_003_600.0
     let svcRateLimited = AppUpdateService(
       defaults: defaults,
-      fetcher: StubUpdateFetcher(result: .status(403, Data())),
+      secureStore: InMemoryUpdateSecureStore(),
+      fetcher: StubUpdateFetcher(
+        result: .status(
+          403,
+          Data(#"{"message":"API rate limit exceeded"}"#.utf8),
+          headers: [
+            "X-RateLimit-Limit": "60",
+            "X-RateLimit-Remaining": "0",
+            "X-RateLimit-Reset": "\(Int(rateLimitResetTimestamp))",
+          ]
+        )
+      ),
       currentVersion: "1.0.0",
       isRunningUnitTests: true
     )
@@ -284,7 +296,20 @@ struct AppUpdateServiceTests {
     }
     let manualState = await svcRateLimited.checkForUpdates(manual: true)
     if case .failed(let msg) = manualState {
-      #expect(msg == L10n.tr("GitHub API 访问频率受限，请稍后再试"))
+      let expectedReset = Date(timeIntervalSince1970: rateLimitResetTimestamp)
+      #expect(
+        svcRateLimited.lastFailureDetail
+          == .rateLimited(resetAt: expectedReset, usedToken: false)
+      )
+      #expect(
+        msg
+          == L10n.tr(
+            "GitHub API 访问频率受限，预计 %@ 重置",
+            AppUpdateService.formattedResetTime(expectedReset)
+          )
+      )
+      #expect(svcRateLimited.lastRateLimit?.limit == 60)
+      #expect(svcRateLimited.lastRateLimit?.remaining == 0)
     } else {
       Issue.record("手动检查遇限流应返回 failed，实际 \(manualState)")
     }
@@ -324,12 +349,425 @@ struct AppUpdateServiceTests {
     #expect(script.contains("/bin/launchctl asuser \"$LAUNCH_UID\""))
 
     // 设置搜索关键词命中校验
-    for keyword in ["更新", "检查更新", "版本号"] {
+    for keyword in ["更新", "检查更新", "版本号", "token", "令牌", "限流", "rate limit", "gist"] {
       let result = MacSettingsSearchCatalog.search(keyword)
       #expect(result.matchingSections.contains(.about), "关键词「\(keyword)」应命中关于分组")
     }
     #expect(MacSettingsSearchCatalog.search("检查更新").matchesItem("about.update"))
     #expect(MacSettingsSearchCatalog.search("自动更新").matchesItem("about.autoUpdate"))
+    #expect(MacSettingsSearchCatalog.search("token").matchesItem("about.githubToken"))
+    #expect(MacSettingsSearchCatalog.search("限流").matchesItem("about.githubToken"))
+    #expect(MacSettingsSearchCatalog.search("rate limit").matchesItem("about.githubToken"))
+    #expect(MacSettingsSearchCatalog.search("令牌").matchesItem("about.githubToken"))
+  }
+
+  // MARK: - 7. ETag 条件请求与 304 Not Modified 零配额命中
+
+  @Test
+  func etag缓存与304零配额命中_支持跨实例持久化与无缓存降级重试() async throws {
+    let suite = "AppUpdateServiceTests.ETag.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    let releaseJSON = Data(
+      """
+      {
+        "tag_name": "v1.3.0",
+        "name": "v1.3.0",
+        "body": "- ETag 零配额优化",
+        "html_url": "https://github.com/stevensead/Sub-Store-MacOS/releases/tag/v1.3.0",
+        "assets": []
+      }
+      """.utf8
+    )
+
+    let queue = RecordingUpdateFetcher(responses: [
+      .status(
+        200,
+        releaseJSON,
+        headers: [
+          "ETag": #"W/"etag-v130""#,
+          "X-RateLimit-Limit": "60",
+          "X-RateLimit-Remaining": "59",
+        ]
+      ),
+      .status(
+        304,
+        Data(),
+        headers: [
+          "X-RateLimit-Limit": "60",
+          "X-RateLimit-Remaining": "59",
+        ]
+      ),
+    ])
+
+    let service1 = AppUpdateService(
+      defaults: defaults,
+      secureStore: InMemoryUpdateSecureStore(),
+      fetcher: queue,
+      currentVersion: "1.0.0",
+      isRunningUnitTests: true
+    )
+
+    // 首次请求不带 If-None-Match，收到 200 并缓存 ETag
+    let firstState = await service1.checkForUpdates(manual: true)
+    if case .updateAvailable(let info) = firstState {
+      #expect(info.version == "1.3.0")
+    } else {
+      Issue.record("预期首次返回 updateAvailable，实际 \(firstState)")
+    }
+    let firstCheckedAt = try #require(service1.lastCheckedAt)
+
+    // 重建服务实例验证 ETag 与缓存持久化，第二次请求携带 If-None-Match 并命中 304
+    let service2 = AppUpdateService(
+      defaults: defaults,
+      secureStore: InMemoryUpdateSecureStore(),
+      fetcher: queue,
+      currentVersion: "1.3.0",
+      isRunningUnitTests: true
+    )
+    let secondState = await service2.checkForUpdates(manual: true)
+    if case .upToDate(let info) = secondState {
+      #expect(info?.version == "1.3.0")
+    } else {
+      Issue.record("预期 304 复用缓存判定 upToDate，实际 \(secondState)")
+    }
+    #expect(try #require(service2.lastCheckedAt) >= firstCheckedAt)
+
+    let requests = await queue.capturedRequests()
+    #expect(requests.count == 2)
+    #expect(requests[0].value(forHTTPHeaderField: "If-None-Match") == nil)
+    #expect(requests[0].value(forHTTPHeaderField: "X-GitHub-Api-Version") == "2022-11-28")
+    #expect(requests[1].value(forHTTPHeaderField: "If-None-Match") == #"W/"etag-v130""#)
+
+    // 无缓存情况下意外收到 304 不应卡死：不发 If-None-Match，且即便上游异常返回 304 也会走结构化失败
+    let emptySuite = "AppUpdateServiceTests.ETagEmpty.\(UUID().uuidString)"
+    let emptyDefaults = try #require(UserDefaults(suiteName: emptySuite))
+    defer { emptyDefaults.removePersistentDomain(forName: emptySuite) }
+    emptyDefaults.set(#"W/"stale-etag""#, forKey: "app.update.cached-release-etag")
+
+    let fallbackFetcher = RecordingUpdateFetcher(responses: [
+      .status(200, releaseJSON, headers: ["ETag": #"W/"fresh-etag""#])
+    ])
+    let serviceNoCache = AppUpdateService(
+      defaults: emptyDefaults,
+      secureStore: InMemoryUpdateSecureStore(),
+      fetcher: fallbackFetcher,
+      currentVersion: "1.0.0",
+      isRunningUnitTests: true
+    )
+    let fallbackState = await serviceNoCache.checkForUpdates(manual: true)
+    #expect(serviceNoCache.availableRelease?.version == "1.3.0")
+    if case .updateAvailable = fallbackState {
+      let sent = await fallbackFetcher.capturedRequests()
+      #expect(sent.first?.value(forHTTPHeaderField: "If-None-Match") == nil)
+    } else {
+      Issue.record("无缓存场景应拉取 200 并返回 updateAvailable，实际 \(fallbackState)")
+    }
+  }
+
+  // MARK: - 8. 403/429 限流区分与 401 令牌无效处理
+
+  @Test
+  func 限流403与429_普通403及401令牌无效精准区分() async throws {
+    let suite = "AppUpdateServiceTests.Errors.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    let resetDate = Date(timeIntervalSince1970: 1_770_004_200)
+    let fetcher = RecordingUpdateFetcher(responses: [
+      // 1. 429 限流
+      .status(
+        429,
+        Data(),
+        headers: [
+          "X-RateLimit-Limit": "60",
+          "X-RateLimit-Remaining": "0",
+          "X-RateLimit-Reset": "\(Int(resetDate.timeIntervalSince1970))",
+        ]
+      ),
+      // 2. 普通 403（非限流）
+      .status(
+        403,
+        Data(#"{"message":"Resource not accessible"}"#.utf8),
+        headers: [
+          "X-RateLimit-Limit": "5000",
+          "X-RateLimit-Remaining": "4980",
+        ]
+      ),
+      // 3. 401 令牌无效
+      .status(401, Data(#"{"message":"Bad credentials"}"#.utf8)),
+    ])
+
+    let secureStore = InMemoryUpdateSecureStore()
+    try secureStore.set(Data("ghp_valid_format_token".utf8), for: "app.update.custom-github-token")
+
+    let service = AppUpdateService(
+      defaults: defaults,
+      secureStore: secureStore,
+      fetcher: fetcher,
+      currentVersion: "1.0.0",
+      isRunningUnitTests: true
+    )
+
+    // 429 匿名限流
+    _ = await service.checkForUpdates(manual: true)
+    #expect(service.lastFailureDetail == .rateLimited(resetAt: resetDate, usedToken: false))
+    #expect(service.lastFailureDetail?.isActionableAuthOrRateLimit == true)
+
+    // 切换自定义令牌后测试普通 403 不误判为限流
+    service.githubTokenSource = .custom
+    _ = await service.checkForUpdates(manual: true)
+    #expect(service.lastFailureDetail == .httpStatus(403))
+    #expect(service.lastFailureDetail?.isRateLimited == false)
+
+    // 401 令牌无效
+    let state401 = await service.checkForUpdates(manual: true)
+    #expect(service.lastFailureDetail == .invalidToken)
+    #expect(service.lastFailureDetail?.isInvalidToken == true)
+    if case .failed(let msg) = state401 {
+      #expect(msg == L10n.tr("GitHub 令牌无效或已过期，请检查或重新配置"))
+    } else {
+      Issue.record("401 应进入 failed 状态，实际 \(state401)")
+    }
+
+    let detailMessage = service.lastFailureDetail?.detailedMessage(tokenSource: .custom) ?? ""
+    #expect(detailMessage.contains("401"))
+  }
+
+  // MARK: - 9. 三种令牌来源注入与 GitLab / glpat- 防误发守卫
+
+  @Test
+  func 令牌来源注入逻辑与GitLab安全守卫_绝不把GitLab令牌发给GitHub() async throws {
+    let suite = "AppUpdateServiceTests.TokenSources.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    let releaseJSON = Data(
+      """
+      {
+        "tag_name": "v1.0.0",
+        "name": "v1.0.0",
+        "body": "",
+        "html_url": "https://github.com/stevensead/Sub-Store-MacOS/releases/tag/v1.0.0",
+        "assets": []
+      }
+      """.utf8
+    )
+
+    let fetcher = RecordingUpdateFetcher(
+      responses: Array(repeating: .status(200, releaseJSON), count: 5)
+    )
+    let secureStore = InMemoryUpdateSecureStore()
+    try secureStore.set(
+      Data("github_pat_11ABCDEF_fine_grained".utf8),
+      for: "app.update.custom-github-token"
+    )
+
+    let profileID = UUID()
+    var snapshot = AppUpdateGistTokenSnapshot(
+      profileID: profileID,
+      profileName: "主后端",
+      syncPlatform: "github",
+      token: "ghp_reused_github_gist_token"
+    )
+
+    let service = AppUpdateService(
+      defaults: defaults,
+      secureStore: secureStore,
+      fetcher: fetcher,
+      currentVersion: "1.0.0",
+      isRunningUnitTests: true,
+      gistContextProvider: { snapshot }
+    )
+
+    // 1. .none 匿名访问：不带 Authorization
+    service.githubTokenSource = .none
+    _ = await service.checkForUpdates(manual: true)
+
+    // 2. .reuseGistToken（GitHub 平台 + 合法令牌）：注入 Bearer Gist 令牌
+    service.githubTokenSource = .reuseGistToken
+    #expect(service.currentGistTokenAvailability().isAvailable)
+    _ = await service.checkForUpdates(manual: true)
+
+    // 3. .reuseGistToken（GitLab 平台）：绝不注入 Authorization
+    snapshot = AppUpdateGistTokenSnapshot(
+      profileID: profileID,
+      profileName: "GitLab后端",
+      syncPlatform: "gitlab",
+      token: "ghp_even_if_looks_like_github"
+    )
+    service.notifyGistTokenContextChanged()
+    #expect(
+      service.currentGistTokenAvailability()
+        == .unsupportedPlatform(platform: "gitlab", profileName: "GitLab后端")
+    )
+    #expect(service.resolveEffectiveGitHubToken() == nil)
+    _ = await service.checkForUpdates(manual: true)
+
+    // 4. .reuseGistToken（平台标为 github 但令牌是 glpat- 前缀）：绝不注入 Authorization
+    snapshot = AppUpdateGistTokenSnapshot(
+      profileID: profileID,
+      profileName: "误填后端",
+      syncPlatform: "github",
+      token: "glpat-secret-gitlab-token-12345"
+    )
+    service.notifyGistTokenContextChanged()
+    #expect(
+      service.currentGistTokenAvailability()
+        == .unsupportedPlatform(platform: "gitlab", profileName: "误填后端")
+    )
+    #expect(service.resolveEffectiveGitHubToken() == nil)
+    _ = await service.checkForUpdates(manual: true)
+
+    // 5. .custom（Fine-grained PAT）：注入 Bearer 独立令牌
+    service.githubTokenSource = .custom
+    _ = await service.checkForUpdates(manual: true)
+
+    let requests = await fetcher.capturedRequests()
+    #expect(requests.count == 5)
+    #expect(requests[0].value(forHTTPHeaderField: "Authorization") == nil)
+    #expect(
+      requests[1].value(forHTTPHeaderField: "Authorization")
+        == "Bearer ghp_reused_github_gist_token"
+    )
+    #expect(requests[2].value(forHTTPHeaderField: "Authorization") == nil)
+    #expect(requests[3].value(forHTTPHeaderField: "Authorization") == nil)
+    #expect(
+      requests[4].value(forHTTPHeaderField: "Authorization")
+        == "Bearer github_pat_11ABCDEF_fine_grained"
+    )
+
+    // 安全断言：任何令牌绝不写入 UserDefaults 明文或诊断报告
+    let persistedDict = defaults.persistentDomain(forName: suite) ?? [:]
+    let serializedDefaults = String(describing: persistedDict)
+    #expect(!serializedDefaults.contains("github_pat_11ABCDEF_fine_grained"))
+    #expect(!serializedDefaults.contains("ghp_reused_github_gist_token"))
+    #expect(!serializedDefaults.contains("glpat-secret-gitlab-token-12345"))
+
+    let appState = AppState(
+      profileStore: BackendProfileStore(defaults: defaults, secureStore: secureStore)
+    )
+    let diagnostics = AppDiagnostics.report(appState: appState)
+    #expect(!diagnostics.contains("github_pat_11ABCDEF_fine_grained"))
+    #expect(!diagnostics.contains("ghp_reused_github_gist_token"))
+  }
+
+  // MARK: - 10. 独立令牌加密保存/移除与 /rate_limit + /user 配额校验（含 Fine-grained 降级）
+
+  @Test
+  func 独立令牌保存验证与移除_含FineGrained令牌user403优雅降级与匿名配额查询() async throws {
+    let suite = "AppUpdateServiceTests.Validation.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    let rateLimitAuthedJSON = Data(
+      #"{"resources":{"core":{"limit":5000,"remaining":4992,"reset":1770007200}}}"#.utf8
+    )
+    let rateLimitAnonJSON = Data(
+      #"{"resources":{"core":{"limit":60,"remaining":58,"reset":1770007200}}}"#.utf8
+    )
+    let userJSON = Data(#"{"login":"stevensead"}"#.utf8)
+
+    let fetcher = RecordingUpdateFetcher(responses: [
+      // 1. Classic PAT: /rate_limit 200 + /user 200
+      .status(200, rateLimitAuthedJSON),
+      .status(200, userJSON),
+      // 2. Fine-grained PAT: /rate_limit 200 + /user 403（优雅降级，不失败）
+      .status(200, rateLimitAuthedJSON),
+      .status(403, Data(#"{"message":"Resource not accessible by personal access token"}"#.utf8)),
+      // 3. 无效令牌: /rate_limit 401（绝不覆盖保存）
+      .status(401, Data(#"{"message":"Bad credentials"}"#.utf8)),
+      // 4. 移除后匿名查询配额: /rate_limit 200（不调 /user）
+      .status(200, rateLimitAnonJSON),
+    ])
+
+    let secureStore = InMemoryUpdateSecureStore()
+    let service = AppUpdateService(
+      defaults: defaults,
+      secureStore: secureStore,
+      fetcher: fetcher,
+      currentVersion: "1.0.0",
+      isRunningUnitTests: true
+    )
+
+    // 先验证 glpat- 格式被本地拦截，零网络请求
+    let gitLabResult = await service.saveAndVerifyCustomToken("glpat-should-never-send")
+    if case .failed(let msg) = gitLabResult {
+      #expect(msg == L10n.tr("检测到 GitLab 令牌格式，请输入有效的 GitHub 个人访问令牌"))
+    } else {
+      Issue.record("GitLab 令牌应在本地被拒绝，实际 \(gitLabResult)")
+    }
+    #expect(await fetcher.capturedRequests().isEmpty)
+    #expect(!service.hasCustomGitHubToken)
+
+    // 1. 保存并验证 Classic PAT
+    let classicResult = await service.saveAndVerifyCustomToken("ghp_classic_token_123")
+    if case .verified(let info) = classicResult {
+      #expect(info.login == "stevensead")
+      #expect(info.usedToken)
+      #expect(info.rateLimit.limit == 5_000)
+      #expect(info.rateLimit.remaining == 4_992)
+    } else {
+      Issue.record("Classic PAT 应验证成功，实际 \(classicResult)")
+    }
+    #expect(service.hasCustomGitHubToken)
+    #expect(service.customTokenLogin == "stevensead")
+    #expect(service.githubTokenSource == .custom)
+    #expect(
+      secureStore.string(for: "app.update.custom-github-token") == "ghp_classic_token_123"
+    )
+
+    // 2. 保存并验证 Fine-grained PAT（/user 返回 403 仍视为有效）
+    let fineGrainedResult = await service.saveAndVerifyCustomToken("github_pat_fine_456")
+    if case .verified(let info) = fineGrainedResult {
+      #expect(info.login == nil)
+      #expect(info.usedToken)
+      #expect(info.rateLimit.limit == 5_000)
+      #expect(info.rateLimit.remaining == 4_992)
+    } else {
+      Issue.record("Fine-grained PAT /user 403 应优雅降级为有效，实际 \(fineGrainedResult)")
+    }
+    #expect(service.hasCustomGitHubToken)
+    #expect(service.customTokenLogin == nil)
+    #expect(
+      secureStore.string(for: "app.update.custom-github-token") == "github_pat_fine_456"
+    )
+
+    // 3. 无效令牌返回 401，不覆盖已保存的合法令牌
+    let invalidResult = await service.saveAndVerifyCustomToken("ghp_invalid_token")
+    if case .failed = invalidResult {
+      #expect(
+        secureStore.string(for: "app.update.custom-github-token") == "github_pat_fine_456"
+      )
+    } else {
+      Issue.record("无效令牌应返回 failed，实际 \(invalidResult)")
+    }
+
+    // 4. 一键移除独立令牌，自动切回匿名并清理保险库与登录名
+    #expect(service.removeCustomGitHubToken())
+    #expect(!service.hasCustomGitHubToken)
+    #expect(service.customTokenLogin == nil)
+    #expect(service.githubTokenSource == .none)
+    #expect(secureStore.string(for: "app.update.custom-github-token") == nil)
+
+    // 5. 匿名查询当前配额（不带 Authorization，仅调 /rate_limit）
+    let anonResult = await service.fetchCurrentRateLimit()
+    if case .verified(let info) = anonResult {
+      #expect(!info.usedToken)
+      #expect(info.login == nil)
+      #expect(info.rateLimit.limit == 60)
+      #expect(info.rateLimit.remaining == 58)
+    } else {
+      Issue.record("匿名配额查询应成功，实际 \(anonResult)")
+    }
+
+    let captured = await fetcher.capturedRequests()
+    #expect(captured.count == 6)
+    #expect(captured[0].url == AppUpdateService.rateLimitAPIURL)
+    #expect(captured[1].url == AppUpdateService.userAPIURL)
+    #expect(captured[5].url == AppUpdateService.rateLimitAPIURL)
+    #expect(captured[5].value(forHTTPHeaderField: "Authorization") == nil)
   }
 
   // MARK: - 6. 非沙盒真实 DMG 挂载提取与独立会话替换脚本端到端验证
@@ -466,7 +904,7 @@ struct AppUpdateServiceTests {
 
 private struct StubUpdateFetcher: AppUpdateFetching {
   enum ResponseKind: Sendable {
-    case status(Int, Data)
+    case status(Int, Data, headers: [String: String]? = nil)
     case error(URLError.Code)
   }
 
@@ -475,16 +913,75 @@ private struct StubUpdateFetcher: AppUpdateFetching {
   func fetchData(from request: URLRequest) async throws -> (Data, HTTPURLResponse) {
     let url = request.url ?? AppUpdateService.latestReleaseAPIURL
     switch result {
-    case .status(let code, let data):
+    case .status(let code, let data, let headers):
       let response = HTTPURLResponse(
         url: url,
         statusCode: code,
         httpVersion: "HTTP/1.1",
-        headerFields: nil
+        headerFields: headers
       )!
       return (data, response)
     case .error(let code):
       throw URLError(code)
+    }
+  }
+}
+
+private actor RecordingUpdateFetcher: AppUpdateFetching {
+  enum ResponseKind: Sendable {
+    case status(Int, Data, headers: [String: String]? = nil)
+    case error(URLError.Code)
+  }
+
+  private var queue: [ResponseKind]
+  private var requests: [URLRequest] = []
+
+  init(responses: [ResponseKind]) {
+    self.queue = responses
+  }
+
+  func fetchData(from request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    requests.append(request)
+    let next = queue.isEmpty ? ResponseKind.status(500, Data()) : queue.removeFirst()
+    let url = request.url ?? AppUpdateService.latestReleaseAPIURL
+    switch next {
+    case .status(let code, let data, let headers):
+      let response = HTTPURLResponse(
+        url: url,
+        statusCode: code,
+        httpVersion: "HTTP/1.1",
+        headerFields: headers
+      )!
+      return (data, response)
+    case .error(let code):
+      throw URLError(code)
+    }
+  }
+
+  func capturedRequests() -> [URLRequest] {
+    requests
+  }
+}
+
+private final class InMemoryUpdateSecureStore: SecureStoring, @unchecked Sendable {
+  private let lock = NSLock()
+  private var values: [String: Data] = [:]
+
+  func set(_ data: Data, for key: String) throws {
+    lock.withLock { values[key] = data }
+  }
+
+  func data(for key: String) throws -> Data? {
+    lock.withLock { values[key] }
+  }
+
+  func removeValue(for key: String) throws {
+    _ = lock.withLock { values.removeValue(forKey: key) }
+  }
+
+  func string(for key: String) -> String? {
+    lock.withLock {
+      values[key].flatMap { String(data: $0, encoding: .utf8) }
     }
   }
 }

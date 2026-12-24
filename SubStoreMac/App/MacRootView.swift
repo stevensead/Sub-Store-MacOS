@@ -47,6 +47,13 @@ struct MacRootView: View {
         client: appState.apiClient,
         profile: appState.currentProfile
       )
+      updateService.bindGistTokenContext(
+        appState: appState,
+        settingsStore: tabStores.settings
+      )
+    }
+    .onChange(of: tabStores.settings.loadState) { _, _ in
+      updateService.notifyGistTokenContextChanged()
     }
     .onChange(of: syncBus.subscriptionsRevision) { _, _ in
       tabStores.handleSubscriptionsChanged(source: syncBus.lastSubscriptionsSource)
@@ -61,6 +68,7 @@ struct MacRootView: View {
       tabStores.handleSharesChanged(source: syncBus.lastSharesSource)
     }
     .onChange(of: tabStores.settings.writeState) { _, state in
+      updateService.notifyGistTokenContextChanged()
       if !showsSettingsModal {
         notifications.update(state, channel: "settings.write")
       }
@@ -136,6 +144,11 @@ struct MacRootView: View {
     }
     .sheet(isPresented: $bindableUpdate.showsUpdateSheet) {
       AppUpdateSheetView()
+        .environment(appState)
+        .environment(preferences)
+        .environment(coordinator)
+        .environment(notifications)
+        .environment(tabStores)
         .environment(updateService)
         .environment(\.locale, preferences.effectiveLocale)
     }

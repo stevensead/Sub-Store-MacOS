@@ -28,6 +28,7 @@
 		18D0C1BF69637D86ABEAC60F /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06D180C1D015F3006E0A00FF /* AppPreferences.swift */; };
 		19656EC1527B4F3A71C8BB49 /* ResourceSyncBus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80167C4DB6D4F303D2279148 /* ResourceSyncBus.swift */; };
 		1A1FE324192398D7F5BD9481 /* AppUpdateSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05AFD68F78A9D0C9210D6BBF /* AppUpdateSheetView.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* AppGitHubTokenSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5D /* AppGitHubTokenSettingsSheet.swift */; };
 		1AA178DC97164AE5939D0946 /* NodeInfoPanelContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F9622AD93819334E624EA22 /* NodeInfoPanelContractTests.swift */; };
 		1B7FC60B679268B159B06622 /* ExportTargetIconView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC53D32AC3834389703023B7 /* ExportTargetIconView.swift */; };
 		1DE212E533C322EC376DBAF2 /* IconLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69242F5161E55CA4D154E5DA /* IconLibraryStore.swift */; };
@@ -267,6 +268,7 @@
 		0308312E5B99D3D24FCFBCE5 /* SubscriptionServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionServiceTests.swift; sourceTree = "<group>"; };
 		04EAEA8F9D8D6C9119E409C4 /* Share.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Share.swift; sourceTree = "<group>"; };
 		05AFD68F78A9D0C9210D6BBF /* AppUpdateSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdateSheetView.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B5D /* AppGitHubTokenSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppGitHubTokenSettingsSheet.swift; sourceTree = "<group>"; };
 		06D180C1D015F3006E0A00FF /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPreferences.swift; sourceTree = "<group>"; };
 		078D1F4746CCBC2E433E2512 /* AppNotificationCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppNotificationCenter.swift; sourceTree = "<group>"; };
 		0806E0938BA2DB92EB762592 /* GridScrollAndResizePerfTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridScrollAndResizePerfTests.swift; sourceTree = "<group>"; };
@@ -766,6 +768,7 @@
 			children = (
 				DD51700D0D116E1522B85A33 /* AboutView.swift */,
 				D00E1F58F5F6FB3233D32CAF /* AppearanceSettingsView.swift */,
+				A1B2C3D4E5F60718293A4B5D /* AppGitHubTokenSettingsSheet.swift */,
 				05AFD68F78A9D0C9210D6BBF /* AppUpdateSheetView.swift */,
 				DA1D048BF99E419A4BEC4DE0 /* CacheSettingsView.swift */,
 				3DA2D6CE6DFA03EB2E7CA331 /* GitHubSettingsView.swift */,
@@ -1394,6 +1397,7 @@
 				C03EF7CDE8F3BB372C7FF7C3 /* AppState.swift in Sources */,
 				62E6DBB20C01C014E428784C /* AppTabStores.swift in Sources */,
 				9DD364ECEA05A5121E4DC15C /* AppUpdateService.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5C /* AppGitHubTokenSettingsSheet.swift in Sources */,
 				1A1FE324192398D7F5BD9481 /* AppUpdateSheetView.swift in Sources */,
 				6E366B527294C766AFFB4869 /* AppearanceSettingsView.swift in Sources */,
 				A03EE7EB1B2AC5AF99CE5EC0 /* ArchiveEntry.swift in Sources */,

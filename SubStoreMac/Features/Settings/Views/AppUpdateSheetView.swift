@@ -7,7 +7,14 @@ import SwiftUI
 struct AppUpdateSheetView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
+  @Environment(AppState.self) private var appState
+  @Environment(AppPreferences.self) private var preferences
+  @Environment(NavigationCoordinator.self) private var coordinator
+  @Environment(AppNotificationCenter.self) private var notifications
+  @Environment(AppTabStores.self) private var tabStores
   @Environment(AppUpdateService.self) private var updateService
+
+  @State private var showsGitHubTokenSheet = false
 
   private var displayRelease: AppReleaseInfo? {
     updateService.availableRelease ?? updateService.latestRelease
@@ -15,6 +22,13 @@ struct AppUpdateSheetView: View {
 
   private var hasNewVersion: Bool {
     updateService.availableRelease != nil
+  }
+
+  private var isCheckFailed: Bool {
+    if case .failed = updateService.checkState {
+      return true
+    }
+    return false
   }
 
   var body: some View {
@@ -27,6 +41,7 @@ struct AppUpdateSheetView: View {
 
       ScrollView(.vertical) {
         VStack(alignment: .leading, spacing: 14) {
+          checkFailureSection
           installStatusSection
           releaseNotesSection
         }
@@ -45,6 +60,20 @@ struct AppUpdateSheetView: View {
     .subStoreModalGlassBackground(fallbackColor: SubStorePalette.solidApp, cornerRadius: 14)
     .tint(SubStorePalette.control)
     .accessibilityIdentifier("软件更新详情弹窗")
+    .sheet(isPresented: $showsGitHubTokenSheet) {
+      AppGitHubTokenSettingsSheet(
+        onDidUpdateTokenConfiguration: {
+          Task { await updateService.checkForUpdates(manual: true) }
+        }
+      )
+      .environment(appState)
+      .environment(preferences)
+      .environment(coordinator)
+      .environment(notifications)
+      .environment(tabStores)
+      .environment(updateService)
+      .environment(\.locale, preferences.effectiveLocale)
+    }
   }
 
   // MARK: - 顶部版本对比头
@@ -70,6 +99,15 @@ struct AppUpdateSheetView: View {
               .font(SubStoreTypography.icon(10, .semibold))
               .foregroundStyle(SubStorePalette.faint)
             StatusPill("v\(release.version)", tone: .blue)
+          } else if isCheckFailed {
+            KindTag(verbatim: "v\(updateService.currentVersion)")
+            if updateService.lastFailureDetail?.isRateLimited == true {
+              StatusPill(L10n.tr("访问受限"), tone: .warn)
+            } else if updateService.lastFailureDetail?.isInvalidToken == true {
+              StatusPill(L10n.tr("令牌无效"), tone: .bad)
+            } else {
+              StatusPill(L10n.tr("检查失败"), tone: .bad)
+            }
           } else {
             StatusPill("v\(updateService.currentVersion)", tone: .ok)
           }
@@ -107,10 +145,86 @@ struct AppUpdateSheetView: View {
     if let release = updateService.availableRelease {
       return L10n.tr("发现新版本 v%@", release.version)
     }
+    if isCheckFailed {
+      if updateService.lastFailureDetail?.isRateLimited == true {
+        return L10n.tr("GitHub API 访问频率受限")
+      }
+      if updateService.lastFailureDetail?.isInvalidToken == true {
+        return L10n.tr("GitHub 令牌无效或已过期")
+      }
+      return L10n.tr("检查更新失败")
+    }
     if let release = updateService.latestRelease {
       return L10n.tr("当前已是最新版本 · v%@", release.version)
     }
     return "Sub-Store v\(updateService.currentVersion)"
+  }
+
+  // MARK: - 检查更新失败 / 限流提示横幅
+
+  @ViewBuilder
+  private var checkFailureSection: some View {
+    if case .failed(let fallbackMessage) = updateService.checkState {
+      let detail = updateService.lastFailureDetail
+      let isRateLimited = detail?.isRateLimited == true
+      let isInvalidToken = detail?.isInvalidToken == true
+      let bannerTone: SubStoreTone = isRateLimited ? .warn : .bad
+      let bannerIcon =
+        isRateLimited
+        ? "hourglass.bottomhalf.filled"
+        : (isInvalidToken ? "key.slash.fill" : "exclamationmark.triangle.fill")
+      let headline =
+        isRateLimited
+        ? L10n.tr("GitHub API 访问频率受限")
+        : (isInvalidToken ? L10n.tr("GitHub 令牌无效或已过期") : L10n.tr("检查更新失败"))
+      let bodyText =
+        detail?.detailedMessage(tokenSource: updateService.githubTokenSource) ?? fallbackMessage
+
+      VStack(alignment: .leading, spacing: 10) {
+        SubStoreBanner(tone: bannerTone, systemImage: bannerIcon) {
+          VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: headline)
+              .font(SubStoreTypography.scaled(13, .semibold, relativeTo: .subheadline))
+            Text(verbatim: bodyText)
+              .font(SubStoreTypography.scaled(12.5, .regular, relativeTo: .footnote))
+              .lineSpacing(2)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        }
+        .accessibilityIdentifier("更新检查失败横幅")
+
+        HStack(spacing: 8) {
+          if isRateLimited || isInvalidToken {
+            Button {
+              showsGitHubTokenSheet = true
+            } label: {
+              Label(L10n.tr("配置 GitHub 令牌"), systemImage: "key.horizontal")
+            }
+            .buttonStyle(.primary(.small))
+            .accessibilityIdentifier("失败横幅配置GitHub令牌按钮")
+          }
+
+          Button {
+            Task { await updateService.checkForUpdates(manual: true) }
+          } label: {
+            Label(L10n.tr("重试检查"), systemImage: "arrow.clockwise")
+          }
+          .buttonStyle(.secondary(.small))
+          .disabled(updateService.isChecking)
+
+          if isRateLimited {
+            Button {
+              openURL(AppUpdateService.releasesPageURL)
+            } label: {
+              Label(L10n.tr("前往 GitHub Releases"), systemImage: "arrow.up.right")
+            }
+            .buttonStyle(.secondary(.small))
+          }
+
+          Spacer(minLength: 0)
+        }
+      }
+    }
   }
 
   // MARK: - 下载与安装进度区

@@ -286,7 +286,11 @@ struct SettingsServiceTests {
   }
 
   @Test @MainActor
-  func 远端敏感设置会同步到系统钥匙串抽象() async throws {
+  func 远端敏感设置会同步到系统钥匙串抽象并缓存同步平台() async throws {
+    let suite = "SettingsServiceTests.SyncPlatform.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+
     let profileID = UUID()
     let secureStore = SettingsInMemorySecureStore()
     let client = SettingsContractClient(
@@ -295,11 +299,22 @@ struct SettingsServiceTests {
         {
           "status":"success",
           "data":{
+            "syncPlatform":"gitlab",
             "gistToken":"TOKEN",
             "age-secret-key":"AGE-SECRET"
           }
         }
+        """,
         """
+        {
+          "status":"success",
+          "data":{
+            "syncPlatform":"github",
+            "gistToken":"ghp_new_token",
+            "age-secret-key":"AGE-SECRET"
+          }
+        }
+        """,
       ]
     )
     let baseURL = try #require(URL(string: "https://example.com"))
@@ -308,7 +323,8 @@ struct SettingsServiceTests {
       client: client,
       baseURL: baseURL,
       profileID: profileID,
-      secureStore: secureStore
+      secureStore: secureStore,
+      defaults: defaults
     )
 
     await store.load(force: true)
@@ -316,6 +332,17 @@ struct SettingsServiceTests {
     #expect(secureStore.string(for: "settings.\(profileID).gist-token") == "TOKEN")
     #expect(
       secureStore.string(for: "settings.\(profileID).age-secret-key") == "AGE-SECRET"
+    )
+    #expect(SettingsStore.cachedSyncPlatform(for: profileID, defaults: defaults) == "gitlab")
+    #expect(SettingsStore.cachedGistToken(for: profileID, secureStore: secureStore) == "TOKEN")
+
+    var updatedDraft = store.draft
+    updatedDraft.syncPlatform = "github"
+    updatedDraft.gistToken = "ghp_new_token"
+    #expect(await store.saveGitHub(updatedDraft))
+    #expect(SettingsStore.cachedSyncPlatform(for: profileID, defaults: defaults) == "github")
+    #expect(
+      SettingsStore.cachedGistToken(for: profileID, secureStore: secureStore) == "ghp_new_token"
     )
   }
 }

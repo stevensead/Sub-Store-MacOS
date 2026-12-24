@@ -577,7 +577,9 @@ struct MacSettingsDialogView: View {
         onDismissModal: closeAction
       )
     case .about:
-      MacAboutSettingsPane(searchResult: searchResult)
+      MacAboutSettingsPane(searchResult: searchResult) { section in
+        selectedSection = section
+      }
     }
   }
 

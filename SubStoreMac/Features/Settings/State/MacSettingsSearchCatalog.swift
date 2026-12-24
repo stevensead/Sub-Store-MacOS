@@ -98,7 +98,7 @@ nonisolated enum MacSettingsSection: String, CaseIterable, Identifiable, Hashabl
     case .about:
       [
         "about", "关于", "版本", "版本号", "更新", "检查更新", "自动更新", "release", "update", "诊断", "开源", "协议",
-        "隐私", "github",
+        "隐私", "github", "token", "令牌", "限流", "rate limit", "gist", "配额", "quota",
       ]
     }
   }
@@ -465,6 +465,17 @@ nonisolated enum MacSettingsSearchCatalog {
         title: L10n.tr("自动更新偏好与更新来源"),
         description: L10n.tr("切换启动时自动检查或仅手动检查更新，直达 GitHub Releases 发布页"),
         keywords: ["auto", "update", "releases", "自动更新", "启动检查", "手动检查", "更新来源"]
+      ),
+      MacSettingsSearchItem(
+        id: "about.githubToken",
+        section: .about,
+        groupTitle: L10n.tr("更新"),
+        title: L10n.tr("GitHub API 令牌与更新限流"),
+        description: L10n.tr("复用 GitHub Gist 令牌或配置独立个人访问令牌以解除匿名限流并查看配额"),
+        keywords: [
+          "token", "github", "pat", "gist", "rate limit", "ratelimit", "quota",
+          "令牌", "限流", "配额", "更新",
+        ]
       ),
       MacSettingsSearchItem(
         id: "about.diagnostics",
