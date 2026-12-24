@@ -132,12 +132,51 @@ final class MacNativeResourceCardItem: NSCollectionViewItem {
     cardView.currentModel?.id
   }
 
+  var isReordering: Bool {
+    cardView.currentModel?.isReordering == true
+  }
+
   var currentFooterDensity: CardFooterDensity {
     cardView.resolvedDensity
   }
 
   var footerButtonLayoutSnapshots: [MacNativeCardFooterButtonLayoutSnapshot] {
     cardView.footerButtonLayoutSnapshots
+  }
+
+  override var isSelected: Bool {
+    get { super.isSelected }
+    set {
+      // 卡片视觉选中态完全由业务模型 model.isSelected 控制，避免 NSCollectionView 拖拽启用 isSelectable 后产生异常系统高亮底色
+      super.isSelected = newValue
+    }
+  }
+
+  override var draggingImageComponents: [NSDraggingImageComponent] {
+    let bounds = view.bounds
+    guard bounds.width > 1, bounds.height > 1 else { return [] }
+    let previousAlpha = view.alphaValue
+    if previousAlpha < 0.99 {
+      view.alphaValue = 1.0
+    }
+    defer {
+      if previousAlpha < 0.99 {
+        view.alphaValue = previousAlpha
+      }
+    }
+    let image = NSImage(size: bounds.size)
+    if let rep = view.bitmapImageRepForCachingDisplay(in: bounds) {
+      view.cacheDisplay(in: bounds, to: rep)
+      image.addRepresentation(rep)
+    }
+    let component = NSDraggingImageComponent(key: .icon)
+    component.contents = image
+    component.frame = NSRect(origin: .zero, size: bounds.size)
+    return [component]
+  }
+
+  func setDragSourceDimmed(_ dimmed: Bool) {
+    view.alphaValue = dimmed ? 0.45 : 1.0
   }
 
   override func loadView() {
@@ -149,6 +188,7 @@ final class MacNativeResourceCardItem: NSCollectionViewItem {
     footerDensity: CardFooterDensity,
     callbacks: MacNativeResourceGridCallbacks
   ) {
+    view.alphaValue = 1.0
     containerView.refreshGlassSurfaceIfNeeded()
     cardView.configure(model: model, footerDensity: footerDensity, callbacks: callbacks)
   }
@@ -165,6 +205,7 @@ final class MacNativeResourceCardItem: NSCollectionViewItem {
 
   override func prepareForReuse() {
     super.prepareForReuse()
+    view.alphaValue = 1.0
     cardView.prepareForReuse()
   }
 }
@@ -180,6 +221,7 @@ private final class MacNativeCardContainerView: NSView {
   private var isForwardingMouseEvent = false
 
   override var isFlipped: Bool { true }
+  override var mouseDownCanMoveWindow: Bool { false }
   override var isOpaque: Bool {
     !SubStoreThemeRuntime.snapshot.backdrop.isThemed
   }
@@ -199,6 +241,11 @@ private final class MacNativeCardContainerView: NSView {
   }
 
   override func mouseDown(with event: NSEvent) {
+    if cardView.currentModel?.isReordering == true {
+      cardView.clearInteractionTracking()
+      super.mouseDown(with: event)
+      return
+    }
     guard !isForwardingMouseEvent else {
       super.mouseDown(with: event)
       return
@@ -209,6 +256,10 @@ private final class MacNativeCardContainerView: NSView {
   }
 
   override func mouseDragged(with event: NSEvent) {
+    if cardView.currentModel?.isReordering == true {
+      super.mouseDragged(with: event)
+      return
+    }
     guard !isForwardingMouseEvent else {
       super.mouseDragged(with: event)
       return
@@ -219,6 +270,11 @@ private final class MacNativeCardContainerView: NSView {
   }
 
   override func mouseUp(with event: NSEvent) {
+    if cardView.currentModel?.isReordering == true {
+      cardView.clearInteractionTracking()
+      super.mouseUp(with: event)
+      return
+    }
     guard !isForwardingMouseEvent else {
       super.mouseUp(with: event)
       return
@@ -229,6 +285,9 @@ private final class MacNativeCardContainerView: NSView {
   }
 
   override func rightMouseDown(with event: NSEvent) {
+    if cardView.currentModel?.isReordering == true {
+      return
+    }
     guard !isForwardingMouseEvent else {
       super.rightMouseDown(with: event)
       return
@@ -239,7 +298,10 @@ private final class MacNativeCardContainerView: NSView {
   }
 
   override func menu(for event: NSEvent) -> NSMenu? {
-    cardView.menu(for: event)
+    if cardView.currentModel?.isReordering == true {
+      return nil
+    }
+    return cardView.menu(for: event)
   }
 
   override func accessibilityIdentifier() -> String {
@@ -374,8 +436,27 @@ private final class MacNativeCardView: NSView {
   private var lazySpinner: NSProgressIndicator?
 
   override var isFlipped: Bool { true }
+  override var mouseDownCanMoveWindow: Bool { false }
   override var isOpaque: Bool {
     !SubStoreThemeRuntime.snapshot.backdrop.isThemed
+  }
+
+  override func resetCursorRects() {
+    super.resetCursorRects()
+    if currentModel?.isReordering == true {
+      addCursorRect(bounds, cursor: .openHand)
+    }
+  }
+
+  func clearInteractionTracking() {
+    if let idx = pressedButtonIndex {
+      pressedButtonIndex = nil
+      if idx < layoutButtons.count {
+        setNeedsDisplay(layoutButtons[idx].frame)
+      }
+    }
+    isTrackingToggle = false
+    isTrackingMainTap = false
   }
 
   override init(frame frameRect: NSRect) {
@@ -436,7 +517,14 @@ private final class MacNativeCardView: NSView {
     }
     needsRedrawAfterReuse = false
     let oldIconURL = currentModel?.iconURL
+    let reorderingChanged = currentModel?.isReordering != model.isReordering
     currentModel = model
+    if model.isReordering {
+      clearInteractionTracking()
+    }
+    if reorderingChanged {
+      window?.invalidateCursorRects(for: self)
+    }
 
     setAccessibilityIdentifier(model.accessibilityIdentifier)
     setAccessibilityLabel(model.title)
@@ -867,7 +955,8 @@ private final class MacNativeCardView: NSView {
       trailingX -= switchW
       drawSoftSwitch(
         isOn: toggleOn,
-        in: NSRect(x: trailingX, y: cursorY + 1, width: switchW, height: switchH)
+        in: NSRect(x: trailingX, y: cursorY + 1, width: switchW, height: switchH),
+        isDisabled: model.isReordering
       )
       trailingX -= 6
     }
@@ -1019,7 +1108,11 @@ private final class MacNativeCardView: NSView {
       )
     } else {
       for (idx, btn) in layoutButtons.enumerated() {
-        drawFooterButton(btn, isPressed: pressedButtonIndex == idx)
+        drawFooterButton(
+          btn,
+          isPressed: !model.isReordering && pressedButtonIndex == idx,
+          isDisabledByReordering: model.isReordering
+        )
       }
     }
   }
@@ -1109,10 +1202,17 @@ private final class MacNativeCardView: NSView {
     )
   }
 
-  private func drawFooterButton(_ button: CachedFooterButton, isPressed: Bool) {
+  private func drawFooterButton(
+    _ button: CachedFooterButton,
+    isPressed: Bool,
+    isDisabledByReordering: Bool
+  ) {
     let rect = button.frame
     let model = button.model
-    let alphaFactor: CGFloat = isPressed ? 0.76 : (model.isEnabled ? 1.0 : 0.45)
+    let effectiveEnabled = model.isEnabled && !isDisabledByReordering
+    let effectivePressed = effectiveEnabled && isPressed
+    let alphaFactor: CGFloat =
+      isDisabledByReordering ? 0.40 : (effectivePressed ? 0.76 : (effectiveEnabled ? 1.0 : 0.45))
 
     let fg: NSColor
     if model.isPrimary {
@@ -1120,20 +1220,22 @@ private final class MacNativeCardView: NSView {
       let bgPath = NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6)
       // 保留 nsPrimaryBg 原生浅透明底色（浅色 0.09 / 深色 0.32），按压/禁用态仅按原透明度比例缩放
       let bgColor =
-        isPressed
-        ? SubStorePalette.nsPrimaryBg.multiplyingAlpha(by: 0.76)
-        : (model.isEnabled
-          ? SubStorePalette.nsPrimaryBg
-          : SubStorePalette.nsPrimaryBg.multiplyingAlpha(by: 0.45))
+        isDisabledByReordering
+        ? SubStorePalette.nsPrimaryBg.multiplyingAlpha(by: 0.40)
+        : (effectivePressed
+          ? SubStorePalette.nsPrimaryBg.multiplyingAlpha(by: 0.76)
+          : (effectiveEnabled
+            ? SubStorePalette.nsPrimaryBg
+            : SubStorePalette.nsPrimaryBg.multiplyingAlpha(by: 0.45)))
       bgColor.setFill()
       bgPath.fill()
       SubStorePalette.nsPrimaryBorder.multiplyingAlpha(by: alphaFactor).setStroke()
       bgPath.lineWidth = SubStoreMetrics.Size.hairline
       bgPath.stroke()
     } else {
-      fg = (isPressed ? SubStorePalette.nsInk : SubStorePalette.nsInk2)
+      fg = (effectivePressed ? SubStorePalette.nsInk : SubStorePalette.nsInk2)
         .multiplyingAlpha(by: alphaFactor)
-      if isPressed {
+      if effectivePressed {
         let bgPath = NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6)
         SubStorePalette.nsHover.setFill()
         bgPath.fill()
@@ -1190,16 +1292,19 @@ private final class MacNativeCardView: NSView {
     }
   }
 
-  private func drawSoftSwitch(isOn: Bool, in rect: NSRect) {
+  private func drawSoftSwitch(isOn: Bool, in rect: NSRect, isDisabled: Bool = false) {
+    let alphaFactor: CGFloat = isDisabled ? 0.42 : 1.0
     let trackPath = NSBezierPath(
       roundedRect: rect, xRadius: rect.height * 0.5, yRadius: rect.height * 0.5)
-    (isOn ? SubStorePalette.nsSwitchOn : SubStorePalette.nsTrack).setFill()
+    (isOn ? SubStorePalette.nsSwitchOn : SubStorePalette.nsTrack)
+      .multiplyingAlpha(by: alphaFactor)
+      .setFill()
     trackPath.fill()
 
     let knobSize: CGFloat = 13
     let knobX = isOn ? rect.maxX - knobSize - 2 : rect.minX + 2
     let knobRect = NSRect(x: knobX, y: rect.minY + 2, width: knobSize, height: knobSize)
-    NSColor.white.setFill()
+    NSColor.white.withAlphaComponent(alphaFactor).setFill()
     NSBezierPath(ovalIn: knobRect).fill()
   }
 
@@ -1291,7 +1396,21 @@ private final class MacNativeCardView: NSView {
 
   // MARK: - 精确 CGRect 命中测试（按钮 / 开关 / 主体区点击）
 
+  override func menu(for event: NSEvent) -> NSMenu? {
+    if currentModel?.isReordering == true {
+      return nil
+    }
+    return super.menu(for: event)
+  }
+
   override func mouseDown(with event: NSEvent) {
+    if currentModel?.isReordering == true {
+      // 排序模式下整张卡片（含底槽按钮与开关区）均禁止操作点击，直接透传给 NSCollectionView 启动拖拽排序
+      clearInteractionTracking()
+      super.mouseDown(with: event)
+      return
+    }
+
     let point = convert(event.locationInWindow, from: nil)
     recomputeHitRectsIfNeeded()
 
@@ -1309,7 +1428,7 @@ private final class MacNativeCardView: NSView {
     }
 
     let mainH = bounds.height - SubStoreResourceCardHeight.footer
-    if currentModel?.isReordering != true && point.y <= mainH {
+    if point.y <= mainH {
       isTrackingMainTap = true
     } else {
       super.mouseDown(with: event)
@@ -1317,6 +1436,12 @@ private final class MacNativeCardView: NSView {
   }
 
   override func mouseUp(with event: NSEvent) {
+    if currentModel?.isReordering == true {
+      clearInteractionTracking()
+      super.mouseUp(with: event)
+      return
+    }
+
     let point = convert(event.locationInWindow, from: nil)
 
     if let idx = pressedButtonIndex {

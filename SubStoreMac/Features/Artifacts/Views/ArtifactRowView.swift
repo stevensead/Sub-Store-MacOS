@@ -69,6 +69,9 @@ struct ArtifactRowView: View, Equatable {
                   set: { onToggleSync($0) }
                 )
               )
+              .disabled(isReordering)
+              .allowsHitTesting(!isReordering)
+              .opacity(isReordering ? 0.42 : 1)
               .help(L10n.tr("加入或退出一键全部同步"))
               .accessibilityLabel(L10n.tr("加入全部同步"))
               .accessibilityIdentifier("Artifact同步开关-\(artifact.name)")

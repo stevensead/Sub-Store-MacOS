@@ -125,13 +125,26 @@ final class MacAdaptiveGridCollectionLayout: NSCollectionViewLayout {
   var columnSpacing: CGFloat = SubStoreAdaptiveCardGridLayout.columnSpacing
   var rowSpacing: CGFloat = SubStoreAdaptiveCardGridLayout.rowSpacing
 
+  private struct SectionGridGeometry {
+    let sectionIndex: Int
+    let headerFrame: NSRect
+    let itemsOriginY: CGFloat
+    let itemsMaxY: CGFloat
+    let itemCount: Int
+    let columns: Int
+    let rowCount: Int
+    let itemHeight: CGFloat
+  }
+
   private(set) var currentCardWidth: CGFloat = SubStoreAdaptiveCardGridLayout.minCardWidth
   private(set) var currentFooterDensity: CardFooterDensity = .standard
+  private(set) var currentColumnCount: Int = 1
 
   private var preparedWidth: CGFloat = -1
   private var totalContentSize: NSSize = .zero
   private var headerAttributes: [NSCollectionViewLayoutAttributes] = []
   private var itemAttributesBySection: [[NSCollectionViewLayoutAttributes]] = []
+  private var sectionGeometries: [SectionGridGeometry] = []
   private var allAttributes: [NSCollectionViewLayoutAttributes] = []
 
   func invalidateForDataChange() {
@@ -159,6 +172,7 @@ final class MacAdaptiveGridCollectionLayout: NSCollectionViewLayout {
     )
     let columns = max(1, gridMetrics.columnCount)
     let cardWidth = max(160, gridMetrics.resolvedCardWidth)
+    currentColumnCount = columns
     currentCardWidth = cardWidth
     currentFooterDensity = CardFooterDensity.resolve(
       cardWidth: cardWidth,
@@ -167,6 +181,7 @@ final class MacAdaptiveGridCollectionLayout: NSCollectionViewLayout {
 
     headerAttributes.removeAll(keepingCapacity: true)
     itemAttributesBySection.removeAll(keepingCapacity: true)
+    sectionGeometries.removeAll(keepingCapacity: true)
     allAttributes.removeAll(keepingCapacity: true)
 
     var cursorY = topContentInset
@@ -191,11 +206,17 @@ final class MacAdaptiveGridCollectionLayout: NSCollectionViewLayout {
       cursorY += headerHeight
 
       var sectionItemAttrs: [NSCollectionViewLayoutAttributes] = []
+      let itemsOriginY: CGFloat
+      let itemsMaxY: CGFloat
+      let rowCount: Int
+      let itemHeight: CGFloat
+
       if !section.isCollapsed && !section.items.isEmpty {
         cursorY += 6
+        itemsOriginY = cursorY
         sectionItemAttrs.reserveCapacity(section.items.count)
-        let rowCount = (section.items.count + columns - 1) / columns
-        let itemHeight = section.items[0].resolvedHeight
+        rowCount = (section.items.count + columns - 1) / columns
+        itemHeight = section.items[0].resolvedHeight
 
         for (itemIndex, item) in section.items.enumerated() {
           let row = itemIndex / columns
@@ -212,8 +233,27 @@ final class MacAdaptiveGridCollectionLayout: NSCollectionViewLayout {
         }
 
         cursorY += CGFloat(rowCount) * itemHeight + CGFloat(max(0, rowCount - 1)) * rowSpacing
+        itemsMaxY = cursorY
+      } else {
+        itemsOriginY = cursorY + 6
+        itemsMaxY = itemsOriginY
+        rowCount = 0
+        itemHeight = 0
       }
+
       itemAttributesBySection.append(sectionItemAttrs)
+      sectionGeometries.append(
+        SectionGridGeometry(
+          sectionIndex: sectionIndex,
+          headerFrame: headerAttr.frame,
+          itemsOriginY: itemsOriginY,
+          itemsMaxY: itemsMaxY,
+          itemCount: sectionItemAttrs.count,
+          columns: columns,
+          rowCount: rowCount,
+          itemHeight: itemHeight
+        )
+      )
     }
 
     cursorY += bottomContentInset
@@ -251,10 +291,274 @@ final class MacAdaptiveGridCollectionLayout: NSCollectionViewLayout {
     ofKind elementKind: NSCollectionView.SupplementaryElementKind,
     at indexPath: IndexPath
   ) -> NSCollectionViewLayoutAttributes? {
+    if elementKind == NSCollectionView.elementKindInterItemGapIndicator {
+      return layoutAttributesForInterItemGap(before: indexPath)
+    }
     guard elementKind == Self.headerElementKind, indexPath.section < headerAttributes.count else {
       return nil
     }
     return headerAttributes[indexPath.section]
+  }
+
+  override func layoutAttributesForDropTarget(at pointInContentView: NSPoint)
+    -> NSCollectionViewLayoutAttributes?
+  {
+    if sectionGeometries.isEmpty && !sections.isEmpty {
+      prepare()
+    }
+    guard !sectionGeometries.isEmpty else { return nil }
+
+    let sectionIndex = resolveDropSectionIndex(for: pointInContentView)
+    guard sectionIndex < sections.count, sectionIndex < sectionGeometries.count else { return nil }
+    let section = sections[sectionIndex]
+    let geometry = sectionGeometries[sectionIndex]
+    guard !section.isCollapsed else { return nil }
+
+    if geometry.itemCount == 0 {
+      guard section.canReorderItems else { return nil }
+      return layoutAttributesForInterItemGap(before: IndexPath(item: 0, section: sectionIndex))
+    }
+
+    let sectionAttrs = itemAttributesBySection[sectionIndex]
+    let targetItem: Int
+
+    if pointInContentView.y < geometry.itemsOriginY {
+      targetItem = 0
+    } else if pointInContentView.y >= geometry.itemsMaxY {
+      targetItem = geometry.itemCount
+    } else if geometry.columns <= 1 {
+      // 单列布局按卡片纵向中线判定前插或后插
+      var resolved = geometry.itemCount
+      for idx in 0..<geometry.itemCount {
+        let frame = sectionAttrs[idx].frame
+        if pointInContentView.y < frame.midY {
+          resolved = idx
+          break
+        }
+      }
+      targetItem = resolved
+    } else {
+      // 多列网格先定位行，再在行内按卡片横向中线判定插在该卡之前或行尾之后
+      let pitchY = max(1, geometry.itemHeight + rowSpacing)
+      let rawRow = Int(
+        floor((pointInContentView.y - geometry.itemsOriginY + rowSpacing * 0.5) / pitchY))
+      let row = min(max(rawRow, 0), max(0, geometry.rowCount - 1))
+      let rowStart = row * geometry.columns
+      let rowEnd = min(rowStart + geometry.columns, geometry.itemCount)
+
+      var resolved = rowEnd
+      for idx in rowStart..<rowEnd {
+        let frame = sectionAttrs[idx].frame
+        if pointInContentView.x < frame.midX {
+          resolved = idx
+          break
+        }
+      }
+      targetItem = resolved
+    }
+
+    return layoutAttributesForInterItemGap(
+      before: IndexPath(item: targetItem, section: sectionIndex)
+    )
+  }
+
+  override func layoutAttributesForInterItemGap(before indexPath: IndexPath)
+    -> NSCollectionViewLayoutAttributes?
+  {
+    if sectionGeometries.isEmpty && !sections.isEmpty {
+      prepare()
+    }
+    guard indexPath.section >= 0, indexPath.section < sectionGeometries.count else { return nil }
+    let geometry = sectionGeometries[indexPath.section]
+    guard indexPath.item >= 0, indexPath.item <= geometry.itemCount else { return nil }
+
+    let sectionAttrs = itemAttributesBySection[indexPath.section]
+    let attr = NSCollectionViewLayoutAttributes(forInterItemGapBefore: indexPath)
+    attr.zIndex = 1000
+
+    let indicatorThickness: CGFloat = 6
+
+    if geometry.itemCount == 0 {
+      if geometry.columns <= 1 {
+        attr.frame = NSRect(
+          x: horizontalPadding.rounded(),
+          y: max(2, geometry.itemsOriginY - indicatorThickness * 0.5).rounded(),
+          width: max(40, currentCardWidth).rounded(),
+          height: indicatorThickness
+        )
+      } else {
+        attr.frame = NSRect(
+          x: max(2, horizontalPadding - indicatorThickness * 0.5).rounded(),
+          y: geometry.itemsOriginY.rounded(),
+          width: indicatorThickness,
+          height: 80
+        )
+      }
+      return attr
+    }
+
+    if geometry.columns <= 1 {
+      // 单列：水平插入指示条
+      if indexPath.item < geometry.itemCount {
+        let targetFrame = sectionAttrs[indexPath.item].frame
+        let gapCenterY =
+          indexPath.item == 0
+          ? max(indicatorThickness * 0.5 + 1, targetFrame.minY - min(rowSpacing * 0.5, 4))
+          : targetFrame.minY - rowSpacing * 0.5
+        attr.frame = NSRect(
+          x: targetFrame.minX,
+          y: (gapCenterY - indicatorThickness * 0.5).rounded(),
+          width: targetFrame.width,
+          height: indicatorThickness
+        )
+      } else {
+        let lastFrame = sectionAttrs[geometry.itemCount - 1].frame
+        let gapCenterY = lastFrame.maxY + rowSpacing * 0.5
+        attr.frame = NSRect(
+          x: lastFrame.minX,
+          y: (gapCenterY - indicatorThickness * 0.5).rounded(),
+          width: lastFrame.width,
+          height: indicatorThickness
+        )
+      }
+      return attr
+    }
+
+    // 多列网格：竖直插入指示条
+    if indexPath.item < geometry.itemCount {
+      let targetFrame = sectionAttrs[indexPath.item].frame
+      let col = indexPath.item % geometry.columns
+      let gapCenterX: CGFloat
+      if col == 0 {
+        gapCenterX = max(
+          indicatorThickness * 0.5 + 2,
+          targetFrame.minX - min(columnSpacing * 0.5, horizontalPadding * 0.5)
+        )
+      } else {
+        gapCenterX = targetFrame.minX - columnSpacing * 0.5
+      }
+      attr.frame = NSRect(
+        x: (gapCenterX - indicatorThickness * 0.5).rounded(),
+        y: targetFrame.minY,
+        width: indicatorThickness,
+        height: targetFrame.height
+      )
+    } else {
+      let lastFrame = sectionAttrs[geometry.itemCount - 1].frame
+      let gapCenterX = min(
+        lastFrame.maxX + columnSpacing * 0.5,
+        totalContentSize.width - indicatorThickness * 0.5 - 2
+      )
+      attr.frame = NSRect(
+        x: (gapCenterX - indicatorThickness * 0.5).rounded(),
+        y: lastFrame.minY,
+        width: indicatorThickness,
+        height: lastFrame.height
+      )
+    }
+    return attr
+  }
+
+  private func resolveDropSectionIndex(for point: NSPoint) -> Int {
+    guard !sectionGeometries.isEmpty else { return 0 }
+    if point.y <= sectionGeometries[0].headerFrame.minY {
+      return 0
+    }
+    for idx in sectionGeometries.indices {
+      let nextHeaderMinY =
+        idx + 1 < sectionGeometries.count
+        ? sectionGeometries[idx + 1].headerFrame.minY
+        : totalContentSize.height
+      if point.y < nextHeaderMinY {
+        return idx
+      }
+    }
+    return sectionGeometries.count - 1
+  }
+}
+
+// MARK: - 拖拽排序插入位置指示条视图
+
+@MainActor
+final class MacNativeDropGapIndicatorView: NSView, NSCollectionViewElement {
+  static let reuseIdentifier = NSUserInterfaceItemIdentifier("MacNativeDropGapIndicatorView")
+
+  override var isFlipped: Bool { true }
+
+  override init(frame frameRect: NSRect) {
+    super.init(frame: frameRect)
+    wantsLayer = true
+    layer?.zPosition = 1000
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    nil
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    guard bounds.width > 1, bounds.height > 1 else { return }
+    let color = SubStorePalette.nsControl
+    color.setFill()
+
+    if bounds.width > bounds.height {
+      // 单列水平插入线 + 左右圆点
+      let dotSize: CGFloat = min(6, bounds.height)
+      let lineH: CGFloat = 2.5
+      let lineY = (bounds.midY - lineH * 0.5).rounded()
+      let leftDot = NSRect(
+        x: 0,
+        y: (bounds.midY - dotSize * 0.5).rounded(),
+        width: dotSize,
+        height: dotSize
+      )
+      let rightDot = NSRect(
+        x: max(0, bounds.width - dotSize),
+        y: (bounds.midY - dotSize * 0.5).rounded(),
+        width: dotSize,
+        height: dotSize
+      )
+      NSBezierPath(ovalIn: leftDot).fill()
+      NSBezierPath(ovalIn: rightDot).fill()
+
+      let lineRect = NSRect(
+        x: dotSize * 0.5,
+        y: lineY,
+        width: max(0, bounds.width - dotSize),
+        height: lineH
+      )
+      NSBezierPath(roundedRect: lineRect, xRadius: lineH * 0.5, yRadius: lineH * 0.5).fill()
+    } else {
+      // 多列竖直插入线 + 上下圆点
+      let dotSize: CGFloat = min(6, bounds.width)
+      let lineW: CGFloat = 2.5
+      let lineX = (bounds.midX - lineW * 0.5).rounded()
+      let topDot = NSRect(
+        x: (bounds.midX - dotSize * 0.5).rounded(),
+        y: 0,
+        width: dotSize,
+        height: dotSize
+      )
+      let bottomDot = NSRect(
+        x: (bounds.midX - dotSize * 0.5).rounded(),
+        y: max(0, bounds.height - dotSize),
+        width: dotSize,
+        height: dotSize
+      )
+      NSBezierPath(ovalIn: topDot).fill()
+      NSBezierPath(ovalIn: bottomDot).fill()
+
+      let lineRect = NSRect(
+        x: lineX,
+        y: dotSize * 0.5,
+        width: lineW,
+        height: max(0, bounds.height - dotSize)
+      )
+      NSBezierPath(roundedRect: lineRect, xRadius: lineW * 0.5, yRadius: lineW * 0.5).fill()
+    }
   }
 }
 
@@ -569,7 +873,8 @@ struct MacNativeResourceGridView: NSViewRepresentable {
     let collectionView = MacNativeCollectionView()
     collectionView.wantsLayer = true
     collectionView.collectionViewLayout = layout
-    collectionView.isSelectable = false
+    // AppKit NSCollectionView 仅在 isSelectable == true 时触发内置拖拽排序判定；浏览态保持 false 避免选中开销
+    collectionView.isSelectable = sections.contains(where: \.canReorderItems)
     collectionView.allowsMultipleSelection = false
     collectionView.backgroundColors = [isThemed ? .clear : SubStorePalette.nsSolidDesk]
     collectionView.register(
@@ -580,6 +885,11 @@ struct MacNativeResourceGridView: NSViewRepresentable {
       MacNativeSectionHeaderView.self,
       forSupplementaryViewOfKind: MacAdaptiveGridCollectionLayout.headerElementKind,
       withIdentifier: MacNativeSectionHeaderView.reuseIdentifier
+    )
+    collectionView.register(
+      MacNativeDropGapIndicatorView.self,
+      forSupplementaryViewOfKind: NSCollectionView.elementKindInterItemGapIndicator,
+      withIdentifier: MacNativeDropGapIndicatorView.reuseIdentifier
     )
     collectionView.registerForDraggedTypes([.string])
     collectionView.setDraggingSourceOperationMask(.move, forLocal: true)
@@ -652,6 +962,35 @@ struct MacNativeResourceGridView: NSViewRepresentable {
       collectionView.needsDisplay = true
     }
 
+    private func syncCollectionViewSelectionMode(for sections: [MacNativeGridSectionModel]) {
+      guard let collectionView else { return }
+      let wantsReorder = sections.contains(where: \.canReorderItems)
+      if collectionView.isSelectable != wantsReorder {
+        collectionView.isSelectable = wantsReorder
+      }
+      if !wantsReorder {
+        if !collectionView.selectionIndexPaths.isEmpty {
+          collectionView.selectionIndexPaths = []
+        }
+        clearDragVisualState()
+      }
+    }
+
+    private func setDragSourceAppearance(at indexPath: IndexPath?, isDragging: Bool) {
+      guard let collectionView, let indexPath else { return }
+      if let cardItem = collectionView.item(at: indexPath) as? MacNativeResourceCardItem {
+        cardItem.setDragSourceDimmed(isDragging)
+      }
+    }
+
+    private func clearDragVisualState() {
+      if let previous = draggingIndexPath {
+        setDragSourceAppearance(at: previous, isDragging: false)
+      }
+      draggingIndexPath = nil
+      collectionView?.hideDropGapIndicator()
+    }
+
     func update(
       sections newSections: [MacNativeGridSectionModel],
       topContentInset: CGFloat,
@@ -661,6 +1000,7 @@ struct MacNativeResourceGridView: NSViewRepresentable {
         self.sections = newSections
         return
       }
+      syncCollectionViewSelectionMode(for: newSections)
       let insetsChanged =
         abs(layout.topContentInset - topContentInset) > 0.5
         || abs(layout.bottomContentInset - bottomContentInset) > 0.5
@@ -822,6 +1162,16 @@ struct MacNativeResourceGridView: NSViewRepresentable {
       viewForSupplementaryElementOfKind kind: NSCollectionView.SupplementaryElementKind,
       at indexPath: IndexPath
     ) -> NSView {
+      if kind == NSCollectionView.elementKindInterItemGapIndicator {
+        let view = collectionView.makeSupplementaryView(
+          ofKind: kind,
+          withIdentifier: MacNativeDropGapIndicatorView.reuseIdentifier,
+          for: indexPath
+        )
+        // 插入指示条由 MacNativeCollectionView 统一顶层绘制，此处保持隐藏避免双层重影
+        view.isHidden = true
+        return view
+      }
       let view = collectionView.makeSupplementaryView(
         ofKind: kind,
         withIdentifier: MacNativeSectionHeaderView.reuseIdentifier,
@@ -886,7 +1236,11 @@ struct MacNativeResourceGridView: NSViewRepresentable {
       willBeginAt screenPoint: NSPoint,
       forItemsAt indexPaths: Set<IndexPath>
     ) {
+      if let previous = draggingIndexPath {
+        setDragSourceAppearance(at: previous, isDragging: false)
+      }
       draggingIndexPath = indexPaths.first
+      setDragSourceAppearance(at: draggingIndexPath, isDragging: true)
     }
 
     func collectionView(
@@ -895,7 +1249,10 @@ struct MacNativeResourceGridView: NSViewRepresentable {
       endedAt screenPoint: NSPoint,
       dragOperation operation: NSDragOperation
     ) {
-      draggingIndexPath = nil
+      clearDragVisualState()
+      if !collectionView.selectionIndexPaths.isEmpty {
+        collectionView.selectionIndexPaths = []
+      }
     }
 
     func collectionView(
@@ -904,14 +1261,30 @@ struct MacNativeResourceGridView: NSViewRepresentable {
       proposedIndexPath proposedDropIndexPath: AutoreleasingUnsafeMutablePointer<NSIndexPath>,
       dropOperation proposedDropOperation: UnsafeMutablePointer<NSCollectionView.DropOperation>
     ) -> NSDragOperation {
-      guard let source = draggingIndexPath else { return [] }
-      let target = proposedDropIndexPath.pointee as IndexPath
-      guard source.section == target.section, source.section < sections.count,
+      guard let source = draggingIndexPath,
+        source.section < sections.count,
         sections[source.section].canReorderItems
       else {
+        self.collectionView?.hideDropGapIndicator()
+        return []
+      }
+      let target = proposedDropIndexPath.pointee as IndexPath
+      let itemCount = sections[source.section].items.count
+      guard source.section == target.section,
+        target.item >= 0,
+        target.item <= itemCount
+      else {
+        self.collectionView?.hideDropGapIndicator()
         return []
       }
       proposedDropOperation.pointee = .before
+      if target.item == source.item || target.item == source.item + 1 {
+        self.collectionView?.hideDropGapIndicator()
+        return []
+      }
+      if let gapFrame = layout?.layoutAttributesForInterItemGap(before: target)?.frame {
+        self.collectionView?.showDropGapIndicator(in: gapFrame)
+      }
       return .move
     }
 
@@ -921,15 +1294,25 @@ struct MacNativeResourceGridView: NSViewRepresentable {
       indexPath: IndexPath,
       dropOperation: NSCollectionView.DropOperation
     ) -> Bool {
-      guard let source = draggingIndexPath, source.section == indexPath.section,
-        source.section < sections.count
+      let source = draggingIndexPath
+      clearDragVisualState()
+      if !collectionView.selectionIndexPaths.isEmpty {
+        collectionView.selectionIndexPaths = []
+      }
+      guard let source,
+        source.section == indexPath.section,
+        source.section < sections.count,
+        sections[source.section].canReorderItems
       else {
         return false
       }
+      let itemCount = sections[source.section].items.count
       let sectionID = sections[source.section].id
       let fromIndex = source.item
       let toIndex = indexPath.item
-      draggingIndexPath = nil
+      guard fromIndex >= 0, fromIndex < itemCount, toIndex >= 0, toIndex <= itemCount else {
+        return false
+      }
       guard fromIndex != toIndex && fromIndex + 1 != toIndex else { return false }
       callbacks.onMoveItem(sectionID, fromIndex, toIndex)
       return true
@@ -937,11 +1320,37 @@ struct MacNativeResourceGridView: NSViewRepresentable {
   }
 }
 
-/// 支持右键精准按需弹出卡片 `NSMenu` 的轻量 `NSCollectionView` 子类。
+/// 支持右键精准按需弹出卡片 `NSMenu` 与拖拽排序插入指示条的轻量 `NSCollectionView` 子类。
 @MainActor
 final class MacNativeCollectionView: NSCollectionView {
   var contextMenuProvider: ((String) -> NSMenu?)?
   private(set) var lastFooterButtonTap: (itemID: String, buttonID: String)?
+  private lazy var dropGapIndicatorView: MacNativeDropGapIndicatorView = {
+    let indicator = MacNativeDropGapIndicatorView(frame: .zero)
+    indicator.isHidden = true
+    return indicator
+  }()
+
+  var isDropGapIndicatorVisible: Bool {
+    !dropGapIndicatorView.isHidden && dropGapIndicatorView.superview === self
+  }
+
+  var dropGapIndicatorFrame: NSRect {
+    dropGapIndicatorView.frame
+  }
+
+  func showDropGapIndicator(in frame: NSRect) {
+    if dropGapIndicatorView.superview !== self {
+      addSubview(dropGapIndicatorView, positioned: .above, relativeTo: nil)
+    }
+    dropGapIndicatorView.frame = frame
+    dropGapIndicatorView.isHidden = false
+    dropGapIndicatorView.needsDisplay = true
+  }
+
+  func hideDropGapIndicator() {
+    dropGapIndicatorView.isHidden = true
+  }
 
   func recordFooterButtonTap(itemID: String, buttonID: String) {
     lastFooterButtonTap = (itemID, buttonID)
@@ -949,6 +1358,16 @@ final class MacNativeCollectionView: NSCollectionView {
 
   func resetFooterButtonTapRecord() {
     lastFooterButtonTap = nil
+  }
+
+  override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+    hideDropGapIndicator()
+    super.draggingExited(sender)
+  }
+
+  override func draggingEnded(_ sender: any NSDraggingInfo) {
+    hideDropGapIndicator()
+    super.draggingEnded(sender)
   }
 
   override func viewDidChangeEffectiveAppearance() {
@@ -966,6 +1385,7 @@ final class MacNativeCollectionView: NSCollectionView {
     guard
       let indexPath = indexPathForItem(at: point),
       let cardItem = item(at: indexPath) as? MacNativeResourceCardItem,
+      !cardItem.isReordering,
       let itemID = cardItem.currentItemID
     else {
       return nil

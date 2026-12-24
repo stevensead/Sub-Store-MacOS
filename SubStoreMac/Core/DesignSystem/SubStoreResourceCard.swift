@@ -151,6 +151,9 @@ struct SubStoreResourceCard<
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: SubStoreResourceCardHeight.footer - SubStoreMetrics.Size.hairline)
+            .disabled(isReordering)
+            .allowsHitTesting(!isReordering)
+            .opacity(isReordering ? 0.42 : 1)
         }
         .frame(height: SubStoreResourceCardHeight.footer)
         .background(
@@ -237,9 +240,13 @@ struct SubStoreResourceCard<
       }
 
       header()
+        .disabled(isReordering)
+        .allowsHitTesting(!isReordering)
 
       if BodyContent.self != EmptyView.self {
         bodyContent()
+          .disabled(isReordering)
+          .allowsHitTesting(!isReordering)
       }
     }
     .padding(.horizontal, 12)

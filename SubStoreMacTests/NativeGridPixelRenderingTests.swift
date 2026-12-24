@@ -1391,6 +1391,665 @@ struct NativeGridPixelRenderingTests {
     }
   }
 
+  // MARK: - 13. 排序模式拖拽落点、协调器语义与卡片交互禁用回归测试
+
+  @Test
+  func 自适应网格布局_拖拽落点与插入指示条_单列与多列首中尾精准定位() async throws {
+    let makeCard: (String) -> MacNativeCardModel = { id in
+      MacNativeCardModel(
+        id: id,
+        accessibilityIdentifier: id,
+        title: id,
+        subtitle: "remote",
+        tags: [],
+        iconURL: nil,
+        isIconColor: true,
+        iconFit: .contain,
+        fallbackSystemImage: "bolt.horizontal",
+        trailingBadgeText: "远程",
+        trailingBadgeStyle: .tag,
+        footerButtons: [],
+        isSelected: false,
+        isReordering: true,
+        fixedHeight: SubStoreResourceCardHeight.subscription
+      )
+    }
+
+    let sections = [
+      MacNativeGridSectionModel(
+        id: "sec-a",
+        title: "分区 A",
+        count: 5,
+        isCollapsed: false,
+        canReorderItems: true,
+        items: (0..<5).map { makeCard("a-\($0)") }
+      ),
+      MacNativeGridSectionModel(
+        id: "sec-b",
+        title: "分区 B",
+        count: 2,
+        isCollapsed: false,
+        canReorderItems: true,
+        items: (0..<2).map { makeCard("b-\($0)") }
+      ),
+    ]
+
+    let lightAppearance = try #require(NSAppearance(named: .aqua))
+
+    // 1) 多列网格（1100pt 宽，预期 >= 3 列）
+    let (multiWindow, multiHost) = Self.mountInWindow(
+      view: MacNativeResourceGridView(
+        sections: sections,
+        callbacks: MacNativeResourceGridCallbacks()
+      )
+      .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity),
+      size: NSSize(width: 1100, height: 760),
+      appearance: lightAppearance
+    )
+    defer { multiWindow.close() }
+
+    let (_, multiLayout) = try Self.requireNativeGrid(in: multiHost)
+    let cols = multiLayout.currentColumnCount
+    #expect(cols >= 3, "1100pt 宽窗口应为多列（>=3列），实际=\(cols)")
+
+    let f0 = try #require(
+      multiLayout.layoutAttributesForItem(at: IndexPath(item: 0, section: 0))?.frame)
+    let f1 = try #require(
+      multiLayout.layoutAttributesForItem(at: IndexPath(item: 1, section: 0))?.frame)
+    let fRowEnd = try #require(
+      multiLayout.layoutAttributesForItem(at: IndexPath(item: cols - 1, section: 0))?.frame
+    )
+    let fLast = try #require(
+      multiLayout.layoutAttributesForItem(at: IndexPath(item: 4, section: 0))?.frame)
+    let fSecB0 = try #require(
+      multiLayout.layoutAttributesForItem(at: IndexPath(item: 0, section: 1))?.frame)
+
+    // 首项前半部 -> index 0
+    let drop0Before = try #require(
+      multiLayout.layoutAttributesForDropTarget(at: NSPoint(x: f0.minX + 12, y: f0.midY))
+    )
+    #expect(drop0Before.indexPath == IndexPath(item: 0, section: 0))
+    #expect(drop0Before.frame.width < drop0Before.frame.height, "多列插入指示条应为竖直条")
+    #expect(drop0Before.frame.maxX <= f0.minX + 1)
+
+    // 首项后半部 -> index 1（竖直条落在 f0 与 f1 间距中）
+    let drop0After = try #require(
+      multiLayout.layoutAttributesForDropTarget(at: NSPoint(x: f0.maxX - 12, y: f0.midY))
+    )
+    #expect(drop0After.indexPath == IndexPath(item: 1, section: 0))
+    #expect(drop0After.frame.midX > f0.maxX - 1 && drop0After.frame.midX < f1.minX + 1)
+
+    // 中间项前半部 -> index 1；后半部 -> index 2
+    let drop1Before = try #require(
+      multiLayout.layoutAttributesForDropTarget(at: NSPoint(x: f1.minX + 10, y: f1.midY))
+    )
+    #expect(drop1Before.indexPath == IndexPath(item: 1, section: 0))
+    let drop1After = try #require(
+      multiLayout.layoutAttributesForDropTarget(at: NSPoint(x: f1.maxX - 10, y: f1.midY))
+    )
+    #expect(drop1After.indexPath == IndexPath(item: 2, section: 0))
+
+    // 第一行行尾卡后半部 -> index == cols（插在行尾之后 / 下一行之前）
+    let dropRowEndAfter = try #require(
+      multiLayout.layoutAttributesForDropTarget(at: NSPoint(x: fRowEnd.maxX - 8, y: fRowEnd.midY))
+    )
+    #expect(dropRowEndAfter.indexPath == IndexPath(item: cols, section: 0))
+
+    // 末项后半部与右侧空白 -> index == 5（count）
+    let dropLastAfter = try #require(
+      multiLayout.layoutAttributesForDropTarget(at: NSPoint(x: fLast.maxX + 20, y: fLast.midY))
+    )
+    #expect(dropLastAfter.indexPath == IndexPath(item: 5, section: 0))
+    #expect(dropLastAfter.frame.minX >= fLast.maxX - 1)
+    #expect(dropLastAfter.zIndex == 1000)
+
+    // 第二分区首项前半部 -> section 1, item 0
+    let dropSecB = try #require(
+      multiLayout.layoutAttributesForDropTarget(at: NSPoint(x: fSecB0.minX + 10, y: fSecB0.midY))
+    )
+    #expect(dropSecB.indexPath == IndexPath(item: 0, section: 1))
+
+    // 2) 单列布局（340pt 宽，预期 1 列）
+    let (singleWindow, singleHost) = Self.mountInWindow(
+      view: MacNativeResourceGridView(
+        sections: [sections[0]],
+        callbacks: MacNativeResourceGridCallbacks()
+      )
+      .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity),
+      size: NSSize(width: 340, height: 820),
+      appearance: lightAppearance
+    )
+    defer { singleWindow.close() }
+
+    let (_, singleLayout) = try Self.requireNativeGrid(in: singleHost)
+    #expect(singleLayout.currentColumnCount == 1, "340pt 宽应为单列布局")
+
+    let s0 = try #require(
+      singleLayout.layoutAttributesForItem(at: IndexPath(item: 0, section: 0))?.frame)
+    let s1 = try #require(
+      singleLayout.layoutAttributesForItem(at: IndexPath(item: 1, section: 0))?.frame)
+    let s4 = try #require(
+      singleLayout.layoutAttributesForItem(at: IndexPath(item: 4, section: 0))?.frame)
+
+    // 单列：卡片 0 上半部 -> item 0，且为水平插入条
+    let singleBefore0 = try #require(
+      singleLayout.layoutAttributesForDropTarget(at: NSPoint(x: s0.minX + 16, y: s0.minY + 12))
+    )
+    #expect(singleBefore0.indexPath == IndexPath(item: 0, section: 0))
+    #expect(singleBefore0.frame.width > singleBefore0.frame.height, "单列插入指示条应为水平条")
+
+    // 单列：卡片 0 下半部（偏左 X）-> item 1，水平条落在 s0 与 s1 之间
+    let singleAfter0 = try #require(
+      singleLayout.layoutAttributesForDropTarget(at: NSPoint(x: s0.minX + 16, y: s0.maxY - 12))
+    )
+    #expect(singleAfter0.indexPath == IndexPath(item: 1, section: 0))
+    #expect(singleAfter0.frame.midY > s0.maxY - 1 && singleAfter0.frame.midY < s1.minY + 1)
+
+    // 单列：末项下半部 -> item 5（count）
+    let singleAfterLast = try #require(
+      singleLayout.layoutAttributesForDropTarget(at: NSPoint(x: s4.midX, y: s4.maxY - 8))
+    )
+    #expect(singleAfterLast.indexPath == IndexPath(item: 5, section: 0))
+    #expect(singleAfterLast.frame.minY >= s4.maxY - 1)
+  }
+
+  @Test
+  func 原生网格排序协调器_可选状态拖拽预览跨区拒绝与全模块索引语义() async throws {
+    var movedEvents: [(String, Int, Int)] = []
+
+    let makeSections: (Bool) -> [MacNativeGridSectionModel] = { reordering in
+      let makeCard: (String) -> MacNativeCardModel = { id in
+        MacNativeCardModel(
+          id: id,
+          accessibilityIdentifier: id,
+          title: id,
+          subtitle: "remote",
+          tags: [],
+          iconURL: nil,
+          isIconColor: true,
+          iconFit: .contain,
+          fallbackSystemImage: "bolt.horizontal",
+          trailingBadgeText: "远程",
+          trailingBadgeStyle: .tag,
+          footerButtons: [
+            MacNativeCardFooterButtonModel(
+              id: "export",
+              title: "导出",
+              systemImage: "square.and.arrow.up",
+              isPrimary: true
+            )
+          ],
+          isSelected: false,
+          isReordering: reordering,
+          fixedHeight: SubStoreResourceCardHeight.subscription,
+          dragPayload: "payload:\(id)"
+        )
+      }
+      return [
+        MacNativeGridSectionModel(
+          id: "sec-0",
+          title: "分区 0",
+          count: 4,
+          canReorderItems: reordering,
+          items: ["A", "B", "C", "D"].map(makeCard)
+        ),
+        MacNativeGridSectionModel(
+          id: "sec-1",
+          title: "分区 1",
+          count: 2,
+          canReorderItems: reordering,
+          items: ["X", "Y"].map(makeCard)
+        ),
+      ]
+    }
+
+    let hostState = ReorderTestHostState(isReordering: false)
+    let callbacks = MacNativeResourceGridCallbacks(
+      onMoveItem: { movedEvents.append(($0, $1, $2)) }
+    )
+    let lightAppearance = try #require(NSAppearance(named: .aqua))
+    let (window, hostingView) = Self.mountInWindow(
+      view: ReorderTestHostView(
+        state: hostState,
+        makeSections: makeSections,
+        callbacks: callbacks
+      ),
+      size: NSSize(width: 1100, height: 680),
+      appearance: lightAppearance
+    )
+    defer { window.close() }
+
+    let (collectionView, _) = try Self.requireNativeGrid(in: hostingView)
+    let delegate = try #require(collectionView.delegate)
+    let dragEvent = try #require(
+      NSEvent.mouseEvent(
+        with: .leftMouseDown,
+        location: NSPoint(x: 40, y: 40),
+        modifierFlags: [],
+        timestamp: 0,
+        windowNumber: window.windowNumber,
+        context: nil,
+        eventNumber: 200,
+        clickCount: 1,
+        pressure: 1
+      )
+    )
+
+    // 1) 非排序模式：isSelectable == false，禁止拖拽
+    #expect(collectionView.isSelectable == false)
+    #expect(
+      delegate.collectionView?(
+        collectionView,
+        canDragItemsAt: [IndexPath(item: 0, section: 0)],
+        with: dragEvent
+      ) == false
+    )
+    #expect(
+      delegate.collectionView?(
+        collectionView,
+        pasteboardWriterForItemAt: IndexPath(item: 0, section: 0)
+      ) == nil
+    )
+
+    // 2) 开启排序模式：同一个 collectionView 实例通过 updateNSView 动态开启 isSelectable == true，允许拖拽且预览完整
+    hostState.isReordering = true
+    Self.settleWindow(window: window, hostingView: hostingView)
+    #expect(collectionView.isSelectable == true)
+
+    let firstCard = try #require(
+      collectionView.item(at: IndexPath(item: 0, section: 0)) as? MacNativeResourceCardItem
+    )
+    let dragComponents = firstCard.draggingImageComponents
+    #expect(dragComponents.count == 1)
+    let component = try #require(dragComponents.first)
+    #expect(component.frame.origin == .zero)
+    #expect(abs(component.frame.width - firstCard.view.bounds.width) < 0.5)
+    #expect(abs(component.frame.height - firstCard.view.bounds.height) < 0.5)
+    let dragImg = try #require(component.contents as? NSImage)
+    #expect(dragImg.size.width > 100 && dragImg.size.height > 80)
+
+    #expect(
+      delegate.collectionView?(
+        collectionView,
+        canDragItemsAt: [IndexPath(item: 0, section: 0)],
+        with: dragEvent
+      ) == true
+    )
+    #expect(
+      (delegate.collectionView?(
+        collectionView,
+        pasteboardWriterForItemAt: IndexPath(item: 0, section: 0)
+      ) as? NSString) == "payload:A"
+    )
+
+    let mockDragInfo = NativeGridMockDraggingInfo()
+    let dummySession = NSDraggingSession()
+
+    func simulateDrop(from sourceIP: IndexPath, to targetIP: IndexPath) -> (
+      validateOp: NSDragOperation?, dropOp: NSCollectionView.DropOperation, accepted: Bool?
+    ) {
+      delegate.collectionView?(
+        collectionView,
+        draggingSession: dummySession,
+        willBeginAt: .zero,
+        forItemsAt: [sourceIP]
+      )
+      var proposedNSIP: NSIndexPath = targetIP as NSIndexPath
+      var proposedDropOp: NSCollectionView.DropOperation = .on
+      let op = delegate.collectionView?(
+        collectionView,
+        validateDrop: mockDragInfo,
+        proposedIndexPath: &proposedNSIP,
+        dropOperation: &proposedDropOp
+      )
+      let accepted: Bool?
+      if op == .move {
+        #expect(collectionView.isDropGapIndicatorVisible == true)
+        accepted = delegate.collectionView?(
+          collectionView,
+          acceptDrop: mockDragInfo,
+          indexPath: targetIP,
+          dropOperation: proposedDropOp
+        )
+      } else {
+        #expect(collectionView.isDropGapIndicatorVisible == false)
+        accepted = nil
+      }
+      delegate.collectionView?(
+        collectionView,
+        draggingSession: dummySession,
+        endedAt: .zero,
+        dragOperation: op == .move ? .move : []
+      )
+      return (op, proposedDropOp, accepted)
+    }
+
+    // 验证拖起期间源卡片透明降低，结束后恢复
+    delegate.collectionView?(
+      collectionView,
+      draggingSession: dummySession,
+      willBeginAt: .zero,
+      forItemsAt: [IndexPath(item: 0, section: 0)]
+    )
+    #expect(firstCard.view.alphaValue < 0.6)
+    delegate.collectionView?(
+      collectionView,
+      draggingSession: dummySession,
+      endedAt: .zero,
+      dragOperation: []
+    )
+    #expect(firstCard.view.alphaValue == 1.0)
+
+    // 跨分区拒绝（0 -> section 1）
+    let crossResult = simulateDrop(
+      from: IndexPath(item: 0, section: 0),
+      to: IndexPath(item: 1, section: 1)
+    )
+    #expect(crossResult.validateOp == [])
+    #expect(movedEvents.isEmpty)
+
+    // 原地不动拒绝（0 -> 0 与 0 -> 1）
+    #expect(
+      simulateDrop(from: IndexPath(item: 0, section: 0), to: IndexPath(item: 0, section: 0))
+        .validateOp == []
+    )
+    #expect(
+      simulateDrop(from: IndexPath(item: 0, section: 0), to: IndexPath(item: 1, section: 0))
+        .validateOp == []
+    )
+    #expect(movedEvents.isEmpty)
+
+    // 前移（0 -> 3）、后移至首位（3 -> 0）、拖至末尾（0 -> 4 == count）
+    let forward = simulateDrop(
+      from: IndexPath(item: 0, section: 0),
+      to: IndexPath(item: 3, section: 0)
+    )
+    #expect(forward.validateOp == .move)
+    #expect(forward.dropOp == .before)
+    #expect(forward.accepted == true)
+    #expect(collectionView.isDropGapIndicatorVisible == false)
+
+    let backward = simulateDrop(
+      from: IndexPath(item: 3, section: 0),
+      to: IndexPath(item: 0, section: 0)
+    )
+    #expect(backward.validateOp == .move)
+    #expect(backward.accepted == true)
+
+    let toEnd = simulateDrop(
+      from: IndexPath(item: 0, section: 0),
+      to: IndexPath(item: 4, section: 0)
+    )
+    #expect(toEnd.validateOp == .move)
+    #expect(toEnd.accepted == true)
+
+    #expect(movedEvents.count == 3)
+    #expect(movedEvents[0] == ("sec-0", 0, 3))
+    #expect(movedEvents[1] == ("sec-0", 3, 0))
+    #expect(movedEvents[2] == ("sec-0", 0, 4))
+
+    // 3) 退出排序模式：isSelectable 恢复 false 并清空选中集合
+    collectionView.selectionIndexPaths = [IndexPath(item: 0, section: 0)]
+    hostState.isReordering = false
+    Self.settleWindow(window: window, hostingView: hostingView)
+    #expect(collectionView.isSelectable == false)
+    #expect(collectionView.selectionIndexPaths.isEmpty)
+
+    // 4) 全仓 4 个业务 Store 排序索引精确语义校验（前移 0->3、后移 3->0、拖至末尾 0->4 绝不差 1 位，含后端 sort API 往返）
+    let cases: [(from: Int, to: Int, expected: [String])] = [
+      (0, 3, ["item-1", "item-2", "item-0", "item-3"]),
+      (3, 0, ["item-3", "item-0", "item-1", "item-2"]),
+      (0, 4, ["item-1", "item-2", "item-3", "item-0"]),
+    ]
+
+    for moveCase in cases {
+      let sampleSubs = (0..<4).map {
+        Subscription(name: "item-\($0)", source: .local, process: [])
+      }
+      let sampleCols = (0..<4).map {
+        Collection(name: "item-\($0)", process: [], subscriptions: [])
+      }
+      let sampleFiles = (0..<4).map { FileDefinition(name: "item-\($0)") }
+      let sampleArtifacts = (0..<4).map { Artifact(name: "item-\($0)") }
+      let subShares = (0..<4).map {
+        ShareRecord(type: .subscription, name: "item-\($0)", token: "tok-\($0)")
+      }
+      let colShare = ShareRecord(type: .collection, name: "col-0", token: "tok-col")
+      let sampleShares = [subShares[0], colShare, subShares[1], subShares[2], subShares[3]]
+
+      let env = try await Self.makeConnectedEnvironment(
+        subscriptions: sampleSubs,
+        collections: sampleCols,
+        files: sampleFiles,
+        artifacts: sampleArtifacts,
+        shares: sampleShares
+      )
+
+      // SubscriptionsStore（单条订阅 + 组合订阅）
+      await env.tabStores.subscriptions.load(force: true)
+      await env.tabStores.subscriptions.moveSubscriptions(
+        from: IndexSet(integer: moveCase.from),
+        to: moveCase.to
+      )
+      #expect(env.tabStores.subscriptions.subscriptions.map(\.name) == moveCase.expected)
+
+      await env.tabStores.subscriptions.moveCollections(
+        from: IndexSet(integer: moveCase.from),
+        to: moveCase.to
+      )
+      #expect(env.tabStores.subscriptions.collections.map(\.name) == moveCase.expected)
+
+      // FilesStore
+      await env.tabStores.files.load(force: true)
+      await env.tabStores.files.move(from: IndexSet(integer: moveCase.from), to: moveCase.to)
+      #expect(env.tabStores.files.files.map(\.name) == moveCase.expected)
+
+      // ArtifactsStore
+      await env.tabStores.artifacts.load(force: true)
+      await env.tabStores.artifacts.move(from: IndexSet(integer: moveCase.from), to: moveCase.to)
+      #expect(env.tabStores.artifacts.artifacts.map(\.name) == moveCase.expected)
+
+      // SharesStore（同类型分组内排序，不影响另一类型分组）
+      await env.tabStores.shares.load(force: true)
+      await env.tabStores.shares.move(
+        type: .subscription,
+        from: IndexSet(integer: moveCase.from),
+        to: moveCase.to
+      )
+      #expect(
+        env.tabStores.shares.shares.filter { $0.type == .subscription }.map(\.name)
+          == moveCase.expected
+      )
+      #expect(
+        env.tabStores.shares.shares.filter { $0.type == .collection }.map(\.name) == ["col-0"]
+      )
+    }
+  }
+
+  @Test
+  func 排序模式卡片交互禁用_底槽按钮开关主点击与右键菜单全禁且退出后恢复() async throws {
+    var tappedPrimary: [String] = []
+    var tappedFooter: [(String, String)] = []
+    var toggledSwitches: [(String, Bool)] = []
+    var contextMenusRequested: [String] = []
+    var trailingActions: [String] = []
+
+    let makeSections: (Bool) -> [MacNativeGridSectionModel] = { reordering in
+      [
+        MacNativeGridSectionModel(
+          id: "sec-reorder-guard",
+          title: "排序禁用保护分区",
+          count: 2,
+          trailingActionTitle: reordering ? L10n.tr("完成排序") : L10n.tr("排序"),
+          trailingActionSystemImage: reordering ? "checkmark" : "arrow.up.arrow.down",
+          trailingActionIsActive: reordering,
+          canReorderItems: reordering,
+          items: (0..<2).map { idx in
+            MacNativeCardModel(
+              id: "guard-\(idx)",
+              accessibilityIdentifier: "guard-\(idx)",
+              title: "保护测试卡片 \(idx)",
+              subtitle: "remote · 专线",
+              tags: [],
+              iconURL: nil,
+              isIconColor: true,
+              iconFit: .contain,
+              fallbackSystemImage: "arrow.triangle.2.circlepath",
+              trailingBadgeText: "ClashMeta",
+              trailingBadgeStyle: .tag,
+              toggleState: false,
+              toggleAccessibilityIdentifier: "guard-toggle-\(idx)",
+              footerButtons: [
+                MacNativeCardFooterButtonModel(
+                  id: "edit",
+                  title: "编辑",
+                  systemImage: "pencil",
+                  isPrimary: true
+                ),
+                MacNativeCardFooterButtonModel(
+                  id: "sync",
+                  title: "立即同步",
+                  systemImage: "arrow.triangle.2.circlepath"
+                ),
+                MacNativeCardFooterButtonModel(
+                  id: "copy",
+                  title: "复制",
+                  systemImage: "doc.on.doc",
+                  alignsTrailing: true
+                ),
+              ],
+              isSelected: false,
+              isReordering: reordering,
+              fixedHeight: SubStoreResourceCardHeight.artifact
+            )
+          }
+        )
+      ]
+    }
+
+    let callbacks = MacNativeResourceGridCallbacks(
+      onPrimaryTap: { tappedPrimary.append($0) },
+      onFooterButtonTap: { tappedFooter.append(($0, $1)) },
+      onToggleSwitch: { toggledSwitches.append(($0, $1)) },
+      onSectionTrailingAction: { trailingActions.append($0) },
+      onContextMenu: { itemID in
+        contextMenusRequested.append(itemID)
+        return NSMenu(title: itemID)
+      }
+    )
+
+    let hostState = ReorderTestHostState(isReordering: true)
+    let lightAppearance = try #require(NSAppearance(named: .aqua))
+    let (window, hostingView) = Self.mountInWindow(
+      view: ReorderTestHostView(
+        state: hostState,
+        makeSections: makeSections,
+        callbacks: callbacks
+      ),
+      size: NSSize(width: 1100, height: 640),
+      appearance: lightAppearance
+    )
+    defer { window.close() }
+
+    let (collectionView, _) = try Self.requireNativeGrid(in: hostingView)
+    let reorderingItem = try #require(
+      collectionView.item(at: IndexPath(item: 0, section: 0)) as? MacNativeResourceCardItem
+    )
+    let reorderingView = reorderingItem.view
+    #expect(reorderingItem.isReordering == true)
+    #expect(reorderingItem.footerButtonLayoutSnapshots.count == 3)
+
+    // 1) 排序模式下：点击主体、所有底槽按钮、右上角开关均不得触发回调
+    try Self.sendClick(in: window, targetView: reorderingView, localPoint: NSPoint(x: 90, y: 48))
+    for btn in reorderingItem.footerButtonLayoutSnapshots {
+      let center = NSPoint(x: btn.frame.midX, y: btn.frame.midY)
+      try Self.sendClick(in: window, targetView: reorderingView, localPoint: center)
+    }
+    // 排序模式下 topY = 27，开关中心约 (w - 12 - 15, 27 + 9)
+    let reorderingTogglePoint = NSPoint(x: reorderingView.bounds.width - 27, y: 36)
+    try Self.sendClick(in: window, targetView: reorderingView, localPoint: reorderingTogglePoint)
+
+    // 右键菜单在 collectionView 与卡片视图上都必须返回 nil
+    let rightPointInWindow = reorderingView.convert(NSPoint(x: 90, y: 48), to: nil)
+    let rightEvent = try #require(
+      NSEvent.mouseEvent(
+        with: .rightMouseDown,
+        location: rightPointInWindow,
+        modifierFlags: [],
+        timestamp: 0,
+        windowNumber: window.windowNumber,
+        context: nil,
+        eventNumber: 300,
+        clickCount: 1,
+        pressure: 1
+      )
+    )
+    #expect(collectionView.menu(for: rightEvent) == nil)
+    #expect(reorderingView.menu(for: rightEvent) == nil)
+    #expect(tappedPrimary.isEmpty)
+    #expect(tappedFooter.isEmpty)
+    #expect(toggledSwitches.isEmpty)
+    #expect(contextMenusRequested.isEmpty)
+
+    // 分区头「完成排序」按钮在排序模式下仍可正常点击退出
+    let headerView = try #require(
+      Self.findDescendants(ofType: MacNativeSectionHeaderView.self, in: collectionView).first
+    )
+    let actionPill = try #require(
+      headerView.subviews.first { $0.accessibilityRole() == .button }
+    )
+    try Self.sendClick(
+      in: window,
+      targetView: actionPill,
+      localPoint: NSPoint(x: actionPill.bounds.midX, y: actionPill.bounds.midY)
+    )
+    #expect(trailingActions == ["sec-reorder-guard"])
+
+    // 2) 退出排序模式后：主体点击、所有底槽按钮、右上角开关与右键菜单全部恢复正常
+    hostState.isReordering = false
+    Self.settleWindow(window: window, hostingView: hostingView)
+
+    let normalItem = try #require(
+      collectionView.item(at: IndexPath(item: 0, section: 0)) as? MacNativeResourceCardItem
+    )
+    let normalView = normalItem.view
+    #expect(normalItem.isReordering == false)
+
+    try Self.sendClick(in: window, targetView: normalView, localPoint: NSPoint(x: 90, y: 36))
+    for btn in normalItem.footerButtonLayoutSnapshots {
+      try Self.sendClick(
+        in: window,
+        targetView: normalView,
+        localPoint: NSPoint(x: btn.frame.midX, y: btn.frame.midY)
+      )
+    }
+    let normalTogglePoint = NSPoint(x: normalView.bounds.width - 27, y: 19)
+    try Self.sendClick(in: window, targetView: normalView, localPoint: normalTogglePoint)
+
+    let normalRightWinPoint = normalView.convert(NSPoint(x: 90, y: 36), to: nil)
+    let normalRightEvent = try #require(
+      NSEvent.mouseEvent(
+        with: .rightMouseDown,
+        location: normalRightWinPoint,
+        modifierFlags: [],
+        timestamp: 0,
+        windowNumber: window.windowNumber,
+        context: nil,
+        eventNumber: 301,
+        clickCount: 1,
+        pressure: 1
+      )
+    )
+    let restoredMenu = try #require(collectionView.menu(for: normalRightEvent))
+    #expect(restoredMenu.title == "guard-0")
+    #expect(tappedPrimary == ["guard-0"])
+    #expect(tappedFooter.map(\.1) == ["edit", "sync", "copy"])
+    #expect(toggledSwitches.count == 1)
+    #expect(toggledSwitches.first?.0 == "guard-0")
+    #expect(toggledSwitches.first?.1 == true)
+    #expect(contextMenusRequested == ["guard-0"])
+  }
+
   // MARK: - 通用环境装配与窗口挂载
 
   private struct ConnectedTestEnv {
@@ -1906,7 +2565,31 @@ struct NativeGridPixelRenderingTests {
   }
 }
 
-// MARK: - 测试辅助（内存安全存储 / Mock APIClient / Mock NSDraggingInfo）
+// MARK: - 测试辅助（内存安全存储 / Mock APIClient / Mock NSDraggingInfo / 可观察排序宿主）
+
+@Observable
+@MainActor
+private final class ReorderTestHostState {
+  var isReordering: Bool
+
+  init(isReordering: Bool) {
+    self.isReordering = isReordering
+  }
+}
+
+private struct ReorderTestHostView: View {
+  let state: ReorderTestHostState
+  let makeSections: (Bool) -> [MacNativeGridSectionModel]
+  let callbacks: MacNativeResourceGridCallbacks
+
+  var body: some View {
+    MacNativeResourceGridView(
+      sections: makeSections(state.isReordering),
+      callbacks: callbacks
+    )
+    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+  }
+}
 
 private final class InMemorySecureStore: SecureStoring, @unchecked Sendable {
   private let lock = NSLock()
@@ -1935,9 +2618,9 @@ private actor NativeGridMockAPIClient: APIClient {
   private var subscriptions: [Subscription]
   private var collections: [Collection]
   private var flowsByName: [String: SubscriptionFlow]
-  private let files: [FileDefinition]
-  private let artifacts: [Artifact]
-  private let shares: [ShareRecord]
+  private var files: [FileDefinition]
+  private var artifacts: [Artifact]
+  private var shares: [ShareRecord]
 
   init(
     subscriptions: [Subscription] = [],
@@ -1998,6 +2681,46 @@ private actor NativeGridMockAPIClient: APIClient {
       let data = try encoder.encode(PixelMockEnvelope(status: "success", data: artifacts))
       return try endpoint.decode(data, response)
     case (.get, ["api", "tokens"]):
+      let data = try encoder.encode(PixelMockEnvelope(status: "success", data: shares))
+      return try endpoint.decode(data, response)
+    case (.post, ["api", "sort", "subs"]):
+      if let body = endpoint.body, let order = try? JSONDecoder().decode([String].self, from: body)
+      {
+        let map = Dictionary(uniqueKeysWithValues: subscriptions.map { ($0.name, $0) })
+        subscriptions = order.compactMap { map[$0] }
+      }
+      let data = try encoder.encode(PixelMockEnvelope(status: "success", data: subscriptions))
+      return try endpoint.decode(data, response)
+    case (.post, ["api", "sort", "collections"]):
+      if let body = endpoint.body, let order = try? JSONDecoder().decode([String].self, from: body)
+      {
+        let map = Dictionary(uniqueKeysWithValues: collections.map { ($0.name, $0) })
+        collections = order.compactMap { map[$0] }
+      }
+      let data = try encoder.encode(PixelMockEnvelope(status: "success", data: collections))
+      return try endpoint.decode(data, response)
+    case (.post, ["api", "sort", "files"]):
+      if let body = endpoint.body, let order = try? JSONDecoder().decode([String].self, from: body)
+      {
+        let map = Dictionary(uniqueKeysWithValues: files.map { ($0.name, $0) })
+        files = order.compactMap { map[$0] }
+      }
+      let data = try encoder.encode(PixelMockEnvelope(status: "success", data: files))
+      return try endpoint.decode(data, response)
+    case (.post, ["api", "sort", "artifacts"]):
+      if let body = endpoint.body, let order = try? JSONDecoder().decode([String].self, from: body)
+      {
+        let map = Dictionary(uniqueKeysWithValues: artifacts.map { ($0.name, $0) })
+        artifacts = order.compactMap { map[$0] }
+      }
+      let data = try encoder.encode(PixelMockEnvelope(status: "success", data: artifacts))
+      return try endpoint.decode(data, response)
+    case (.post, ["api", "sort", "tokens"]):
+      if let body = endpoint.body, let order = try? JSONDecoder().decode([String].self, from: body)
+      {
+        let map = Dictionary(uniqueKeysWithValues: shares.map { ($0.id, $0) })
+        shares = order.compactMap { map[$0] }
+      }
       let data = try encoder.encode(PixelMockEnvelope(status: "success", data: shares))
       return try endpoint.decode(data, response)
     case (.get, let segments)
