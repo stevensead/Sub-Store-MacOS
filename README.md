@@ -6,7 +6,7 @@
 
 原生 SwiftUI + AppKit 打造的 Sub-Store 桌面客户端，零第三方依赖，极简轻快，精致顺手。
 
-[![Release v1.0.2](https://img.shields.io/badge/Release-v1.0.2-007AFF.svg)](https://github.com/stevensead/Sub-Store-MacOS/releases/tag/v1.0.2)
+[![Release v1.0.3](https://img.shields.io/badge/Release-v1.0.3-007AFF.svg)](https://github.com/stevensead/Sub-Store-MacOS/releases/tag/v1.0.3)
 [![Platform: macOS 15.0+](https://img.shields.io/badge/macOS-15.0%2B-18181B.svg)](#download)
 [![Swift: 6.0](https://img.shields.io/badge/Swift-6.0%20Strict-F05138.svg)](#build)
 [![Dependencies: 0 Third-Party](https://img.shields.io/badge/Dependencies-0%20Third--Party-2EA44F.svg)](#build)
@@ -52,11 +52,11 @@
 
 ### 直接下载 DMG（推荐）
 
-前往 [**GitHub Releases**](https://github.com/stevensead/Sub-Store-MacOS/releases) 或直接下载当前正式版 `v1.0.2`：
+前往 [**GitHub Releases**](https://github.com/stevensead/Sub-Store-MacOS/releases) 或直接下载当前正式版 `v1.0.3`：
 
 | 平台与架构 | 安装包（DMG） | SHA-256 校验文件 | 适用设备 |
 | :--- | :--- | :--- | :--- |
-| **macOS · Apple Silicon (`arm64`)** | [`Sub-Store-1.0.2-macos-arm64.dmg`](https://github.com/stevensead/Sub-Store-MacOS/releases/download/v1.0.2/Sub-Store-1.0.2-macos-arm64.dmg) | [`Sub-Store-1.0.2-macos-arm64.dmg.sha256`](https://github.com/stevensead/Sub-Store-MacOS/releases/download/v1.0.2/Sub-Store-1.0.2-macos-arm64.dmg.sha256) | M1 / M2 / M3 / M4 系列 Mac（macOS 15.0+） |
+| **macOS · Apple Silicon (`arm64`)** | [`Sub-Store-1.0.3-macos-arm64.dmg`](https://github.com/stevensead/Sub-Store-MacOS/releases/download/v1.0.3/Sub-Store-1.0.3-macos-arm64.dmg) | [`Sub-Store-1.0.3-macos-arm64.dmg.sha256`](https://github.com/stevensead/Sub-Store-MacOS/releases/download/v1.0.3/Sub-Store-1.0.3-macos-arm64.dmg.sha256) | M1 / M2 / M3 / M4 系列 Mac（macOS 15.0+） |
 
 > Intel Mac 用户可参考下方 [从源码构建](#build) 执行 `ARCH=x86_64 ./Scripts/package-dmg.sh` 或 `ARCH=universal ./Scripts/package-dmg.sh` 本地打包。
 
@@ -64,7 +64,7 @@
 
 1. **校验安装包完整性**（可选推荐）：
    ```bash
-   shasum -a 256 -c Sub-Store-1.0.2-macos-arm64.dmg.sha256
+   shasum -a 256 -c Sub-Store-1.0.3-macos-arm64.dmg.sha256
    ```
 2. **拖拽安装**：双击打开 `.dmg` 镜像，将 `Sub Store.app` 拖入 `Applications`（应用程序）文件夹，再从「应用程序」中启动（请勿在 DMG 内直接运行）。
 3. **首次打开未公证（ad-hoc 签名）应用放行说明**：由于安装包采用本地 ad-hoc 签名构建、未经 Apple 付费开发者公证，首次打开时 macOS Gatekeeper 可能会拦截并提示无法验证开发者或文件已损坏。任选以下方式放行即可：
