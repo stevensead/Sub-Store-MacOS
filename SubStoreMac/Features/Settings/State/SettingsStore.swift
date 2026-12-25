@@ -28,8 +28,11 @@ final class SettingsStore {
   private(set) var loadedContextID: String?
   private(set) var needsReload = false
   private(set) var archiveCountNeedsReload = false
+  private(set) var fallbackTagOrder: [String] = []
+  private(set) var fallbackCustomTags: [String] = []
 
   @ObservationIgnored private var service: SettingsService?
+  @ObservationIgnored private var tagService: TagService?
   @ObservationIgnored private var ageService: AgeService?
   @ObservationIgnored private var archiveService: ArchiveService?
   @ObservationIgnored private var baseURL: URL?
@@ -37,6 +40,30 @@ final class SettingsStore {
   @ObservationIgnored private var secureStore: any SecureStoring = KeychainStore()
   @ObservationIgnored private var defaults: UserDefaults = .standard
   @ObservationIgnored private var currentContextID: String?
+
+  nonisolated static func tagOrderFallbackKey(for profileID: UUID) -> String {
+    "settings.\(profileID).tag-order-fallback"
+  }
+
+  nonisolated static func customTagsFallbackKey(for profileID: UUID) -> String {
+    "settings.\(profileID).custom-tags-fallback"
+  }
+
+  /// 全局标签显示顺序（以服务端 `settings.tagOrder` 为主数据源，旧后端不支持持久化时优雅回落至本机缓存）。
+  var tagOrder: [String] {
+    if settings.hasTagOrderField {
+      return settings.tagOrder
+    }
+    return fallbackTagOrder
+  }
+
+  /// 全局自定义（可无引用）标签（以服务端 `settings.customTags` 为主数据源）。
+  var customTags: [String] {
+    if settings.hasCustomTagsField {
+      return settings.customTags
+    }
+    return fallbackCustomTags
+  }
 
   nonisolated static func gistTokenVaultKey(for profileID: UUID) -> String {
     "settings.\(profileID).gist-token"
@@ -97,9 +124,12 @@ final class SettingsStore {
     currentContextID = nil
     needsReload = false
     archiveCountNeedsReload = false
+    fallbackTagOrder = []
+    fallbackCustomTags = []
     self.baseURL = baseURL
     self.profileID = profileID
     service = SettingsService(client: client)
+    tagService = TagService(client: client)
     ageService = AgeService(client: client)
     archiveService = ArchiveService(client: client)
     if let secureStore {
@@ -108,6 +138,7 @@ final class SettingsStore {
     if let defaults {
       self.defaults = defaults
     }
+    loadFallbackTagMetadata()
   }
 
   func bindContext(
@@ -122,6 +153,7 @@ final class SettingsStore {
       self.baseURL = baseURL
       self.profileID = profileID
       service = SettingsService(client: client)
+      tagService = TagService(client: client)
       ageService = AgeService(client: client)
       archiveService = ArchiveService(client: client)
       if let secureStore {
@@ -180,6 +212,7 @@ final class SettingsStore {
     do {
       settings = try await service.get(baseURL: baseURL)
       draft = SettingsDraft(settings: settings)
+      syncFallbackTagMetadataFromSettings()
       try persistSecrets()
       loadedContextID = currentContextID
       needsReload = false
@@ -423,6 +456,167 @@ final class SettingsStore {
 
   func clearWriteState() {
     writeState = .ready
+  }
+
+  /// 直接更新内存中的全局 `tagOrder`（用于 `/api/tags*` 响应回写，避免多余拉取）。
+  func setTagOrderLocal(_ order: [String]) {
+    let normalized = ResourceTags.normalizeList(order)
+    settings.setTagOrder(normalized)
+    fallbackTagOrder = normalized
+    persistFallbackTagMetadata()
+  }
+
+  /// 直接更新内存中的全局 `customTags`（用于 `/api/tags*` 响应回写）。
+  func setCustomTagsLocal(_ tags: [String]) {
+    let normalized = ResourceTags.normalizeList(tags)
+    settings.setCustomTags(normalized)
+    fallbackCustomTags = normalized
+    persistFallbackTagMetadata()
+  }
+
+  /// 持久化全局标签顺序：
+  /// - 新后端（`supportsTagsAPI == true`）：优先调用 `POST /api/tags/order`，若遇 404/405 自动降级至 `PATCH /api/settings`；
+  /// - 旧后端（`supportsTagsAPI == false`）：调用 `PATCH /api/settings`，若服务端忽略该字段则优雅保留本机按后端隔离缓存。
+  @discardableResult
+  func saveTagOrder(_ order: [String], supportsTagsAPI: Bool) async -> Bool {
+    let normalized = ResourceTags.normalizeList(order)
+    let previousOrder = tagOrder
+    let hadServerOrder = settings.hasTagOrderField
+
+    setTagOrderLocal(normalized)
+
+    guard let baseURL, let service else {
+      rollbackTagOrder(previousOrder, hadServerField: hadServerOrder)
+      return false
+    }
+
+    do {
+      if supportsTagsAPI, let tagService {
+        do {
+          let response = try await tagService.updateOrder(tagOrder: normalized, baseURL: baseURL)
+          setTagOrderLocal(response.tagOrder)
+          return true
+        } catch let error as NetworkError where error.isLegacyTagEndpointUnavailable {
+          // 后端实际不支持 /api/tags/order，继续降级至 PATCH /api/settings
+        }
+      }
+
+      let updated = try await service.update(
+        RemoteSettings.tagPatch(tagOrder: normalized),
+        baseURL: baseURL
+      )
+      settings = updated
+      if updated.hasTagOrderField {
+        setTagOrderLocal(updated.tagOrder)
+      } else {
+        // 旧后端成功接受 PATCH 但忽略了未知字段：保留本机按后端隔离兜底排序，不回滚
+        fallbackTagOrder = normalized
+        persistFallbackTagMetadata()
+      }
+      return true
+    } catch {
+      rollbackTagOrder(previousOrder, hadServerField: hadServerOrder)
+      return false
+    }
+  }
+
+  /// 持久化旧后端或通用场景下的 `customTags`（可选同时写入 `tagOrder`）。
+  @discardableResult
+  func saveCustomTags(
+    _ nextCustomTags: [String],
+    tagOrder nextTagOrder: [String]? = nil
+  ) async -> Bool {
+    let normalizedCustom = ResourceTags.normalizeList(nextCustomTags)
+    let normalizedOrder = nextTagOrder.map(ResourceTags.normalizeList)
+
+    let previousCustom = customTags
+    let hadServerCustom = settings.hasCustomTagsField
+    let previousOrder = tagOrder
+    let hadServerOrder = settings.hasTagOrderField
+
+    setCustomTagsLocal(normalizedCustom)
+    if let normalizedOrder {
+      setTagOrderLocal(normalizedOrder)
+    }
+
+    guard let baseURL, let service else {
+      rollbackCustomTags(previousCustom, hadServerField: hadServerCustom)
+      if normalizedOrder != nil {
+        rollbackTagOrder(previousOrder, hadServerField: hadServerOrder)
+      }
+      return false
+    }
+
+    do {
+      let updated = try await service.update(
+        RemoteSettings.tagPatch(tagOrder: normalizedOrder, customTags: normalizedCustom),
+        baseURL: baseURL
+      )
+      settings = updated
+      if updated.hasCustomTagsField {
+        setCustomTagsLocal(updated.customTags)
+      } else {
+        fallbackCustomTags = normalizedCustom
+        persistFallbackTagMetadata()
+      }
+      if let normalizedOrder {
+        if updated.hasTagOrderField {
+          setTagOrderLocal(updated.tagOrder)
+        } else {
+          fallbackTagOrder = normalizedOrder
+          persistFallbackTagMetadata()
+        }
+      }
+      return true
+    } catch {
+      rollbackCustomTags(previousCustom, hadServerField: hadServerCustom)
+      if normalizedOrder != nil {
+        rollbackTagOrder(previousOrder, hadServerField: hadServerOrder)
+      }
+      return false
+    }
+  }
+
+  private func rollbackTagOrder(_ previous: [String], hadServerField: Bool) {
+    if hadServerField {
+      settings.setTagOrder(previous)
+    }
+    fallbackTagOrder = previous
+    persistFallbackTagMetadata()
+  }
+
+  private func rollbackCustomTags(_ previous: [String], hadServerField: Bool) {
+    if hadServerField {
+      settings.setCustomTags(previous)
+    }
+    fallbackCustomTags = previous
+    persistFallbackTagMetadata()
+  }
+
+  private func loadFallbackTagMetadata() {
+    guard let profileID else { return }
+    fallbackTagOrder = ResourceTags.normalizeList(
+      defaults.stringArray(forKey: Self.tagOrderFallbackKey(for: profileID)) ?? []
+    )
+    fallbackCustomTags = ResourceTags.normalizeList(
+      defaults.stringArray(forKey: Self.customTagsFallbackKey(for: profileID)) ?? []
+    )
+  }
+
+  private func syncFallbackTagMetadataFromSettings() {
+    if settings.hasTagOrderField {
+      fallbackTagOrder = settings.tagOrder
+    }
+    if settings.hasCustomTagsField {
+      fallbackCustomTags = settings.customTags
+    }
+    persistFallbackTagMetadata()
+  }
+
+  private func persistFallbackTagMetadata() {
+    guard let profileID else { return }
+    defaults.set(fallbackTagOrder, forKey: Self.tagOrderFallbackKey(for: profileID))
+    defaults.set(fallbackCustomTags, forKey: Self.customTagsFallbackKey(for: profileID))
   }
 
   private var isFailed: Bool {

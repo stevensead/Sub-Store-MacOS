@@ -21,6 +21,7 @@ struct ShareListView: View {
   @State private var pendingEditRoute: SharesRoute?
   @State private var deletion: ShareDeletion?
   @State private var isReordering = false
+  @State private var showsTagManager = false
 
   private var canAllowReorder: Bool {
     !store.isFiltering && !store.isSelectionMode
@@ -126,7 +127,10 @@ struct ShareListView: View {
           onDidMutate: { syncBus.notifySharesChanged(source: .shares) }
         )
         .environment(appState)
+        .environment(preferences)
         .environment(notifications)
+        .environment(tabStores)
+        .environment(syncBus)
       case .qr(let presentation):
         ShareQRCodeSheet(title: presentation.title, url: presentation.url)
           .environment(notifications)
@@ -135,6 +139,14 @@ struct ShareListView: View {
           .environment(appState)
           .environment(notifications)
       }
+    }
+    .sheet(isPresented: $showsTagManager) {
+      TagManagerSheet()
+        .environment(appState)
+        .environment(preferences)
+        .environment(notifications)
+        .environment(tabStores)
+        .environment(syncBus)
     }
     .sheet(item: $deletion) { item in
       switch item {
@@ -338,32 +350,45 @@ struct ShareListView: View {
   }
 
   private var filterChipsRow: some View {
-    ScrollViewReader { scrollProxy in
-      ScrollView(.horizontal) {
-        HStack(spacing: 8) {
-          SubStoreFilterChip(L10n.tr("全部"), selected: store.listFilter == .all) {
-            selectFilter(.all, scrollProxy: scrollProxy)
-          }
-          .id(SharesStore.ListFilter.all)
+    let orderedTags = store.tags(orderedBy: tabStores.settings.tagOrder)
+    return HStack(spacing: 8) {
+      ScrollViewReader { scrollProxy in
+        ScrollView(.horizontal) {
+          HStack(spacing: 8) {
+            SubStoreFilterChip(L10n.tr("全部"), selected: store.listFilter == .all) {
+              selectFilter(.all, scrollProxy: scrollProxy)
+            }
+            .id(SharesStore.ListFilter.all)
 
-          ForEach(store.tags, id: \.self) { tag in
-            let filter = SharesStore.ListFilter.tag(tag)
-            SubStoreFilterChip(verbatim: tag, selected: store.listFilter == filter) {
-              selectFilter(filter, scrollProxy: scrollProxy)
+            ForEach(orderedTags, id: \.self) { tag in
+              let filter = SharesStore.ListFilter.tag(tag)
+              SubStoreFilterChip(verbatim: tag, selected: store.listFilter == filter) {
+                selectFilter(filter, scrollProxy: scrollProxy)
+              }
+              .id(filter)
             }
-            .id(filter)
-          }
-          if store.hasUntaggedShares {
-            SubStoreFilterChip(L10n.tr("未分组"), selected: store.listFilter == .untagged) {
-              selectFilter(.untagged, scrollProxy: scrollProxy)
+            if store.hasUntaggedShares {
+              SubStoreFilterChip(L10n.tr("未分组"), selected: store.listFilter == .untagged) {
+                selectFilter(.untagged, scrollProxy: scrollProxy)
+              }
+              .id(SharesStore.ListFilter.untagged)
             }
-            .id(SharesStore.ListFilter.untagged)
           }
+          .padding(.leading, SubStoreMetrics.Spacing.flatListHorizontal)
+          .padding(.vertical, 2)
         }
-        .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
-        .padding(.vertical, 2)
+        .scrollIndicators(.hidden)
       }
-      .scrollIndicators(.hidden)
+
+      Button {
+        showsTagManager = true
+      } label: {
+        Label(L10n.tr("管理标签"), systemImage: "slider.horizontal.3")
+      }
+      .buttonStyle(.quiet(.small))
+      .fixedSize()
+      .padding(.trailing, SubStoreMetrics.Spacing.flatListHorizontal)
+      .accessibilityIdentifier("分享页管理标签按钮")
     }
   }
 

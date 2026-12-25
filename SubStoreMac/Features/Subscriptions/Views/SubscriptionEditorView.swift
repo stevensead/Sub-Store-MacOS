@@ -14,7 +14,10 @@ struct SubscriptionEditorView: View {
   }
 
   @Environment(AppState.self) private var appState
+  @Environment(AppPreferences.self) private var preferences: AppPreferences?
   @Environment(AppNotificationCenter.self) private var notifications
+  @Environment(AppTabStores.self) private var tabStores: AppTabStores?
+  @Environment(ResourceSyncBus.self) private var syncBus: ResourceSyncBus?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   let route: SubscriptionsRoute
@@ -179,16 +182,37 @@ struct SubscriptionEditorView: View {
     .sheet(isPresented: $showsTagPicker) {
       ResourceTagPickerSheet(
         tagsText: $draft.tags,
-        suggestions: store.tags,
-        title: L10n.tr("选择订阅标签")
+        suggestions: store.tags(orderedBy: tabStores?.settings.tagOrder ?? []),
+        title: L10n.tr("选择订阅标签"),
+        currentModule: .subCol,
+        showOtherModules: true
       )
     }
     .sheet(isPresented: $showsSubscriptionTagPicker) {
       ResourceTagPickerSheet(
         tagsText: $draft.subscriptionTags,
-        suggestions: store.tags,
-        title: L10n.tr("选择按标签动态包含的订阅")
+        suggestions: store.tags(orderedBy: tabStores?.settings.tagOrder ?? []),
+        title: L10n.tr("选择按标签动态包含的订阅"),
+        currentModule: .subCol,
+        showOtherModules: false
       )
+    }
+    .onChange(of: syncBus?.tagMutationRevision ?? 0) { _, _ in
+      guard let event = syncBus?.lastTagMutationEvent, event.modules.contains(.subCol) else {
+        return
+      }
+      draft.tags = ResourceTags.transformText(draft.tags, mutation: event.mutation)
+      baselineDraft.tags = ResourceTags.transformText(baselineDraft.tags, mutation: event.mutation)
+      if draft.kind == .collection {
+        draft.subscriptionTags = ResourceTags.transformText(
+          draft.subscriptionTags,
+          mutation: event.mutation
+        )
+        baselineDraft.subscriptionTags = ResourceTags.transformText(
+          baselineDraft.subscriptionTags,
+          mutation: event.mutation
+        )
+      }
     }
     .sheet(isPresented: $showsLocalContentEditor) {
       LocalSubscriptionContentEditorSheet(

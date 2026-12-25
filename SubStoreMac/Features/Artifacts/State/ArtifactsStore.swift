@@ -124,6 +124,70 @@ final class ArtifactsStore {
     return cachedTags
   }
 
+  /// 按全局 `tagOrder` 排序当前同步产物标签。
+  func tags(orderedBy tagOrder: [String]) -> [String] {
+    sortTagsByGlobalOrder(tags, tagOrder: tagOrder)
+  }
+
+  /// 全局标签变更后立即同步内存中的同步产物标签与当前 `listFilter`。
+  func applyTagMutationLocally(_ mutation: TagMutation) {
+    var updated = artifacts
+    var changed = false
+    for index in updated.indices {
+      guard let currentTags = updated[index].tag, !currentTags.isEmpty else { continue }
+      let nextTags = ResourceTags.transform(currentTags, mutation: mutation)
+      if nextTags != currentTags {
+        updated[index].tag = nextTags
+        changed = true
+      }
+    }
+    if changed {
+      artifacts = updated
+    }
+
+    if case .tag(let currentFilterTag) = listFilter {
+      let event = TagMutationEvent(mutation: mutation, modules: [.artifact])
+      if let resolved = ResourceTags.resolveFilteredTag(
+        currentFilterTag,
+        module: .artifact,
+        event: event
+      ) {
+        listFilter = .tag(resolved)
+      } else {
+        listFilter = .all
+      }
+    }
+  }
+
+  /// 静默刷新同步产物列表并返回是否成功（失败时不覆盖本地内存状态）。
+  func reloadQuietly() async -> Bool {
+    guard
+      let baseURL,
+      let artifactService,
+      let subscriptionService,
+      let collectionService,
+      let fileService
+    else {
+      return false
+    }
+    do {
+      async let fetchedArtifacts = artifactService.list(baseURL: baseURL)
+      async let fetchedSubs = subscriptionService.list(baseURL: baseURL)
+      async let fetchedCols = collectionService.list(baseURL: baseURL)
+      async let fetchedFiles = fileService.summaries(baseURL: baseURL)
+      artifacts = try await fetchedArtifacts
+      subscriptions = (try? await fetchedSubs) ?? subscriptions
+      collections = (try? await fetchedCols) ?? collections
+      files = (try? await fetchedFiles) ?? files
+      loadedContextID = currentContextID
+      needsReload = false
+      loadState = artifacts.isEmpty ? .empty : .loaded
+      return true
+    } catch {
+      return false
+    }
+  }
+
   var hasUntaggedArtifacts: Bool {
     artifacts.contains { ($0.tag ?? []).isEmpty }
   }

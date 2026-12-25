@@ -46,6 +46,7 @@ struct FileListView: View {
   @State private var previewError: String?
   @State private var previewTask: Task<Void, Never>?
   @State private var isReordering = false
+  @State private var showsTagManager = false
 
   private var visibleFiles: [FileDefinition] {
     store.filteredFiles.filter { file in
@@ -165,14 +166,26 @@ struct FileListView: View {
           onDidMutate: { syncBus.notifyFilesChanged(source: .files) }
         )
         .environment(appState)
+        .environment(preferences)
         .environment(notifications)
+        .environment(tabStores)
         .environment(syncBus)
       case .createShare(let fileName):
         CreateShareFromResourceView(type: .file, name: fileName)
           .environment(appState)
+          .environment(preferences)
           .environment(notifications)
+          .environment(tabStores)
           .environment(syncBus)
       }
+    }
+    .sheet(isPresented: $showsTagManager) {
+      TagManagerSheet()
+        .environment(appState)
+        .environment(preferences)
+        .environment(notifications)
+        .environment(tabStores)
+        .environment(syncBus)
     }
     .sheet(item: $previewPresentation) { presentation in
       FilePreviewView(
@@ -417,46 +430,58 @@ struct FileListView: View {
         }
       }
 
-      ScrollViewReader { scrollProxy in
-        ScrollView(.horizontal) {
-          HStack(spacing: 7) {
-            SubStoreFilterChip(L10n.tr("全部标签"), selected: store.listFilter == .all) {
-              selectFilter(.all, scrollProxy: scrollProxy)
-            }
-            .id(FilesStore.ListFilter.all)
+      let orderedTags = store.tags(orderedBy: tabStores.settings.tagOrder)
+      HStack(spacing: 8) {
+        ScrollViewReader { scrollProxy in
+          ScrollView(.horizontal) {
+            HStack(spacing: 7) {
+              SubStoreFilterChip(L10n.tr("全部标签"), selected: store.listFilter == .all) {
+                selectFilter(.all, scrollProxy: scrollProxy)
+              }
+              .id(FilesStore.ListFilter.all)
 
-            ForEach(store.tags, id: \.self) { tag in
-              let filter = FilesStore.ListFilter.tag(tag)
-              SubStoreFilterChip(
-                Text(verbatim: tag),
-                selected: store.listFilter == filter
-              ) {
-                selectFilter(filter, scrollProxy: scrollProxy)
+              ForEach(orderedTags, id: \.self) { tag in
+                let filter = FilesStore.ListFilter.tag(tag)
+                SubStoreFilterChip(
+                  Text(verbatim: tag),
+                  selected: store.listFilter == filter
+                ) {
+                  selectFilter(filter, scrollProxy: scrollProxy)
+                }
+                .id(filter)
               }
-              .id(filter)
-            }
-            if store.hasRemoteFiles {
-              SubStoreFilterChip(L10n.tr("远程来源"), selected: store.listFilter == .remote) {
-                selectFilter(.remote, scrollProxy: scrollProxy)
+              if store.hasRemoteFiles {
+                SubStoreFilterChip(L10n.tr("远程来源"), selected: store.listFilter == .remote) {
+                  selectFilter(.remote, scrollProxy: scrollProxy)
+                }
+                .id(FilesStore.ListFilter.remote)
               }
-              .id(FilesStore.ListFilter.remote)
-            }
-            if store.hasLocalFiles {
-              SubStoreFilterChip(L10n.tr("本地来源"), selected: store.listFilter == .local) {
-                selectFilter(.local, scrollProxy: scrollProxy)
+              if store.hasLocalFiles {
+                SubStoreFilterChip(L10n.tr("本地来源"), selected: store.listFilter == .local) {
+                  selectFilter(.local, scrollProxy: scrollProxy)
+                }
+                .id(FilesStore.ListFilter.local)
               }
-              .id(FilesStore.ListFilter.local)
-            }
-            if !store.tags.isEmpty && store.hasUntaggedFiles {
-              SubStoreFilterChip(L10n.tr("未分组"), selected: store.listFilter == .untagged) {
-                selectFilter(.untagged, scrollProxy: scrollProxy)
+              if !orderedTags.isEmpty && store.hasUntaggedFiles {
+                SubStoreFilterChip(L10n.tr("未分组"), selected: store.listFilter == .untagged) {
+                  selectFilter(.untagged, scrollProxy: scrollProxy)
+                }
+                .id(FilesStore.ListFilter.untagged)
               }
-              .id(FilesStore.ListFilter.untagged)
             }
+            .padding(.vertical, 2)
           }
-          .padding(.vertical, 2)
+          .scrollIndicators(.hidden)
         }
-        .scrollIndicators(.hidden)
+
+        Button {
+          showsTagManager = true
+        } label: {
+          Label(L10n.tr("管理标签"), systemImage: "slider.horizontal.3")
+        }
+        .buttonStyle(.quiet(.small))
+        .fixedSize()
+        .accessibilityIdentifier("文件页管理标签按钮")
       }
     }
     .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)

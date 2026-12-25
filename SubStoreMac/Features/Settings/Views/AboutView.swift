@@ -62,6 +62,12 @@ struct AboutView: View {
             tone: appState.environment?.supportsShare == true ? .ok : .neutral
           )
         }
+        LabeledContent(L10n.tr("标签集中管理能力")) {
+          StatusPill(
+            appState.environment?.supportsTags == true ? L10n.tr("已支持") : L10n.tr("兼容模式"),
+            tone: appState.environment?.supportsTags == true ? .ok : .neutral
+          )
+        }
 
         HStack(spacing: 10) {
           Text(L10n.tr("脱敏诊断报告"))

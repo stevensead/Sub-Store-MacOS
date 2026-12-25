@@ -10,13 +10,13 @@ struct MacUIUnificationWave3Tests {
   // MARK: - 1. 设置搜索过滤纯函数测试
 
   @Test
-  func 设置搜索空关键词返回全部七个分类与全部设置项() {
+  func 设置搜索空关键词返回全部八个分类与全部设置项() {
     let emptyResult = MacSettingsSearchCatalog.search("")
     #expect(emptyResult.isSearching == false)
     #expect(emptyResult.normalizedQuery.isEmpty)
     #expect(emptyResult.matchedItems.count == MacSettingsSearchCatalog.allItems.count)
     #expect(emptyResult.matchingSections == Set(MacSettingsSection.allCases))
-    #expect(emptyResult.matchingSections.count == 7)
+    #expect(emptyResult.matchingSections.count == 8)
 
     let whitespaceResult = MacSettingsSearchCatalog.search("   \n\t ")
     #expect(whitespaceResult.isSearching == false)

@@ -121,6 +121,70 @@ final class SharesStore {
     return cachedTags
   }
 
+  /// 按全局 `tagOrder` 排序当前分享标签。
+  func tags(orderedBy tagOrder: [String]) -> [String] {
+    sortTagsByGlobalOrder(tags, tagOrder: tagOrder)
+  }
+
+  /// 全局标签变更后立即同步内存中的分享标签与当前 `listFilter`。
+  func applyTagMutationLocally(_ mutation: TagMutation) {
+    var updated = shares
+    var changed = false
+    for index in updated.indices {
+      guard let currentTags = updated[index].tag, !currentTags.isEmpty else { continue }
+      let nextTags = ResourceTags.transform(currentTags, mutation: mutation)
+      if nextTags != currentTags {
+        updated[index].tag = nextTags
+        changed = true
+      }
+    }
+    if changed {
+      shares = updated
+    }
+
+    if case .tag(let currentFilterTag) = listFilter {
+      let event = TagMutationEvent(mutation: mutation, modules: [.share])
+      if let resolved = ResourceTags.resolveFilteredTag(
+        currentFilterTag,
+        module: .share,
+        event: event
+      ) {
+        listFilter = .tag(resolved)
+      } else {
+        listFilter = .all
+      }
+    }
+  }
+
+  /// 静默刷新分享列表并返回是否成功（失败时不覆盖本地内存状态）。
+  func reloadQuietly() async -> Bool {
+    guard
+      let baseURL,
+      let shareService,
+      let subscriptionService,
+      let collectionService,
+      let fileService
+    else {
+      return false
+    }
+    do {
+      async let fetchedShares = shareService.list(baseURL: baseURL)
+      async let fetchedSubs = subscriptionService.list(baseURL: baseURL)
+      async let fetchedCols = collectionService.list(baseURL: baseURL)
+      async let fetchedFiles = fileService.summaries(baseURL: baseURL)
+      shares = try await fetchedShares
+      subscriptions = (try? await fetchedSubs) ?? subscriptions
+      collections = (try? await fetchedCols) ?? collections
+      files = (try? await fetchedFiles) ?? files
+      loadedContextID = currentContextID
+      needsReload = false
+      loadState = shares.isEmpty ? .empty : .loaded
+      return true
+    } catch {
+      return false
+    }
+  }
+
   var hasUntaggedShares: Bool {
     shares.contains { ($0.tag ?? []).isEmpty }
   }

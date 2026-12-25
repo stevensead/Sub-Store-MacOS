@@ -2,6 +2,151 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+// MARK: - 3.5 全局标签管理设置页（当前后端作用域）
+
+struct MacTagsSettingsPane: View {
+  @Environment(AppState.self) private var appState
+  @Environment(AppPreferences.self) private var preferences
+  @Environment(AppNotificationCenter.self) private var notifications
+  @Environment(AppTabStores.self) private var tabStores
+  @Environment(ResourceSyncBus.self) private var syncBus
+
+  let store: SettingsStore
+  let scopedProfile: BackendProfile?
+  let searchResult: MacSettingsSearchResult
+
+  @State private var showsTagManager = false
+
+  private var isActiveBackend: Bool {
+    guard let scopedProfile else { return false }
+    return scopedProfile.id == appState.currentProfile?.id
+  }
+
+  private var supportsTagsAPI: Bool {
+    appState.environment?.supportsTags ?? false
+  }
+
+  private var includeShares: Bool {
+    (appState.environment?.supportsShare ?? false) || !tabStores.shares.shares.isEmpty
+  }
+
+  private var summaries: [TagSummaryItem] {
+    tabStores.buildGlobalTagSummaries(includeShares: includeShares)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 20) {
+      MacSettingsPageHeader(
+        title: MacSettingsSection.tags.title,
+        subtitle: MacSettingsSection.tags.subtitle
+      )
+
+      MacSettingsBackendLoadBanner(store: store, scopedProfile: scopedProfile)
+
+      if let scopedProfile, !isActiveBackend {
+        SubStoreBanner(tone: .warn, systemImage: "arrow.left.arrow.right") {
+          HStack(spacing: 10) {
+            Text(
+              L10n.tr(
+                "全局标签管理作用于当前活跃后端，请先切换至「%@」或切回当前后端后再操作。",
+                scopedProfile.name
+              )
+            )
+            Spacer(minLength: 4)
+            Button(L10n.tr("切换至此后端")) {
+              appState.switchBackend(to: scopedProfile, notifications: notifications)
+            }
+            .buttonStyle(.secondary(.small))
+            .fixedSize()
+          }
+        }
+      }
+
+      MacSettingsGroup(
+        L10n.tr("全局标签中心"),
+        footnote: L10n.tr("支持跨模块计数统计、新建标签、独立多选合并、重命名与删除，并同步所有工作区与未关闭编辑器草稿。")
+      ) {
+        MacSettingsRow(
+          id: "tags.manage",
+          title: L10n.tr("打开全局标签管理器"),
+          description: L10n.tr(
+            "当前已统计 %lld 个标签（含 %lld 个自定义标签）", summaries.count, store.customTags.count),
+          highlighted: searchResult.matchesItem("tags.manage")
+        ) {
+          Button {
+            showsTagManager = true
+          } label: {
+            Label(L10n.tr("管理标签…"), systemImage: "slider.horizontal.3")
+          }
+          .buttonStyle(.primary(.small))
+          .disabled(!isActiveBackend || scopedProfile == nil)
+          .accessibilityIdentifier("打开全局标签管理器按钮")
+        }
+
+        MacSettingsRow(
+          title: L10n.tr("后端标签接口模式"),
+          description: supportsTagsAPI
+            ? L10n.tr("当前后端支持 /api/tags 原子变更、影响预览与乐观并发校验")
+            : L10n.tr("当前后端版本较旧，将自动使用兼容模式逐条更新资源并持久化排序")
+        ) {
+          StatusPill(
+            supportsTagsAPI ? L10n.tr("原子接口") : L10n.tr("兼容模式"),
+            tone: supportsTagsAPI ? .ok : .warn
+          )
+        }
+      }
+
+      MacSettingsGroup(
+        L10n.tr("全局排序"),
+        footnote: L10n.tr("全局标签顺序保存在后端设置中，订阅、文件、同步产物、分享与归档列表统一遵循该顺序。")
+      ) {
+        MacSettingsRow(
+          id: "tags.order",
+          title: L10n.tr("全局标签显示顺序"),
+          description: store.tagOrder.isEmpty
+            ? L10n.tr("当前使用默认首次出现顺序，可在标签管理器中拖拽自定义")
+            : L10n.tr("已自定义 %lld 个标签的全局顺序", store.tagOrder.count),
+          highlighted: searchResult.matchesItem("tags.order")
+        ) {
+          Button(L10n.tr("调整排序…")) {
+            showsTagManager = true
+          }
+          .buttonStyle(.secondary(.small))
+          .disabled(!isActiveBackend || scopedProfile == nil)
+        }
+
+        if !store.tagOrder.isEmpty {
+          VStack(alignment: .leading, spacing: 6) {
+            SubStoreFlowLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+              ForEach(store.tagOrder.prefix(16), id: \.self) { tag in
+                KindTag(verbatim: tag)
+              }
+              if store.tagOrder.count > 16 {
+                KindTag(verbatim: "+\(store.tagOrder.count - 16)")
+              }
+            }
+          }
+          .padding(.horizontal, 14)
+          .padding(.vertical, 10)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        }
+      }
+    }
+    .task(id: appState.connectionContextID) {
+      guard isActiveBackend else { return }
+      await tabStores.ensureLoadedForTagManagement(includeShares: includeShares)
+    }
+    .sheet(isPresented: $showsTagManager) {
+      TagManagerSheet()
+        .environment(appState)
+        .environment(preferences)
+        .environment(notifications)
+        .environment(tabStores)
+        .environment(syncBus)
+    }
+  }
+}
+
 // MARK: - 4. 同步与备份设置页（当前后端作用域）
 
 struct MacSyncBackupSettingsPane: View {

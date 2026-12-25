@@ -13,18 +13,19 @@ nonisolated enum MacSettingsSidebarGroup: String, CaseIterable, Identifiable, Se
     case .client:
       [.general, .appearance, .backends]
     case .backend:
-      [.syncBackup, .requestNetwork, .cacheLogs]
+      [.tags, .syncBackup, .requestNetwork, .cacheLogs]
     case .about:
       [.about]
     }
   }
 }
 
-/// 双栏设置弹窗全量 7 大设置分类。
+/// 双栏设置弹窗全量设置分类。
 nonisolated enum MacSettingsSection: String, CaseIterable, Identifiable, Hashable, Sendable {
   case general
   case appearance
   case backends
+  case tags
   case syncBackup
   case requestNetwork
   case cacheLogs
@@ -36,7 +37,7 @@ nonisolated enum MacSettingsSection: String, CaseIterable, Identifiable, Hashabl
     switch self {
     case .general, .appearance, .backends:
       .client
-    case .syncBackup, .requestNetwork, .cacheLogs:
+    case .tags, .syncBackup, .requestNetwork, .cacheLogs:
       .backend
     case .about:
       .about
@@ -52,6 +53,7 @@ nonisolated enum MacSettingsSection: String, CaseIterable, Identifiable, Hashabl
     case .general: L10n.tr("通用")
     case .appearance: L10n.tr("外观")
     case .backends: L10n.tr("后端管理")
+    case .tags: L10n.tr("标签管理")
     case .syncBackup: L10n.tr("同步与备份")
     case .requestNetwork: L10n.tr("请求与网络")
     case .cacheLogs: L10n.tr("缓存与日志")
@@ -64,6 +66,7 @@ nonisolated enum MacSettingsSection: String, CaseIterable, Identifiable, Hashabl
     case .general: L10n.tr("配置界面语言、默认启动页以及剪贴板与订阅导出默认选项。")
     case .appearance: L10n.tr("自定义明暗外观、15 套主题配色、丝绸流光渐变背景、四档卡片材质与应用图标。")
     case .backends: L10n.tr("管理已保存的 Sub-Store 后端实例，支持测速、切换、编辑与 Magic Path 解析。")
+    case .tags: L10n.tr("统一管理全局标签排序、新建、重命名、合并、删除与跨模块影响范围预览。")
     case .syncBackup: L10n.tr("配置当前所选后端的 GitHub / GitLab Gist 云同步与本地全量 JSON 备份恢复。")
     case .requestNetwork: L10n.tr("配置当前所选后端的全局默认代理、User-Agent、请求超时与并发限制。")
     case .cacheLogs: L10n.tr("管理当前所选后端的运行时缓存 TTL、持久化日志上限与数据清理。")
@@ -76,6 +79,7 @@ nonisolated enum MacSettingsSection: String, CaseIterable, Identifiable, Hashabl
     case .general: "gearshape"
     case .appearance: "paintbrush"
     case .backends: "server.rack"
+    case .tags: "tag"
     case .syncBackup: "icloud.and.arrow.up"
     case .requestNetwork: "network"
     case .cacheLogs: "internaldrive"
@@ -92,6 +96,11 @@ nonisolated enum MacSettingsSection: String, CaseIterable, Identifiable, Hashabl
         "深色", "浅色", "图标", "程序坞", "dock", "流量",
       ]
     case .backends: ["backend", "后端", "服务器", "实例", "连接", "magic path", "测速"]
+    case .tags:
+      [
+        "tag", "tags", "tagorder", "customtags", "标签", "标签管理", "排序", "全局排序",
+        "重命名", "合并", "删除", "影响预览", "关联订阅",
+      ]
     case .syncBackup: ["sync", "backup", "同步", "备份", "gist", "github", "gitlab", "json", "恢复"]
     case .requestNetwork: ["request", "network", "请求", "网络", "代理", "proxy", "ua", "超时", "并发"]
     case .cacheLogs: ["cache", "log", "缓存", "日志", "ttl", "清理"]
@@ -343,6 +352,30 @@ nonisolated enum MacSettingsSearchCatalog {
         title: L10n.tr("添加后端与 Magic Path"),
         description: L10n.tr("新增自建或托管 Sub-Store 后端连接，支持自动识别 Magic Path 与独立分享域名"),
         keywords: ["add", "magic path", "url", "新增", "添加", "地址", "分享域名"]
+      ),
+
+      // MARK: 标签管理
+      MacSettingsSearchItem(
+        id: "tags.manage",
+        section: .tags,
+        groupTitle: L10n.tr("全局标签中心"),
+        title: L10n.tr("集中管理与影响预览"),
+        description: L10n.tr("新建、重命名、合并与删除全局标签，实时预览对订阅、组合订阅成员及分享的影响"),
+        keywords: [
+          "tag", "tags", "rename", "merge", "delete", "preview", "impact", "customtags",
+          "标签", "标签管理", "重命名", "合并", "删除", "影响预览", "关联订阅",
+        ]
+      ),
+      MacSettingsSearchItem(
+        id: "tags.order",
+        section: .tags,
+        groupTitle: L10n.tr("全局排序"),
+        title: L10n.tr("全局标签显示顺序"),
+        description: L10n.tr("自定义并同步跨模块与归档页统一的全局标签顺序（tagOrder）"),
+        keywords: [
+          "tag", "order", "sort", "tagorder", "archive", "reset",
+          "排序", "全局排序", "顺序", "重置排序", "归档",
+        ]
       ),
 
       // MARK: 同步与备份

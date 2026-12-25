@@ -11,6 +11,7 @@ struct ArchiveListView: View {
   @Environment(NavigationCoordinator.self) private var coordinator
   @Environment(AppNotificationCenter.self) private var notifications
   @Environment(ResourceSyncBus.self) private var syncBus
+  @Environment(AppTabStores.self) private var tabStores
 
   @State private var store = ArchivesStore()
   @State private var selectedItemType: ArchiveItemType?
@@ -311,12 +312,13 @@ struct ArchiveListView: View {
   }
 
   private var tagFilterRow: some View {
-    ScrollView(.horizontal) {
+    let orderedTags = store.tags(orderedBy: tabStores.settings.tagOrder)
+    return ScrollView(.horizontal) {
       HStack(spacing: 8) {
         SubStoreFilterChip(L10n.tr("全部标签"), selected: store.selectedTag == nil) {
           store.selectedTag = nil
         }
-        ForEach(store.tags, id: \.self) { tag in
+        ForEach(orderedTags, id: \.self) { tag in
           SubStoreFilterChip(verbatim: tag, selected: store.selectedTag == tag) {
             store.selectedTag = tag
           }

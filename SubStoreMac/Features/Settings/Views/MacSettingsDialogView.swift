@@ -555,6 +555,12 @@ struct MacSettingsDialogView: View {
       MacAppearanceSettingsPane(store: activeSettingsStore, searchResult: searchResult)
     case .backends:
       MacBackendsSettingsPane(searchResult: searchResult)
+    case .tags:
+      MacTagsSettingsPane(
+        store: activeSettingsStore,
+        scopedProfile: scopedProfile,
+        searchResult: searchResult
+      )
     case .syncBackup:
       MacSyncBackupSettingsPane(
         store: activeSettingsStore,

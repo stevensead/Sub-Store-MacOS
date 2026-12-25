@@ -48,6 +48,7 @@ struct SubscriptionListView: View {
   @State private var pendingImportAfterWizard = false
   @State private var createShareTarget: ShareSourceRoute?
   @State private var isReordering = false
+  @State private var showsTagManager = false
 
   private var visibleSubscriptions: [Subscription] {
     categoryScope == .collections ? [] : store.filteredSubscriptions
@@ -191,9 +192,19 @@ struct SubscriptionListView: View {
           onDidMutate: { syncBus.notifySubscriptionsChanged(source: .subscriptions) }
         )
         .environment(appState)
+        .environment(preferences)
         .environment(notifications)
+        .environment(tabStores)
         .environment(syncBus)
       }
+    }
+    .sheet(isPresented: $showsTagManager) {
+      TagManagerSheet()
+        .environment(appState)
+        .environment(preferences)
+        .environment(notifications)
+        .environment(tabStores)
+        .environment(syncBus)
     }
     .fileImporter(
       isPresented: $showsImporter,
@@ -414,46 +425,58 @@ struct SubscriptionListView: View {
         }
       }
 
-      ScrollViewReader { scrollProxy in
-        ScrollView(.horizontal) {
-          HStack(spacing: 7) {
-            SubStoreFilterChip(L10n.tr("全部标签"), selected: store.listFilter == .all) {
-              selectFilter(.all, scrollProxy: scrollProxy)
-            }
-            .id(SubscriptionsStore.ListFilter.all)
+      let orderedTags = store.tags(orderedBy: tabStores.settings.tagOrder)
+      HStack(spacing: 8) {
+        ScrollViewReader { scrollProxy in
+          ScrollView(.horizontal) {
+            HStack(spacing: 7) {
+              SubStoreFilterChip(L10n.tr("全部标签"), selected: store.listFilter == .all) {
+                selectFilter(.all, scrollProxy: scrollProxy)
+              }
+              .id(SubscriptionsStore.ListFilter.all)
 
-            ForEach(store.tags, id: \.self) { tag in
-              let filter = SubscriptionsStore.ListFilter.tag(tag)
-              SubStoreFilterChip(
-                Text(verbatim: tag),
-                selected: store.listFilter == filter
-              ) {
-                selectFilter(filter, scrollProxy: scrollProxy)
+              ForEach(orderedTags, id: \.self) { tag in
+                let filter = SubscriptionsStore.ListFilter.tag(tag)
+                SubStoreFilterChip(
+                  Text(verbatim: tag),
+                  selected: store.listFilter == filter
+                ) {
+                  selectFilter(filter, scrollProxy: scrollProxy)
+                }
+                .id(filter)
               }
-              .id(filter)
-            }
-            if store.hasRemoteSubscriptions && categoryScope != .collections {
-              SubStoreFilterChip(L10n.tr("远程订阅"), selected: store.listFilter == .remote) {
-                selectFilter(.remote, scrollProxy: scrollProxy)
+              if store.hasRemoteSubscriptions && categoryScope != .collections {
+                SubStoreFilterChip(L10n.tr("远程订阅"), selected: store.listFilter == .remote) {
+                  selectFilter(.remote, scrollProxy: scrollProxy)
+                }
+                .id(SubscriptionsStore.ListFilter.remote)
               }
-              .id(SubscriptionsStore.ListFilter.remote)
-            }
-            if store.hasLocalSubscriptions && categoryScope != .collections {
-              SubStoreFilterChip(L10n.tr("本地订阅"), selected: store.listFilter == .local) {
-                selectFilter(.local, scrollProxy: scrollProxy)
+              if store.hasLocalSubscriptions && categoryScope != .collections {
+                SubStoreFilterChip(L10n.tr("本地订阅"), selected: store.listFilter == .local) {
+                  selectFilter(.local, scrollProxy: scrollProxy)
+                }
+                .id(SubscriptionsStore.ListFilter.local)
               }
-              .id(SubscriptionsStore.ListFilter.local)
-            }
-            if !store.tags.isEmpty && store.hasUntaggedItems {
-              SubStoreFilterChip(L10n.tr("未分组"), selected: store.listFilter == .untagged) {
-                selectFilter(.untagged, scrollProxy: scrollProxy)
+              if !orderedTags.isEmpty && store.hasUntaggedItems {
+                SubStoreFilterChip(L10n.tr("未分组"), selected: store.listFilter == .untagged) {
+                  selectFilter(.untagged, scrollProxy: scrollProxy)
+                }
+                .id(SubscriptionsStore.ListFilter.untagged)
               }
-              .id(SubscriptionsStore.ListFilter.untagged)
             }
+            .padding(.vertical, 2)
           }
-          .padding(.vertical, 2)
+          .scrollIndicators(.hidden)
         }
-        .scrollIndicators(.hidden)
+
+        Button {
+          showsTagManager = true
+        } label: {
+          Label(L10n.tr("管理标签"), systemImage: "slider.horizontal.3")
+        }
+        .buttonStyle(.quiet(.small))
+        .fixedSize()
+        .accessibilityIdentifier("订阅页管理标签按钮")
       }
     }
     .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)

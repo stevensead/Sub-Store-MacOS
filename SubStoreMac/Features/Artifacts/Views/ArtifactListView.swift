@@ -21,6 +21,7 @@ struct ArtifactListView: View {
   @State private var confirmSheet: ArtifactConfirmSheet?
   @State private var syncTask: Task<Void, Never>?
   @State private var isReordering = false
+  @State private var showsTagManager = false
 
   private var canAllowReorder: Bool {
     !store.isFiltering
@@ -108,12 +109,23 @@ struct ArtifactListView: View {
           onDidMutate: { syncBus.notifyArtifactsChanged(source: .artifacts) }
         )
         .environment(appState)
+        .environment(preferences)
         .environment(notifications)
+        .environment(tabStores)
+        .environment(syncBus)
       case .logs:
         BackendLogsSheet()
           .environment(appState)
           .environment(notifications)
       }
+    }
+    .sheet(isPresented: $showsTagManager) {
+      TagManagerSheet()
+        .environment(appState)
+        .environment(preferences)
+        .environment(notifications)
+        .environment(tabStores)
+        .environment(syncBus)
     }
     .sheet(item: $confirmSheet) { sheet in
       switch sheet {
@@ -330,32 +342,45 @@ struct ArtifactListView: View {
   }
 
   private var filterChipsRow: some View {
-    ScrollViewReader { scrollProxy in
-      ScrollView(.horizontal) {
-        HStack(spacing: 8) {
-          SubStoreFilterChip(L10n.tr("全部"), selected: store.listFilter == .all) {
-            selectFilter(.all, scrollProxy: scrollProxy)
-          }
-          .id(ArtifactsStore.ListFilter.all)
+    let orderedTags = store.tags(orderedBy: tabStores.settings.tagOrder)
+    return HStack(spacing: 8) {
+      ScrollViewReader { scrollProxy in
+        ScrollView(.horizontal) {
+          HStack(spacing: 8) {
+            SubStoreFilterChip(L10n.tr("全部"), selected: store.listFilter == .all) {
+              selectFilter(.all, scrollProxy: scrollProxy)
+            }
+            .id(ArtifactsStore.ListFilter.all)
 
-          ForEach(store.tags, id: \.self) { tag in
-            let filter = ArtifactsStore.ListFilter.tag(tag)
-            SubStoreFilterChip(verbatim: tag, selected: store.listFilter == filter) {
-              selectFilter(filter, scrollProxy: scrollProxy)
+            ForEach(orderedTags, id: \.self) { tag in
+              let filter = ArtifactsStore.ListFilter.tag(tag)
+              SubStoreFilterChip(verbatim: tag, selected: store.listFilter == filter) {
+                selectFilter(filter, scrollProxy: scrollProxy)
+              }
+              .id(filter)
             }
-            .id(filter)
-          }
-          if store.hasUntaggedArtifacts {
-            SubStoreFilterChip(L10n.tr("未分组"), selected: store.listFilter == .untagged) {
-              selectFilter(.untagged, scrollProxy: scrollProxy)
+            if store.hasUntaggedArtifacts {
+              SubStoreFilterChip(L10n.tr("未分组"), selected: store.listFilter == .untagged) {
+                selectFilter(.untagged, scrollProxy: scrollProxy)
+              }
+              .id(ArtifactsStore.ListFilter.untagged)
             }
-            .id(ArtifactsStore.ListFilter.untagged)
           }
+          .padding(.leading, SubStoreMetrics.Spacing.flatListHorizontal)
+          .padding(.vertical, 2)
         }
-        .padding(.horizontal, SubStoreMetrics.Spacing.flatListHorizontal)
-        .padding(.vertical, 2)
+        .scrollIndicators(.hidden)
       }
-      .scrollIndicators(.hidden)
+
+      Button {
+        showsTagManager = true
+      } label: {
+        Label(L10n.tr("管理标签"), systemImage: "slider.horizontal.3")
+      }
+      .buttonStyle(.quiet(.small))
+      .fixedSize()
+      .padding(.trailing, SubStoreMetrics.Spacing.flatListHorizontal)
+      .accessibilityIdentifier("同步产物页管理标签按钮")
     }
   }
 

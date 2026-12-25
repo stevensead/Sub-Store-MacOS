@@ -936,7 +936,7 @@ struct MacAboutSettingsPane: View {
 
         MacSettingsRow(
           title: L10n.tr("后端特性探测"),
-          description: L10n.tr("归档回收站与公开分享接口能力状态")
+          description: L10n.tr("归档回收站、公开分享与标签集中管理接口能力状态")
         ) {
           HStack(spacing: 6) {
             StatusPill(
@@ -946,6 +946,10 @@ struct MacAboutSettingsPane: View {
             StatusPill(
               appState.environment?.supportsShare == true ? L10n.tr("分享已支持") : L10n.tr("分享未探测"),
               tone: appState.environment?.supportsShare == true ? .ok : .neutral
+            )
+            StatusPill(
+              appState.environment?.supportsTags == true ? L10n.tr("标签已支持") : L10n.tr("标签兼容"),
+              tone: appState.environment?.supportsTags == true ? .ok : .neutral
             )
           }
         }

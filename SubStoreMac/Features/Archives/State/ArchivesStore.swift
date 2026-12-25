@@ -50,6 +50,11 @@ final class ArchivesStore {
     orderedUniqueTags(entries.map { $0.tag ?? [] })
   }
 
+  /// 按全局 `tagOrder` 排序归档条目中的标签（对齐 Web `2.35.0` 归档标签全局排序）。
+  func tags(orderedBy tagOrder: [String]) -> [String] {
+    sortTagsByGlobalOrder(tags, tagOrder: tagOrder)
+  }
+
   var isFiltering: Bool {
     !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || selectedTag != nil
   }

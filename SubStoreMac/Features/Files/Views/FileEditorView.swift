@@ -14,7 +14,10 @@ struct FileEditorView: View {
   }
 
   @Environment(AppState.self) private var appState
+  @Environment(AppPreferences.self) private var preferences: AppPreferences?
   @Environment(AppNotificationCenter.self) private var notifications
+  @Environment(AppTabStores.self) private var tabStores: AppTabStores?
+  @Environment(ResourceSyncBus.self) private var syncBus: ResourceSyncBus?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   let route: FilesRoute
@@ -181,7 +184,19 @@ struct FileEditorView: View {
     }
     .sheet(isPresented: $showsTagPicker) {
       ResourceTagPickerSheet(
-        tagsText: $draft.tags, suggestions: store.tags, title: L10n.tr("选择文件标签"))
+        tagsText: $draft.tags,
+        suggestions: store.tags(orderedBy: tabStores?.settings.tagOrder ?? []),
+        title: L10n.tr("选择文件标签"),
+        currentModule: .file,
+        showOtherModules: true
+      )
+    }
+    .onChange(of: syncBus?.tagMutationRevision ?? 0) { _, _ in
+      guard let event = syncBus?.lastTagMutationEvent, event.modules.contains(.file) else {
+        return
+      }
+      draft.tags = ResourceTags.transformText(draft.tags, mutation: event.mutation)
+      baselineDraft.tags = ResourceTags.transformText(baselineDraft.tags, mutation: event.mutation)
     }
     .sheet(isPresented: $showsIconLibrary) {
       IconLibraryPickerSheet(iconURL: $draft.icon)

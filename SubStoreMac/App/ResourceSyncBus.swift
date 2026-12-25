@@ -19,11 +19,13 @@ final class ResourceSyncBus {
   private(set) var filesRevision: Int = 0
   private(set) var artifactsRevision: Int = 0
   private(set) var sharesRevision: Int = 0
+  private(set) var tagMutationRevision: Int = 0
 
   private(set) var lastSubscriptionsSource: ResourceSyncSource?
   private(set) var lastFilesSource: ResourceSyncSource?
   private(set) var lastArtifactsSource: ResourceSyncSource?
   private(set) var lastSharesSource: ResourceSyncSource?
+  private(set) var lastTagMutationEvent: TagMutationEvent?
 
   func notifySubscriptionsChanged(source: ResourceSyncSource? = nil) {
     lastSubscriptionsSource = source
@@ -43,6 +45,11 @@ final class ResourceSyncBus {
   func notifySharesChanged(source: ResourceSyncSource? = nil) {
     lastSharesSource = source
     sharesRevision &+= 1
+  }
+
+  func notifyTagsMutated(_ event: TagMutationEvent) {
+    lastTagMutationEvent = event
+    tagMutationRevision &+= 1
   }
 
   func notifyAllChanged() {

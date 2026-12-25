@@ -4,7 +4,9 @@ import SwiftUI
 struct CreateShareFromResourceView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(AppState.self) private var appState
+  @Environment(AppPreferences.self) private var preferences: AppPreferences?
   @Environment(AppNotificationCenter.self) private var notifications
+  @Environment(AppTabStores.self) private var tabStores: AppTabStores?
   @Environment(ResourceSyncBus.self) private var syncBus
 
   let type: ShareResourceType
@@ -57,6 +59,7 @@ struct CreateShareFromResourceView: View {
         )
         .environment(appState)
         .environment(notifications)
+        .environment(syncBus)
         .transition(.opacity)
       }
     }

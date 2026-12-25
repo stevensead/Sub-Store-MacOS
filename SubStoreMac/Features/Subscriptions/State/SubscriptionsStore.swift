@@ -118,6 +118,81 @@ final class SubscriptionsStore {
     return cachedTags
   }
 
+  /// 按全局 `tagOrder` 排序当前订阅与组合订阅标签。
+  func tags(orderedBy tagOrder: [String]) -> [String] {
+    sortTagsByGlobalOrder(tags, tagOrder: tagOrder)
+  }
+
+  /// 在全局标签变更后立即更新本地内存中的 `tag`、`subscriptionTags` 与当前 `listFilter`，
+  /// 即使后续刷新失败也不回滚已保存结果。
+  func applyTagMutationLocally(_ mutation: TagMutation) {
+    var updatedSubs = subscriptions
+    var subsChanged = false
+    for index in updatedSubs.indices {
+      guard let currentTags = updatedSubs[index].tag, !currentTags.isEmpty else { continue }
+      let nextTags = ResourceTags.transform(currentTags, mutation: mutation)
+      if nextTags != currentTags {
+        updatedSubs[index].tag = nextTags
+        subsChanged = true
+      }
+    }
+    if subsChanged {
+      subscriptions = updatedSubs
+    }
+
+    var updatedCols = collections
+    var colsChanged = false
+    for index in updatedCols.indices {
+      if let currentTags = updatedCols[index].tag, !currentTags.isEmpty {
+        let nextTags = ResourceTags.transform(currentTags, mutation: mutation)
+        if nextTags != currentTags {
+          updatedCols[index].tag = nextTags
+          colsChanged = true
+        }
+      }
+      if let currentSubTags = updatedCols[index].subscriptionTags, !currentSubTags.isEmpty {
+        let nextSubTags = ResourceTags.transform(currentSubTags, mutation: mutation)
+        if nextSubTags != currentSubTags {
+          updatedCols[index].subscriptionTags = nextSubTags
+          colsChanged = true
+        }
+      }
+    }
+    if colsChanged {
+      collections = updatedCols
+    }
+
+    if case .tag(let currentFilterTag) = listFilter {
+      let event = TagMutationEvent(mutation: mutation, modules: [.subCol])
+      if let resolved = ResourceTags.resolveFilteredTag(
+        currentFilterTag,
+        module: .subCol,
+        event: event
+      ) {
+        listFilter = .tag(resolved)
+      } else {
+        listFilter = .all
+      }
+    }
+  }
+
+  /// 静默刷新列表数据并返回是否成功（失败时不覆盖本地已更新内存状态）。
+  func reloadQuietly() async -> Bool {
+    guard let baseURL, let subscriptionService, let collectionService else { return false }
+    do {
+      async let fetchedSubs = subscriptionService.list(baseURL: baseURL)
+      async let fetchedCols = collectionService.list(baseURL: baseURL)
+      subscriptions = try await fetchedSubs
+      collections = try await fetchedCols
+      loadedContextID = currentContextID
+      needsReload = false
+      loadState = (subscriptions.isEmpty && collections.isEmpty) ? .empty : .loaded
+      return true
+    } catch {
+      return false
+    }
+  }
+
   var hasRemoteSubscriptions: Bool {
     ensureMetadataCache()
     return cachedHasRemote

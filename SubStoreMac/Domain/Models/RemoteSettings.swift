@@ -153,6 +153,50 @@ struct RemoteSettings: Codable, Equatable, Sendable {
     return object
   }
 
+  /// 全局标签排序（兼容后端字符串数组及历史逗号分隔字符串脏数据）。
+  var tagOrder: [String] {
+    ResourceTags.normalizeList(values["tagOrder"])
+  }
+
+  /// 全局自定义（未使用）标签列表（兼容数组与历史逗号分隔字符串脏数据）。
+  var customTags: [String] {
+    ResourceTags.normalizeList(values["customTags"])
+  }
+
+  /// 后端设置 JSON 中是否显式包含 `tagOrder` 字段。
+  var hasTagOrderField: Bool {
+    values["tagOrder"] != nil
+  }
+
+  /// 后端设置 JSON 中是否显式包含 `customTags` 字段。
+  var hasCustomTagsField: Bool {
+    values["customTags"] != nil
+  }
+
+  mutating func setTagOrder(_ order: [String]) {
+    let normalized = ResourceTags.normalizeList(order)
+    values["tagOrder"] = .array(normalized.map(JSONValue.string))
+  }
+
+  mutating func setCustomTags(_ tags: [String]) {
+    let normalized = ResourceTags.normalizeList(tags)
+    values["customTags"] = .array(normalized.map(JSONValue.string))
+  }
+
+  static func tagPatch(
+    tagOrder: [String]? = nil,
+    customTags: [String]? = nil
+  ) -> [String: JSONValue] {
+    var patch: [String: JSONValue] = [:]
+    if let tagOrder {
+      patch["tagOrder"] = .array(ResourceTags.normalizeList(tagOrder).map(JSONValue.string))
+    }
+    if let customTags {
+      patch["customTags"] = .array(ResourceTags.normalizeList(customTags).map(JSONValue.string))
+    }
+    return patch
+  }
+
   var syncDate: Date? {
     guard let raw = number("syncTime") else { return nil }
     return SubStoreTimestamp.date(from: raw)

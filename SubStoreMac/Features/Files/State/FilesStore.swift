@@ -134,6 +134,62 @@ final class FilesStore {
     return cachedTags
   }
 
+  /// 按全局 `tagOrder` 排序当前文件标签。
+  func tags(orderedBy tagOrder: [String]) -> [String] {
+    sortTagsByGlobalOrder(tags, tagOrder: tagOrder)
+  }
+
+  /// 全局标签变更后立即同步内存中的文件标签与当前 `listFilter`。
+  func applyTagMutationLocally(_ mutation: TagMutation) {
+    var updatedFiles = files
+    var changed = false
+    for index in updatedFiles.indices {
+      guard let currentTags = updatedFiles[index].tag, !currentTags.isEmpty else { continue }
+      let nextTags = ResourceTags.transform(currentTags, mutation: mutation)
+      if nextTags != currentTags {
+        updatedFiles[index].tag = nextTags
+        changed = true
+      }
+    }
+    if changed {
+      files = updatedFiles
+    }
+
+    if case .tag(let currentFilterTag) = listFilter {
+      let event = TagMutationEvent(mutation: mutation, modules: [.file])
+      if let resolved = ResourceTags.resolveFilteredTag(
+        currentFilterTag,
+        module: .file,
+        event: event
+      ) {
+        listFilter = .tag(resolved)
+      } else {
+        listFilter = .all
+      }
+    }
+  }
+
+  /// 静默刷新文件列表并返回是否成功（失败时不覆盖本地内存状态）。
+  func reloadQuietly() async -> Bool {
+    guard let baseURL, let fileService, let subscriptionService, let collectionService else {
+      return false
+    }
+    do {
+      async let fetchedFiles = fileService.summaries(baseURL: baseURL)
+      async let fetchedSubs = subscriptionService.list(baseURL: baseURL)
+      async let fetchedCols = collectionService.list(baseURL: baseURL)
+      files = try await fetchedFiles
+      subscriptions = (try? await fetchedSubs) ?? subscriptions
+      collections = (try? await fetchedCols) ?? collections
+      loadedContextID = currentContextID
+      needsReload = false
+      loadState = files.isEmpty ? .empty : .loaded
+      return true
+    } catch {
+      return false
+    }
+  }
+
   var hasRemoteFiles: Bool {
     files.contains {
       $0.source == "remote"
