@@ -388,6 +388,44 @@ nonisolated enum AppUpdateError: LocalizedError, Equatable, Sendable {
   }
 }
 
+/// 更新完成后退出应用的执行驱动（默认对接真实 AppKit / Darwin；单元测试可注入桩函数安全验证全链路）。
+@MainActor
+struct AppUpdateTerminationDriver {
+  var dismissModalPresentations: @MainActor () -> Int
+  var scheduleOnMainNextTick: @MainActor (@escaping @MainActor () -> Void) -> Void
+  var requestGracefulTermination: @MainActor () -> Void
+  var scheduleForceExit: @MainActor (TimeInterval, @escaping @MainActor () -> Void) -> Void
+  var forceExit: @MainActor () -> Void
+
+  static let live = AppUpdateTerminationDriver(
+    dismissModalPresentations: {
+      AppUpdateService.dismissAllAppKitModalPresentations()
+    },
+    scheduleOnMainNextTick: { work in
+      DispatchQueue.main.async {
+        Task { @MainActor in
+          work()
+        }
+      }
+    },
+    requestGracefulTermination: {
+      guard !AppUpdateService.isXCTestProcess else { return }
+      NSApp?.terminate(nil)
+    },
+    scheduleForceExit: { delay, work in
+      DispatchQueue.main.asyncAfter(deadline: .now() + max(0, delay)) {
+        Task { @MainActor in
+          work()
+        }
+      }
+    },
+    forceExit: {
+      guard !AppUpdateService.isXCTestProcess else { return }
+      Darwin.exit(0)
+    }
+  )
+}
+
 // MARK: - 原生零依赖更新服务
 
 @MainActor
@@ -413,6 +451,11 @@ final class AppUpdateService {
     string: "https://github.com/settings/tokens/new?description=Sub-Store%20macOS%20Updates"
   )!
   nonisolated static let githubAPIVersion = "2022-11-28"
+  nonisolated static let defaultForceExitDelay: TimeInterval = 0.6
+
+  nonisolated static var isXCTestProcess: Bool {
+    ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+  }
 
   enum CheckState: Equatable, Sendable {
     case idle
@@ -482,6 +525,9 @@ final class AppUpdateService {
   @ObservationIgnored private let fetcher: any AppUpdateFetching
   @ObservationIgnored private let hostArchitecture: String
   @ObservationIgnored private let isRunningUnitTests: Bool
+  @ObservationIgnored private let terminationDriver: AppUpdateTerminationDriver
+  @ObservationIgnored private let hasCustomTerminationDriver: Bool
+  @ObservationIgnored private let forceExitDelay: TimeInterval
   @ObservationIgnored private var gistContextProvider:
     (@MainActor () -> AppUpdateGistTokenSnapshot)?
   @ObservationIgnored private var cachedReleaseETag: String?
@@ -497,7 +543,9 @@ final class AppUpdateService {
     currentBuild: String? = nil,
     hostArchitecture: String? = nil,
     isRunningUnitTests: Bool? = nil,
-    gistContextProvider: (@MainActor () -> AppUpdateGistTokenSnapshot)? = nil
+    gistContextProvider: (@MainActor () -> AppUpdateGistTokenSnapshot)? = nil,
+    terminationDriver: AppUpdateTerminationDriver? = nil,
+    forceExitDelay: TimeInterval = AppUpdateService.defaultForceExitDelay
   ) {
     self.defaults = defaults
     self.secureStore = secureStore ?? KeychainStore()
@@ -511,9 +559,10 @@ final class AppUpdateService {
       ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String)
       ?? "1"
     self.hostArchitecture = hostArchitecture ?? Self.currentArchitectureName
-    self.isRunningUnitTests =
-      isRunningUnitTests
-      ?? (ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil)
+    self.isRunningUnitTests = isRunningUnitTests ?? Self.isXCTestProcess
+    self.terminationDriver = terminationDriver ?? .live
+    self.hasCustomTerminationDriver = terminationDriver != nil
+    self.forceExitDelay = forceExitDelay
     self.gistContextProvider = gistContextProvider
 
     self.autoUpdateMode =
@@ -1328,15 +1377,10 @@ final class AppUpdateService {
         launched = Self.launchScriptWithAdministratorPrivileges(at: scriptURL)
       }
 
-      if launched {
-        NSApp.terminate(nil)
-      } else {
-        let manualURL = Self.copyPackageForManualInstall(from: destinationURL) ?? destinationURL
-        installState = .readyForManualInstall(
-          fileURL: manualURL,
-          message: L10n.tr("未能自动替换当前应用程序（可能未授予管理员权限或受沙盒限制），请点击下方按钮打开安装包手动拖入「应用程序」。")
-        )
-      }
+      handleRestartReplaceScriptLaunchResult(
+        launched: launched,
+        fallbackPackageURL: destinationURL
+      )
     } catch is CancellationError {
       try? fileManager.removeItem(at: workDir)
       installState = .idle
@@ -1347,6 +1391,119 @@ final class AppUpdateService {
       try? fileManager.removeItem(at: workDir)
       installState = .failed(L10n.tr("更新失败：%@", error.localizedDescription))
     }
+  }
+
+  /// 处理替换脚本拉起结果：拉起成功后解除模态阻塞并退出以让脚本完成替换；失败则降级为手动安装提示。
+  func handleRestartReplaceScriptLaunchResult(
+    launched: Bool,
+    fallbackPackageURL: URL,
+    driver: AppUpdateTerminationDriver? = nil,
+    forceExitDelay: TimeInterval? = nil
+  ) {
+    if launched {
+      triggerTerminationForUpdateRestart(
+        driver: driver,
+        forceExitDelay: forceExitDelay ?? self.forceExitDelay
+      )
+    } else {
+      let manualURL =
+        Self.copyPackageForManualInstall(from: fallbackPackageURL) ?? fallbackPackageURL
+      installState = .readyForManualInstall(
+        fileURL: manualURL,
+        message: L10n.tr("未能自动替换当前应用程序（可能未授予管理员权限或受沙盒限制），请点击下方按钮打开安装包手动拖入「应用程序」。")
+      )
+    }
+  }
+
+  /// 更新替换脚本拉起成功后的退出编排：
+  /// 1. 关闭更新弹窗绑定状态；
+  /// 2. 主动解除所有已附着 AppKit 模态 Sheet（含嵌套 Sheet）与模态窗口会话；
+  /// 3. 下一主线程微拍触发 `NSApp.terminate(nil)` 标准优雅退出；
+  /// 4. 安排短延迟兜底强退（默认 `0.6s`），非单元测试环境下执行 `Darwin.exit(0)`。
+  func triggerTerminationForUpdateRestart(
+    driver: AppUpdateTerminationDriver? = nil,
+    forceExitDelay: TimeInterval? = nil
+  ) {
+    // 第 1 步：立即关闭 SwiftUI 更新弹窗状态
+    showsUpdateSheet = false
+
+    let activeDriver = driver ?? terminationDriver
+    let usesInjectedDriver = (driver != nil) || hasCustomTerminationDriver
+    let allowLiveProcessExit = !isRunningUnitTests && !Self.isXCTestProcess
+    let resolvedDelay = max(0, forceExitDelay ?? self.forceExitDelay)
+
+    // 第 2 步：主动解除所有已附着的 AppKit 模态 Sheet 与模态窗口阻塞
+    _ = activeDriver.dismissModalPresentations()
+
+    // 单元测试环境且未使用注入测试桩时，严禁触发真实 NSApp.terminate 或 Darwin.exit(0)
+    guard allowLiveProcessExit || usesInjectedDriver else {
+      return
+    }
+
+    // 第 3 步：在解除模态后的下一主线程微拍发起标准优雅退出，并在退出前再做一次模态清理兜底
+    activeDriver.scheduleOnMainNextTick {
+      _ = activeDriver.dismissModalPresentations()
+      activeDriver.requestGracefulTermination()
+    }
+
+    // 第 4 步：设置短延迟兜底强退，彻底杜绝任何弹窗/未保存编辑/系统面板卡死替换脚本
+    activeDriver.scheduleForceExit(resolvedDelay) {
+      activeDriver.forceExit()
+    }
+  }
+
+  /// 遍历并主动结束所有窗口上的附着模态 Sheet（含多层嵌套 Sheet），若存在活动模态窗口则中止模态循环。
+  @discardableResult
+  static func dismissAllAppKitModalPresentations(
+    windows: [NSWindow]? = nil,
+    modalWindow: NSWindow? = nil,
+    inspectLiveModalWindow: Bool = true,
+    abortModal: (() -> Void)? = nil
+  ) -> Int {
+    let targetWindows = windows ?? (NSApp?.windows ?? [])
+    var dismissedCount = 0
+    var endedSheetIDs = Set<ObjectIdentifier>()
+
+    for rootWindow in targetWindows {
+      var chain: [(parent: NSWindow, sheet: NSWindow)] = []
+      var visitedInChain: Set<ObjectIdentifier> = [ObjectIdentifier(rootWindow)]
+      var currentParent = rootWindow
+
+      while let sheet = currentParent.attachedSheet {
+        let sheetID = ObjectIdentifier(sheet)
+        guard visitedInChain.insert(sheetID).inserted else { break }
+        chain.append((parent: currentParent, sheet: sheet))
+        currentParent = sheet
+      }
+
+      // 由最内层嵌套 Sheet 向外逐层关闭，避免外层先关闭导致嵌套阻塞残留
+      for pair in chain.reversed() {
+        let sheetID = ObjectIdentifier(pair.sheet)
+        guard endedSheetIDs.insert(sheetID).inserted else { continue }
+        pair.parent.endSheet(pair.sheet)
+        dismissedCount += 1
+      }
+    }
+
+    // 兜底处理仅持有 sheetParent 引用但未在父窗口 attachedSheet 链中命中的 Sheet
+    for window in targetWindows {
+      guard let parent = window.sheetParent else { continue }
+      let sheetID = ObjectIdentifier(window)
+      guard endedSheetIDs.insert(sheetID).inserted else { continue }
+      parent.endSheet(window)
+      dismissedCount += 1
+    }
+
+    let resolvedModalWindow = modalWindow ?? (inspectLiveModalWindow ? NSApp?.modalWindow : nil)
+    if resolvedModalWindow != nil {
+      if let abortModal {
+        abortModal()
+      } else {
+        NSApp?.abortModal()
+      }
+    }
+
+    return dismissedCount
   }
 
   // MARK: - 纯函数解析、校验与构建工具（全覆盖单元测试）

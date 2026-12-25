@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 
@@ -899,6 +900,179 @@ struct AppUpdateServiceTests {
     )
     #expect(replacedVersion == "v2-new")
     #expect(!fm.fileExists(atPath: workDir.path), "临时工作目录应被自动清理")
+  }
+
+  // MARK: - 11. 自动更新拉起脚本成功后的模态解除、优雅退出与兜底强退编排
+
+  @Test
+  func 更新替换脚本拉起成功_关闭弹窗并解除嵌套模态Sheet且按序触发优雅退出与兜底强退() throws {
+    let suite = "AppUpdateServiceTests.RestartTermination.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    // 构造真实 AppKit 窗口与嵌套模态 Sheet，验证会由内向外解除附着模态阻塞并中止 modalWindow
+    let parentWindow = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 320, height: 200),
+      styleMask: [.titled],
+      backing: .buffered,
+      defer: false
+    )
+    let outerSheet = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 260, height: 160),
+      styleMask: [.titled],
+      backing: .buffered,
+      defer: false
+    )
+    let nestedSheet = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 200, height: 120),
+      styleMask: [.titled],
+      backing: .buffered,
+      defer: false
+    )
+    let fakeModalWindow = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 200, height: 120),
+      styleMask: [.titled],
+      backing: .buffered,
+      defer: false
+    )
+    parentWindow.beginSheet(outerSheet, completionHandler: nil)
+    outerSheet.beginSheet(nestedSheet, completionHandler: nil)
+    defer {
+      outerSheet.endSheet(nestedSheet)
+      parentWindow.endSheet(outerSheet)
+      nestedSheet.orderOut(nil)
+      outerSheet.orderOut(nil)
+      parentWindow.orderOut(nil)
+      fakeModalWindow.orderOut(nil)
+    }
+
+    var events: [String] = []
+    var pendingMainTickWork: (@MainActor () -> Void)?
+    var pendingForceExitDelay: TimeInterval?
+    var pendingForceExitWork: (@MainActor () -> Void)?
+    var abortModalCallCount = 0
+
+    let spyDriver = AppUpdateTerminationDriver(
+      dismissModalPresentations: {
+        let count = AppUpdateService.dismissAllAppKitModalPresentations(
+          windows: [parentWindow, outerSheet, nestedSheet],
+          modalWindow: abortModalCallCount == 0 ? fakeModalWindow : nil,
+          inspectLiveModalWindow: false,
+          abortModal: {
+            abortModalCallCount += 1
+            events.append("abortModal")
+          }
+        )
+        events.append("dismissModals:\(count)")
+        return count
+      },
+      scheduleOnMainNextTick: { work in
+        events.append("scheduleNextTick")
+        pendingMainTickWork = work
+      },
+      requestGracefulTermination: {
+        events.append("gracefulTerminate")
+      },
+      scheduleForceExit: { delay, work in
+        events.append("scheduleForceExit")
+        pendingForceExitDelay = delay
+        pendingForceExitWork = work
+      },
+      forceExit: {
+        events.append("forceExit")
+      }
+    )
+
+    let service = AppUpdateService(
+      defaults: defaults,
+      secureStore: InMemoryUpdateSecureStore(),
+      fetcher: StubUpdateFetcher(result: .status(404, Data())),
+      currentVersion: "1.0.4",
+      isRunningUnitTests: true,
+      terminationDriver: spyDriver
+    )
+    service.presentUpdateSheet()
+    #expect(service.showsUpdateSheet)
+
+    let dummyPackage = FileManager.default.temporaryDirectory
+      .appendingPathComponent("Sub-Store-1.0.5-macos-arm64.dmg")
+    service.handleRestartReplaceScriptLaunchResult(
+      launched: true,
+      fallbackPackageURL: dummyPackage
+    )
+
+    // 1. 更新弹窗状态立即关闭
+    #expect(!service.showsUpdateSheet)
+    // 2. 立即解除所有附着模态 Sheet（含嵌套）并中止活动模态窗口
+    #expect(outerSheet.attachedSheet == nil)
+    #expect(parentWindow.attachedSheet == nil)
+    #expect(abortModalCallCount == 1)
+    #expect(events == ["abortModal", "dismissModals:2", "scheduleNextTick", "scheduleForceExit"])
+    #expect(pendingForceExitDelay == AppUpdateService.defaultForceExitDelay)
+
+    // 3. 下一主线程微拍执行优雅退出前会再做一次模态清理并触发优雅退出
+    let nextTick = try #require(pendingMainTickWork)
+    nextTick()
+    #expect(events.suffix(2) == ["dismissModals:0", "gracefulTerminate"])
+
+    // 4. 若 0.6s 兜底计时器到期且进程仍未退出，触发兜底强退回调
+    let forceExitWork = try #require(pendingForceExitWork)
+    forceExitWork()
+    #expect(events.last == "forceExit")
+  }
+
+  @Test
+  func 更新替换脚本拉起失败与单测默认安全防护_绝不退出测试进程() throws {
+    let suite = "AppUpdateServiceTests.RestartSafety.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    var terminateCalled = false
+    var forceExitCalled = false
+    let spyDriver = AppUpdateTerminationDriver(
+      dismissModalPresentations: { 0 },
+      scheduleOnMainNextTick: { work in work() },
+      requestGracefulTermination: { terminateCalled = true },
+      scheduleForceExit: { _, work in work() },
+      forceExit: { forceExitCalled = true }
+    )
+
+    let serviceWithSpy = AppUpdateService(
+      defaults: defaults,
+      secureStore: InMemoryUpdateSecureStore(),
+      fetcher: StubUpdateFetcher(result: .status(404, Data())),
+      currentVersion: "1.0.4",
+      isRunningUnitTests: true,
+      terminationDriver: spyDriver
+    )
+    serviceWithSpy.presentUpdateSheet()
+
+    let dummyPackage = FileManager.default.temporaryDirectory
+      .appendingPathComponent("missing-\(UUID().uuidString).dmg")
+    serviceWithSpy.handleRestartReplaceScriptLaunchResult(
+      launched: false,
+      fallbackPackageURL: dummyPackage
+    )
+    #expect(serviceWithSpy.showsUpdateSheet)
+    #expect(!terminateCalled)
+    #expect(!forceExitCalled)
+    if case .readyForManualInstall(let url, _) = serviceWithSpy.installState {
+      #expect(url == dummyPackage)
+    } else {
+      Issue.record("脚本拉起失败应降级为 readyForManualInstall，实际 \(serviceWithSpy.installState)")
+    }
+
+    // 单测环境下不注入自定义驱动，直接调用默认 live 路径，应仅关闭弹窗与清理模态，绝不退出测试进程
+    let liveGuardedService = AppUpdateService(
+      defaults: defaults,
+      secureStore: InMemoryUpdateSecureStore(),
+      fetcher: StubUpdateFetcher(result: .status(404, Data())),
+      currentVersion: "1.0.4",
+      isRunningUnitTests: true
+    )
+    liveGuardedService.presentUpdateSheet()
+    liveGuardedService.triggerTerminationForUpdateRestart()
+    #expect(!liveGuardedService.showsUpdateSheet)
   }
 }
 
