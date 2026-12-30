@@ -368,7 +368,7 @@ struct RegionFilterForm: View {
   }
 }
 
-// MARK: - 5. Type Filter 表单（30 种协议 + 搜索 + 常用/全部快速勾选）
+// MARK: - 5. Type Filter 表单（31 种协议 + 搜索 + 常用/全部快速勾选）
 
 struct TypeFilterForm: View {
   @Binding var draft: TypeFilterDraft
@@ -401,9 +401,13 @@ struct TypeFilterForm: View {
     }
 
     Section {
-      SubStoreSearchField(L10n.tr("搜索 30 种代理协议"), text: $searchText, desk: true)
-        .formBareRow(bottom: 12)
-        .accessibilityIdentifier("协议搜索框")
+      SubStoreSearchField(
+        L10n.tr("搜索 %lld 种代理协议", ProxyProtocolOption.all.count),
+        text: $searchText,
+        desk: true
+      )
+      .formBareRow(bottom: 12)
+      .accessibilityIdentifier("协议搜索框")
 
       HStack(spacing: 8) {
         Text(L10n.tr("已选 %lld / %lld", draft.values.count, ProxyProtocolOption.all.count))
@@ -440,7 +444,7 @@ struct TypeFilterForm: View {
       Section {
         protocolChipsGrid(ProxyProtocolOption.all)
       } header: {
-        Text(L10n.tr("全部 30 种协议"))
+        Text(L10n.tr("全部 %lld 种协议", ProxyProtocolOption.all.count))
       }
     } else {
       Section {

@@ -631,9 +631,13 @@ private struct InlineTypeFilterForm: View {
         .frame(width: 240)
         .accessibilityIdentifier("协议过滤模式分段")
 
-        SubStoreSearchField(L10n.tr("搜索 30 种代理协议"), text: $searchText, desk: true)
-          .frame(maxWidth: 260)
-          .accessibilityIdentifier("协议搜索框")
+        SubStoreSearchField(
+          L10n.tr("搜索 %lld 种代理协议", ProxyProtocolOption.all.count),
+          text: $searchText,
+          desk: true
+        )
+        .frame(maxWidth: 260)
+        .accessibilityIdentifier("协议搜索框")
 
         Spacer(minLength: 6)
 
@@ -655,7 +659,7 @@ private struct InlineTypeFilterForm: View {
         InlineFormBlock(L10n.tr("常用主流协议")) {
           protocolChipsGrid(ProxyProtocolOption.common)
         }
-        InlineFormBlock(L10n.tr("全部 30 种协议")) {
+        InlineFormBlock(L10n.tr("全部 %lld 种协议", ProxyProtocolOption.all.count)) {
           protocolChipsGrid(ProxyProtocolOption.all)
         }
       } else {

@@ -381,7 +381,7 @@ nonisolated struct RegionFilterDraft: Equatable, Sendable {
   }
 }
 
-// MARK: - 5. Type Filter（协议过滤，完整 30 种协议 1:1 对齐 v2.34.6）
+// MARK: - 5. Type Filter（协议过滤，完整 31 种协议 1:1 对齐 v2.35.1）
 
 nonisolated struct ProxyProtocolOption: Identifiable, Equatable, Hashable, Sendable {
   let code: String
@@ -404,6 +404,7 @@ nonisolated struct ProxyProtocolOption: Identifiable, Equatable, Hashable, Senda
     .init(code: "hysteria", displayName: "Hysteria", isCommon: false),
     .init(code: "hysteria2", displayName: "HY2", isCommon: true),
     .init(code: "juicity", displayName: "Juicity", isCommon: false),
+    .init(code: "tsubasa", displayName: "Tsubasa", isCommon: false),
     .init(code: "mieru", displayName: "Mieru", isCommon: false),
     .init(code: "sudoku", displayName: "Sudoku", isCommon: false),
     .init(code: "masque", displayName: "MASQUE", isCommon: false),

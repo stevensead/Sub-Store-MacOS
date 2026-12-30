@@ -184,11 +184,16 @@ struct OperatorContractsTests {
     )
   }
 
-  // MARK: - 家族 B：Region Filter / Type Filter（含 30 协议与旧数组兼容）
+  // MARK: - 家族 B：Region Filter / Type Filter（含 31 协议与旧数组兼容）
 
   @Test
-  func 区域与协议过滤兼容旧裸数组保留自定义项并完整覆盖30种协议() {
-    #expect(ProxyProtocolOption.all.count == 30)
+  func 区域与协议过滤兼容旧裸数组保留自定义项并完整覆盖31种协议() throws {
+    #expect(ProxyProtocolOption.all.count == 31)
+    #expect(ProxyProtocolOption.displayTitle(for: "tsubasa") == "Tsubasa")
+    let juicityIndex = try #require(ProxyProtocolOption.all.firstIndex { $0.code == "juicity" })
+    let tsubasaIndex = try #require(ProxyProtocolOption.all.firstIndex { $0.code == "tsubasa" })
+    #expect(tsubasaIndex == juicityIndex + 1)
+    #expect(ProxyProtocolOption.all[tsubasaIndex].isCommon == false)
 
     // 旧版裸数组兼容 Region Filter
     let legacyRegion = SubscriptionProcess(

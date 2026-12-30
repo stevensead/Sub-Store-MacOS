@@ -7915,6 +7915,22 @@
         }
       }
     },
+    "全部 %lld 种协议": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All %lld Protocols"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部 %lld 种协议"
+          }
+        }
+      }
+    },
     "全部 (%lld)": {
       "localizations": {
         "en": {
@@ -7927,22 +7943,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "全部 (%lld)"
-          }
-        }
-      }
-    },
-    "全部 30 种协议": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All 30 Protocols"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全部 30 种协议"
           }
         }
       }
@@ -24073,6 +24073,22 @@
         }
       }
     },
+    "搜索 %lld 种代理协议": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search %lld proxy protocols"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索 %lld 种代理协议"
+          }
+        }
+      }
+    },
     "搜索 14 类处理器名称或功能": {
       "localizations": {
         "en": {
@@ -24085,22 +24101,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "搜索 14 类处理器名称或功能"
-          }
-        }
-      }
-    },
-    "搜索 30 种代理协议": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search 30 proxy protocols"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "搜索 30 种代理协议"
           }
         }
       }
