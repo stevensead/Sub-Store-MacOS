@@ -267,7 +267,8 @@ struct MacPhase4FullParityTests {
     #expect(!invalidRestored)
 
     // 清理缓存
-    await store.refreshCache()
+    let refreshed = await store.refreshCache()
+    #expect(refreshed)
     #expect(store.writeState == .succeeded(L10n.tr("Artifact Store 已刷新，资源缓存已清理")))
   }
 

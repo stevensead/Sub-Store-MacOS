@@ -31,10 +31,10 @@ final class TagManagerController {
   private(set) var previewState: PreviewState = .idle
   private(set) var impactConflictNotice: String?
 
+  private(set) var supportsTagsAPI: Bool
+  private(set) var includeShares: Bool
   @ObservationIgnored private let client: any APIClient
   @ObservationIgnored private let baseURL: URL?
-  @ObservationIgnored let supportsTagsAPI: Bool
-  @ObservationIgnored let includeShares: Bool
   @ObservationIgnored private let tabStores: AppTabStores
   @ObservationIgnored private let syncBus: ResourceSyncBus
   @ObservationIgnored private let tagService: TagService
@@ -83,6 +83,21 @@ final class TagManagerController {
     isLoading = true
     defer { isLoading = false }
 
+    await refreshCapabilitiesData()
+  }
+
+  /// 后端热升级导致标签接口能力或分享能力变更时同步更新控制器能力并刷新标签摘要。
+  func updateCapabilities(supportsTagsAPI: Bool, includeShares: Bool) async {
+    guard self.supportsTagsAPI != supportsTagsAPI || self.includeShares != includeShares else {
+      return
+    }
+    self.supportsTagsAPI = supportsTagsAPI
+    self.includeShares = includeShares
+    resetPreview()
+    await refreshCapabilitiesData()
+  }
+
+  private func refreshCapabilitiesData() async {
     await tabStores.ensureLoadedForTagManagement(includeShares: includeShares)
 
     if supportsTagsAPI, let baseURL {

@@ -143,6 +143,26 @@ struct TagManagerSheet: View {
     .onChange(of: summaries) { _, next in
       orderedSummaries = next
     }
+    .onChange(of: supportsTagsAPI) { _, nextSupportsTags in
+      guard let controller else { return }
+      Task {
+        await controller.updateCapabilities(
+          supportsTagsAPI: nextSupportsTags,
+          includeShares: includeShares
+        )
+        orderedSummaries = controller.summaries
+      }
+    }
+    .onChange(of: includeShares) { _, nextIncludeShares in
+      guard let controller else { return }
+      Task {
+        await controller.updateCapabilities(
+          supportsTagsAPI: supportsTagsAPI,
+          includeShares: nextIncludeShares
+        )
+        orderedSummaries = controller.summaries
+      }
+    }
     .onChange(of: syncBus.tagMutationRevision) { _, _ in
       if let event = syncBus.lastTagMutationEvent {
         onMutated?(event)

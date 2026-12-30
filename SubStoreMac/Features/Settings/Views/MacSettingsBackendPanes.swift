@@ -132,9 +132,20 @@ struct MacTagsSettingsPane: View {
         }
       }
     }
-    .task(id: appState.connectionContextID) {
+    .task(id: "\(appState.connectionContextID.uuidString)-\(supportsTagsAPI)-\(includeShares)") {
       guard isActiveBackend else { return }
       await tabStores.ensureLoadedForTagManagement(includeShares: includeShares)
+      if supportsTagsAPI, let baseURL = appState.currentProfile?.baseURL {
+        let expectedProfileID = appState.currentProfile?.id
+        if let summary = try? await TagService(client: appState.apiClient).getSummary(
+          baseURL: baseURL
+        ),
+          appState.currentProfile?.id == expectedProfileID
+        {
+          tabStores.settings.setTagOrderLocal(summary.tagOrder)
+          tabStores.settings.setCustomTagsLocal(summary.customTags)
+        }
+      }
     }
     .sheet(isPresented: $showsTagManager) {
       TagManagerSheet()
@@ -983,7 +994,13 @@ struct MacCacheLogsSettingsPane: View {
         confirmTitle: L10n.tr("确认清理"),
         confirmIcon: "trash"
       ) {
-        Task { await store.refreshCache() }
+        Task {
+          if await store.refreshCache(),
+            scopedProfile == nil || scopedProfile?.id == appState.currentProfile?.id
+          {
+            await appState.refreshEnvironmentSilently(force: true)
+          }
+        }
       }
       .environment(\.locale, preferences?.effectiveLocale ?? AppLocalization.currentLocale)
     }

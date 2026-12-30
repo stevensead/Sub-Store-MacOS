@@ -2,6 +2,7 @@ import SwiftUI
 
 /// macOS 缓存与日志持久化配置页：管理缓存阈值、各类 TTL、持久日志上限与一键清理后端缓存。
 struct CacheSettingsView: View {
+  @Environment(AppState.self) private var appState: AppState?
   @Environment(AppPreferences.self) private var preferences: AppPreferences?
 
   let store: SettingsStore
@@ -117,7 +118,11 @@ struct CacheSettingsView: View {
         confirmTitle: L10n.tr("确认清理"),
         confirmIcon: "trash"
       ) {
-        Task { await store.refreshCache() }
+        Task {
+          if await store.refreshCache() {
+            await appState?.refreshEnvironmentSilently(force: true)
+          }
+        }
       }
       .environment(\.locale, preferences?.effectiveLocale ?? AppLocalization.currentLocale)
     }

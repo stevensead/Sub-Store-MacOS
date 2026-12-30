@@ -33,6 +33,7 @@
 		1C29F11E0157AD18F9837A91 /* AppGitHubTokenSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B38260FF622259650D82A61A /* AppGitHubTokenSettingsSheet.swift */; };
 		1DE212E533C322EC376DBAF2 /* IconLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69242F5161E55CA4D154E5DA /* IconLibraryStore.swift */; };
 		1E07756B1A6BF8A27B46691D /* AppUpdateServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78885BAD30B421246E2DB40A /* AppUpdateServiceTests.swift */; };
+		E8A104B2C9D35E67F120A3B4 /* AppStateEnvironmentRefreshTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8A104B2C9D35E67F120A3B5 /* AppStateEnvironmentRefreshTests.swift */; };
 		1E50B6BE8F56722886D85122 /* AppLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = E066DD398F83FA0A7CF84F40 /* AppLocalization.swift */; };
 		1E5CEEB028922ED284548B9B /* MacSettingsDialogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19F3A35D6757D1D3AB7AB8CB /* MacSettingsDialogView.swift */; };
 		203CCE316278DFE0C77C0327 /* MacSettingsPrimitives.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83A20FCF63D637480A65CC1D /* MacSettingsPrimitives.swift */; };
@@ -277,6 +278,7 @@
 		0806E0938BA2DB92EB762592 /* GridScrollAndResizePerfTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridScrollAndResizePerfTests.swift; sourceTree = "<group>"; };
 		0831F55F30072ED9C448D3F6 /* BackendProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendProfileStore.swift; sourceTree = "<group>"; };
 		090580E73DA9268DFDD6BC0D /* SettingsServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsServiceTests.swift; sourceTree = "<group>"; };
+		E8A104B2C9D35E67F120A3B5 /* AppStateEnvironmentRefreshTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateEnvironmentRefreshTests.swift; sourceTree = "<group>"; };
 		0B37C6BD8CA6DF8609072E85 /* ArchiveService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveService.swift; sourceTree = "<group>"; };
 		0B52347EDC2628B327B6282E /* ShareExpirationDateContract.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareExpirationDateContract.swift; sourceTree = "<group>"; };
 		0CB960DF85AD0269C4294CE9 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
@@ -699,6 +701,7 @@
 			children = (
 				7755BF7577C7AD181BD5A5A5 /* AgeKeyHelperTests.swift */,
 				2859959E289C2DE55F139273 /* AppNotificationCenterTests.swift */,
+				E8A104B2C9D35E67F120A3B5 /* AppStateEnvironmentRefreshTests.swift */,
 				78885BAD30B421246E2DB40A /* AppUpdateServiceTests.swift */,
 				EEBC0EFD46C23BB1EB13495C /* ArchiveServiceTests.swift */,
 				A85C8B8209C8CDD88380F5F0 /* ArtifactServiceTests.swift */,
@@ -1359,6 +1362,7 @@
 			files = (
 				5B2455D16942E461EFDE492F /* AgeKeyHelperTests.swift in Sources */,
 				56304C18B6923DE86CF6F658 /* AppNotificationCenterTests.swift in Sources */,
+				E8A104B2C9D35E67F120A3B4 /* AppStateEnvironmentRefreshTests.swift in Sources */,
 				1E07756B1A6BF8A27B46691D /* AppUpdateServiceTests.swift in Sources */,
 				4E260B8C94D15752794A7E0E /* ArchiveServiceTests.swift in Sources */,
 				0AA9A1B2DA705F76B91138DA /* ArtifactServiceTests.swift in Sources */,

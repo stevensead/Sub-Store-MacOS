@@ -381,17 +381,20 @@ final class SettingsStore {
     }
   }
 
-  func refreshCache() async {
+  @discardableResult
+  func refreshCache() async -> Bool {
     writeState = .submitting(L10n.tr("正在清理后端缓存"))
     guard let baseURL, let service else {
       writeState = .failed(L10n.tr("尚未连接后端"))
-      return
+      return false
     }
     do {
       try await service.refresh(baseURL: baseURL)
       writeState = .succeeded(L10n.tr("Artifact Store 已刷新，资源缓存已清理"))
+      return true
     } catch {
       writeState = .failed(error.localizedDescription)
+      return false
     }
   }
 

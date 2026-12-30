@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Sub-Store macOS 原生边缘浮卡 App Shell 主窗口壳：
@@ -6,6 +7,10 @@ import SwiftUI
 /// - 右侧主内容区完整包裹于 `12pt .continuous` 圆角纯白/暗色主浮卡，严格执行 `8pt` 边缘留白与发丝描边；
 /// - 顶层承载主窗内双栏设置模态弹窗（`⌘,` 或左下角齿轮直达）与全局 `SubStoreToastHost`。
 struct MacRootView: View {
+  private static var isRunningUnitTests: Bool {
+    ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+  }
+
   @Environment(AppState.self) private var appState
   @Environment(AppPreferences.self) private var preferences
   @Environment(NavigationCoordinator.self) private var coordinator
@@ -77,6 +82,45 @@ struct MacRootView: View {
       guard appState.phase == .connected else { return }
       updateService.checkOnLaunchIfNeeded()
       await tabStores.settings.loadIfNeeded()
+    }
+    .task {
+      guard !Self.isRunningUnitTests else { return }
+      await appState.handleMainWindowOpened()
+    }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification))
+    { _ in
+      guard !Self.isRunningUnitTests else { return }
+      appState.handleApplicationDidResignActive()
+    }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
+    { _ in
+      guard !Self.isRunningUnitTests else { return }
+      Task {
+        await appState.handleApplicationDidBecomeActive()
+      }
+    }
+    .onReceive(
+      NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+    ) { _ in
+      guard !Self.isRunningUnitTests else { return }
+      Task {
+        await appState.handleSystemDidWake()
+      }
+    }
+    .onChange(of: appState.environment?.supportsTags) { oldValue, newValue in
+      guard oldValue == false, newValue == true,
+        let baseURL = appState.currentProfile?.baseURL
+      else { return }
+      let client = appState.apiClient
+      let expectedProfileID = appState.currentProfile?.id
+      Task {
+        if let summary = try? await TagService(client: client).getSummary(baseURL: baseURL),
+          appState.currentProfile?.id == expectedProfileID
+        {
+          tabStores.settings.setTagOrderLocal(summary.tagOrder)
+          tabStores.settings.setCustomTagsLocal(summary.customTags)
+        }
+      }
     }
     .onChange(of: updateService.hasAvailableUpdate, initial: true) { _, hasUpdate in
       appState.hasAvailableUpdate = hasUpdate
@@ -355,6 +399,11 @@ struct MacRootView: View {
               .foregroundStyle(SubStorePalette.ink2)
               .lineLimit(1)
               .truncationMode(.tail)
+              .contentTransition(.numericText())
+              .animation(
+                reduceMotion ? nil : SubStoreMetrics.Motion.chipEaseOut,
+                value: appState.backendEnvironmentSummary
+              )
           }
           .help(footerBackendHelpText)
           .accessibilityIdentifier("侧边栏后端版本信息")
